@@ -184,8 +184,16 @@ export class UI {
     }
     if (g.drag) { const d = g.drag; c.strokeStyle = '#6f6'; c.lineWidth = 1; c.strokeRect(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0); }
   }
-  showEnd(win, pts = 0) {
-    const m = $('msg'); m.style.display = 'block'; m.style.color = win ? '#7f7' : '#f66';
+  showEnd(win, pts = 0, winner = -1) {
+    const m = $('msg'); m.style.display = 'block';
+    if (win === null) { // local player did not take part (AI-only / spectator): name the winning race instead of VICTORY/DEFEAT
+      const sl = this.g.slots[winner], R = sl && RACES[sl.race];
+      m.style.color = winner >= 0 ? TEAM_CSS[winner] : '#ddd';
+      m.innerHTML = (winner >= 0 ? `${(R ? R.name : this.g.teamName(winner)).toUpperCase()} WINS` : 'DRAW') + `<div class="endpts">${winner >= 0 ? this.g.teamName(winner) : 'No team left standing'}</div><button onclick="location.reload()">Main menu</button>`;
+      return;
+    }
+    m.style.color = win ? '#7f7' : '#f66';
     m.innerHTML = (win ? 'VICTORY' : 'DEFEAT') + `<div class="endpts">+${pts} points earned · ${this.g.kills} kills</div><button onclick="location.reload()">Main menu</button>`;
   }
+
 }

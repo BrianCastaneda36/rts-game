@@ -358,11 +358,22 @@ export class Game {
     u.pos.x = nx; u.pos.z = nz;
     this.faceDir(u, dx, dz, dt);
   }
-  arrived(u, tol) { // reached, or the spot is blocked/crowded and we are close, or no progress for a long time
+  arrived(u, tol) { // reached, or close (arrival radius 4.5) and the spot is blocked/crowded. Progress = remaining PATH length, so lake/cliff detours that first lead away from the goal are not stalls
     const d = d2(u.pos, u.moveTo); if (d < tol) return true;
-    if (u.progSet !== u.moveSet) { u.progSet = u.moveSet; u.progD = d; u.progT = this.time; } else if (d < u.progD - 0.4) { u.progD = d; u.progT = this.time; }
+    const rem = this.pathLeft(u);
+    if (u.progSet !== u.moveSet) { u.progSet = u.moveSet; u.progD = rem; u.progT = this.time; u.repaths = 0; } else if (rem < u.progD - 0.4) { u.progD = rem; u.progT = this.time; u.repaths = 0; }
     const stall = this.time - u.progT;
-    return (d < 4.5 && (stall > 1.5 || !this.nav.freeAt(u.moveTo.x, u.moveTo.z, u.team))) || stall > 10;
+    if (d < 4.5 && (stall > 1.5 || !this.nav.freeAt(u.moveTo.x, u.moveTo.z, u.team))) return true;
+    if (stall > 4) { // real stall: re-path (never counts as arrival); give up only after 4 re-paths without any progress
+      u.repaths = (u.repaths || 0) + 1; u.progT = this.time; u.progD = rem; if (u.nav) u.nav.pts = null;
+      if (u.repaths > 4) return true; // unreachable after 4 fresh paths (~20 s with zero progress): the caller cancels the order
+    }
+    return false;
+  }
+  pathLeft(u) { // remaining distance along the unit's current A* path (straight line when it has none / flies)
+    const nv = u.nav, p = u.moveTo; if (u.def.fly || !nv || !nv.pts || !nv.pts.length) return d2(u.pos, p);
+    let L = 0, x = u.pos.x, z = u.pos.z; for (let i = nv.i; i < nv.pts.length; i++) { const q = nv.pts[i]; L += Math.hypot(q.x - x, q.z - z); x = q.x; z = q.z; }
+    return L + Math.hypot(p.x - x, p.z - z);
   }
   faceDir(u, dx, dz, dt) {
     const want = Math.atan2(dx, dz); let cur = u.mesh.rotation.y, diff = want - cur;
@@ -565,7 +576,7 @@ export class Game {
     for (const e of this.entities) if (!e.dead && e.type === 'wonder' && !e.constructing) { const r = Math.max(0, WONDER_HOLD - (this.time - (e.doneT ?? this.time))); left[e.team] = left[e.team] < 0 ? r : Math.min(left[e.team], r); }
     this.wonderLeft = left;
     const win = left.findIndex(r => r === 0);
-    if (win >= 0 && !this.over) { console.info(`[elim] team ${win} held a Wonder for ${WONDER_HOLD}s: all other teams lose`); if (this.net) this.netEvents.push(['end', win]); for (let t = 0; t < this.teams.length; t++) if (t !== win) this.teams[t].alive = false; this.endMatch(win === this.me); }
+    if (win >= 0 && !this.over) { console.info(`[elim] team ${win} held a Wonder for ${WONDER_HOLD}s: all other teams lose`); if (this.net) this.netEvents.push(['end', win]); for (let t = 0; t < this.teams.length; t++) if (t !== win) this.teams[t].alive = false; this.endMatch(win === this.me, win); }
   }
   // runs on every peer (clients get wonderLeft from snapshots): announcements, ticks, countdown HUD
   wonderFx() {
@@ -588,12 +599,16 @@ export class Game {
       if (this.teams[t].alive && !this.getCY(t) && !this.entities.some(e => !e.dead && e.team === t && (!e.isBuilding || e.type === 'barracks' || e.type === 'factory'))) { this.teams[t].alive = false; console.info(`[elim] team ${t} eliminated at ${this.time.toFixed(1)}s: no Construction Yard, no units, no Barracks/War Factory (buildings left: ${this.buildings(t).map(b => b.type).join(',') || 'none'})`); if (this.net) this.netEvents.push(['x', t]); }
     }
     const alive = this.teams.map((tm, i) => tm.alive ? i : -1).filter(i => i >= 0);
-    if (!this.teams[this.me].alive) return this.endMatch(false);
-    if (alive.length <= 1) { if (this.net) this.netEvents.push(['end', alive[0] ?? -1]); this.endMatch(alive[0] === this.me); }
+    if (this.isHuman(this.me) && !this.teams[this.me].alive) return this.endMatch(false, alive.length === 1 ? alive[0] : -1);
+    if (alive.length <= 1) { if (this.net) this.netEvents.push(['end', alive[0] ?? -1]); this.endMatch(alive[0] === this.me, alive[0] ?? -1); }
   }
-  endMatch(win) {
+  endMatch(win, winner = -1) {
     if (this.over) return; this.over = true;
     for (const c of Object.values(this.commanders)) c.brain.save();
+    if (!this.isHuman(this.me)) { // AI-only match / spectator: not a participant -> no VICTORY/DEFEAT, no points, '<Race> WINS'
+      console.info(`[elim] match over: winner team ${winner}`); audio.stopMusic(1.2); this.winner = winner;
+      setTimeout(() => this.ui.showEnd(null, 0, winner), 600); return;
+    }
     const pts = win ? 500 + this.slots.length * 100 : 100;
     this.awardPoints(pts, win ? 'victory' : 'participation');
     if (win) profile.data.wins++; else profile.data.losses++; profile.data.kills += this.kills; profile.save();
@@ -698,7 +713,7 @@ export class Game {
       else if (k === 'h') { const e = byId.get(ev[1]); if (e && !e.dead) { this.fx.hitFlash(e.mesh); if (this.showDmg) this.pushDmg(e, ev[2]); } }
       else if (k === 'd' || k === 'bolt') this.disasters.onEvent(ev);
       else if (k === 'x') { console.info(`[elim] host reports team ${ev[1]} eliminated`); if (this.teams[ev[1]]) this.teams[ev[1]].alive = false; if (ev[1] === this.me) this.endMatch(false); }
-      else if (k === 'end') this.endMatch(ev[1] === this.me);
+      else if (k === 'end') this.endMatch(ev[1] === this.me, ev[1]);
     }
     for (const e of this.entities) if (!seen.has(e.id) && !e.dead) { e.dead = true; this.scene.remove(e.mesh); this.selected.delete(e); }
     this.wonderLeft = m.teams.map(x => x[5] ?? -1);
