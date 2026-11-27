@@ -40,6 +40,18 @@ const DEFS = {
     ['gate_' + r, { files: ['SFX_Gate_' + r + '_Open_01'], bus: 'sfx', max: 2, cd: 0.4, gain: 0.8 }],
     ['aaturret_' + r, { files: ['SFX_AATurret_' + r + '_Fire_01', 'SFX_AATurret_' + r + '_Fire_02'], bus: 'sfx', ...(r === 'Nordic' || r === 'Reptilian' ? { max: 3, cd: 0.25 } : { max: 4, cd: 0.08 }), gain: 0.7, opt: true }], // Nordic/Reptilian ring ~1.1 s: fewer voices
   ])),
+  // batch 6: wave 1 unit animation sounds (opt). Per-unit gains from Sound Board Specialist: foot / windup / attack / death / bodyfall.
+  // windup + death at clip start, attack on the hit event, bodyfall on body_impact, foot on footstep events (anim.js)
+  ...Object.fromEntries(Object.entries({ OrbGlider: [0, 0.40, 0.55, 0.70, 0.85], Shapeshifter: [0.20, 0.40, 0.55, 0.65, 0.55], Berserker: [0.24, 0.50, 0.70, 0.75, 0.80], Swarmling: [0.12, 0.30, 0.40, 0.45, 0.35], HiveQueen: [0.35, 0.60, 0.85, 0.90, 0.95] }).flatMap(([u, G]) => [
+    ['foot_' + u, { files: G[0] ? [1, 2, 3, 4].map(i => `SFX_${u}_Foot_0${i}`) : [], bus: 'sfx', max: 5, cd: 0.03, gain: G[0], opt: true }],
+    ['windup_' + u, { files: [`SFX_${u}_Windup_01`], bus: 'sfx', max: 4, cd: 0.06, gain: G[1], opt: true }],
+    ['uattack_' + u, { files: [`SFX_${u}_Attack_01`, `SFX_${u}_Attack_02`], bus: 'sfx', max: 5, cd: 0.04, gain: G[2], opt: true }],
+    ['udeath_' + u, { files: [`SFX_${u}_Death_01`], bus: 'sfx', max: 3, cd: 0.1, gain: G[3], opt: true }],
+    ['bodyfall_' + u, { files: [`SFX_${u}_BodyFall_01`], bus: 'sfx', max: 3, cd: 0.08, gain: G[4], opt: true }],
+  ])),
+  orb_hover:   { files: ['SFX_OrbGlider_Hover_Loop_01'], bus: 'sfx', max: 3, cd: 0, gain: 0.15, rate: [0.97, 1.03], opt: true }, // loud file: keep low
+  swarm_crowd: { files: ['SFX_Swarmling_Swarm_Loop_01'], bus: 'sfx', max: 1, cd: 1, gain: 1, ui: true, rate: [1, 1], opt: true }, // gain driven per frame
+  march_crowd: { files: ['SFX_Infantry_March_Loop_01'], bus: 'sfx', max: 1, cd: 1, gain: 1, ui: true, rate: [1, 1], opt: true },
   // batch 5: HUD motion sounds (optional until listed in manifest.json)
   card: { files: ['UI_Card_SlideUp_01'], bus: 'sfx', max: 1, cd: 0.1, gain: 0.45, ui: true, opt: true },
   order: { files: ['UI_Order_Button_01', 'UI_Order_Button_02', 'UI_Order_Button_03'], bus: 'sfx', max: 2, cd: 0.04, gain: 0.5, ui: true, opt: true },
