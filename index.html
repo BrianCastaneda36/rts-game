@@ -26,7 +26,8 @@
   const im = document.createElement('script'); im.type = 'importmap';
   im.textContent = JSON.stringify({ imports: { 'three': build, 'three/webgpu': build, 'three/addons/': V + 'examples/jsm/' } });
   document.head.appendChild(im);
-  const m = document.createElement('script'); m.type = 'module'; m.src = 'js/main.js'; document.body.appendChild(m);
+  const boot = () => { const m = document.createElement('script'); m.type = 'module'; m.src = 'js/main.js'; document.head.appendChild(m); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot(); // body may not exist yet (no await happens without WebGPU)
 })();
 </script>
 </head>
