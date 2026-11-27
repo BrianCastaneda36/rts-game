@@ -15,11 +15,15 @@ export const BIO = {
   tank: { role: 'Main battle tank', text: 'Tracked armour with a high-velocity cannon. Evolves to Mk II / Mk III.' },
   harvester: { role: 'Resource gathering', text: 'Armoured ore scoop. Protect it - it is your income.' },
   vault: { role: 'Defense · anti-raid stockpile', text: 'Buried, armoured credit store. Each Vault cuts credits stolen by raiders by 40% (max 2). Available to every race.' },
-  orb: { role: 'Blue Avian · air skirmisher', text: 'A luminous orb in a swept glider ring, echoing the "blue sphere" sightings of Avian contact lore. Hovers over terrain and strikes with plasma bolts.' },
+  orb: { role: 'Blue Avian · air skirmisher', text: 'A luminous orb in a swept glider ring, echoing the "blue sphere" sightings of Avian contact lore. Hovers over terrain and strikes with plasma bolts. Its shield (30% of HP) soaks damage first and recharges after 5 s out of combat.' },
   shifter: { role: 'Reptilian · infiltrator', text: 'Wears a borrowed face. Enemies see one of their own soldiers until it fires or they get within a few paces. Ignored by enemy auto-targeting while disguised; its first shot from disguise deals double damage.' },
   berserker: { role: 'Nordic · melee raider', text: 'Fur-clad axe warrior of the tall, fair "Nordic" visitors. Fights harder when wounded (+50% attack speed under half HP) and plunders enemy refineries and harvesters. Cannot hit air units.' },
   swarmling: { role: 'Mantis · swarm', text: 'Cheap, fast insectoid drone. Cannot bite air units. Alone it is nothing; a hundred of them strip a base to the bones.' },
   queen: { role: 'Mantis · hive queen (max 1)', text: 'The cold intelligence at the centre of the hive. Spits acid, heals nearby Mantis and births a Swarmling every 12 seconds.' },
+  turret: { role: 'Defense · ground turret (needs power)', text: 'Your race\'s base gun: Avian light-lance, Reptilian acid bulb, Nordic rune ballista or Mantis claw-spine launcher. Auto-targets ground units in range; goes silent when your power runs short. Cannot hit air.' },
+  aaturret: { role: 'Defense · anti-air turret (needs power)', text: 'Sky-watching flak emplacement in your race\'s style. Auto-targets air units only, with long range and heavy rockets. Build one when enemy Orb Gliders show up.' },
+  wall: { role: 'Defense · wall segment', text: 'A 6-unit wall section. Drag a line to lay several; ends snap to your existing walls. Blocks every unit, friend or foe, so leave room for a Gate.' },
+  gate: { role: 'Defense · gate', text: 'A 6-unit gate that snaps into your wall lines (drop it on a wall to swap it). Opens for your own units and stays shut to enemies, who have to break through.' },
   wonder: { role: 'Wonder · victory condition', text: 'A golden star-spire that broadcasts your dominion across the galaxy. Keep it standing for 7 minutes to win the match. If it falls, the clock resets. Every rival will come for it.' },
   lm_colony: { role: 'Landmark · advances to Colony Age', text: 'A deep-space beacon planted on the landing site. Its pulse calls in colonist ships and tells the galaxy this world is claimed. Unlocks the War Factory and Rocketeers.' },
   lm_interstellar: { role: 'Landmark · advances to Interstellar Age', text: 'A ring-gate that folds space between colonies. Supply lines tighten, armour improves, and Tank Mk II designs come online.' },
@@ -27,7 +31,7 @@ export const BIO = {
 };
 
 export function renderPortraits(renderer, team, tierOf = () => 0, size = 160) {
-  const out = {}, types = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion', 'vault', 'orb', 'shifter', 'berserker', 'swarmling', 'queen', 'wonder'];
+  const out = {}, types = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion', 'vault', 'orb', 'shifter', 'berserker', 'swarmling', 'queen', 'wonder', 'turret', 'aaturret', 'wall', 'gate'];
   const prevSize = new THREE.Vector2(); renderer.getSize(prevSize); const prevPR = renderer.getPixelRatio();
   const prevClear = new THREE.Color(); renderer.getClearColor(prevClear); const prevAlpha = renderer.getClearAlpha();
   const scene = new THREE.Scene(); scene.environment = skyEnv();

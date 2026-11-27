@@ -2,8 +2,9 @@
 import { THREE } from '../T.js';
 import { Brain, STRATEGIES, PRODUCTS, FEATURES, sample } from './brain.js';
 import { BUILD, UNIT } from '../defs.js';
+import { lineSegments, SEG } from '../defense.js';
 const clamp01 = v => Math.max(0, Math.min(1, v));
-const BUILD_ORDER = ['power', 'refinery', 'barracks', 'power', 'factory', 'refinery', 'power', 'barracks', 'factory', 'power'];
+const BUILD_ORDER = ['power', 'refinery', 'barracks', 'power', 'refinery', 'factory', 'power', 'barracks', 'factory', 'power'];
 
 export class Commander {
   constructor(g, team) {
@@ -54,6 +55,14 @@ export class Commander {
   idleArmy() { return this.g.units(this.team).filter(u => u.type !== 'harvester' && !u.wave); }
   produce(d, n) {
     const g = this.g, t = this.team;
+    const minArmy = 3 + 2 * (g.teams[t].age || 0);
+    if (this.saveFor && g.threatNear(t) <= 0 && g.units(t).filter(u => u.type !== 'harvester').length >= minArmy && g.teams[t].credits < BUILD[this.saveFor].cost + 400) return; // saving up (but keep a home guard)
+    const race = g.slots[t] && g.slots[t].race;
+    if (race === 'Mantis') { // keep 4 anti-air capable units around (rocketeers once unlocked, riflemen before that)
+      const aa = g.units(t).filter(u => (u.def.air || 0) >= 0.6).length + g.teams[t].queues.barracks.filter(q => q.type === 'rocket' || q.type === 'rifle').length;
+      if (aa < 4 && g.producer(t, 'barracks')) { if (!(g.unitWhy(t, 'rocket') || !g.enqueue(t, 'rocket'))) n--; else if (g.enqueue(t, 'rifle')) n--; }
+    }
+    if (race === 'BlueAvian' && g.producer(t, 'factory') && !g.unitWhy(t, 'orb') && Math.random() < 0.35 && g.teams[t].queues.factory.length < 3 && g.enqueue(t, 'orb')) n--; // more Orb Gliders
     for (let i = 0; i < n; i++) {
       let k = sample(d.pp), type = PRODUCTS[k];
       const harv = g.countType(t, 'harvester'), refs = g.countType(t, 'refinery');
@@ -70,7 +79,8 @@ export class Commander {
     if (race === 'Reptilian' && type === 'rifle' && r < 0.4) return 'shifter';
     if (race === 'Mantis' && (type === 'rifle' || type === 'rocket') && r < 0.65) return 'swarmling';
     if (race === 'Mantis' && type === 'tank' && !g.unitWhy(this.team, 'queen') && r < 0.5) return 'queen';
-    if (race === 'BlueAvian' && type === 'tank' && r < 0.5) return 'orb';
+    if (race === 'BlueAvian' && type === 'tank' && r < 0.75) return 'orb';
+    if (race === 'BlueAvian' && type === 'rocket' && r < 0.3 && !g.unitWhy(this.team, 'orb')) return 'orb';
     return null;
   }
   act(d) {
@@ -186,19 +196,23 @@ export class Commander {
   }
   buildTick() {
     const g = this.g, t = this.team, cy = g.getCY(t); if (!cy) return;
-    if (g.buildings(t).some(b => b.constructing && !b.def.landmark)) return;
-    const pw = g.power(t);
+    if (g.buildings(t).some(b => b.constructing && !b.def.landmark && !b.def.seg)) return;
+    const pw = g.power(t), tm = g.teams[t];
     let type = this.boIndex < BUILD_ORDER.length ? BUILD_ORDER[this.boIndex] : null;
     if (pw.prod - pw.use < 0) type = 'power';
-    // ages: when the build order hits something age-locked, or periodically once established, go for the next landmark
-    const lm = g.nextLandmark(t), age = g.teams[t].age || 0;
-    if (lm && !g.reqWhy(t, lm)) {
+    // ages: Colony early, Interstellar ~4 min, Dominion ~7 min (sooner with ?fast=1); save credits once a landmark is due
+    const lm = g.nextLandmark(t), age = tm.age || 0;
+    this.saveFor = null;
+    if (age >= 1 && g.countType(t, 'factory') < 1 && type !== 'power') type = 'factory'; // the War Factory unlocks at Colony: always get one
+    else if (lm && !g.reqWhy(t, lm)) {
       const locked = type && BUILD[type].age && age < BUILD[type].age;
-      const due = g.time > (g.fast ? 25 + age * 45 : 150 + age * 160) + (this.ageDelay ??= Math.random() * (g.fast ? 10 : 60)); // personality-ish jitter; ?fast=1 ages early
-      if (locked || (due && pw.prod - pw.use >= -BUILD[lm].power) || (!type && Math.random() < 0.35)) type = lm;
-    }
-    if (age >= 3 && !g.reqWhy(t, 'wonder') && g.teams[t].credits >= BUILD.wonder.cost * 0.8) type = 'wonder'; // race for the Wonder
+      const due = age > 0 && g.time > (g.fast ? [20, 60, 110][age] : [0, 200, 400][age]) + (this.ageDelay ??= Math.random() * (g.fast ? 8 : 30));
+      if (locked || (due && pw.prod - pw.use >= -BUILD[lm].power) || (!type && Math.random() < 0.35)) { type = lm; if (tm.credits < BUILD[lm].cost) this.saveFor = lm; }
+    } else if (lm && age >= 1 && g.reqWhy(t, lm) && g.countType(t, 'factory') < 1) type = 'factory';
+    if (age >= 3 && !g.reqWhy(t, 'wonder')) { type = 'wonder'; if (tm.credits < BUILD.wonder.cost) this.saveFor = 'wonder'; } // race for the Wonder
     if (type && BUILD[type].age && age < BUILD[type].age) return; // wait until the age is reached
+    if (this.fortify()) return;
+    { const dt = this.defenseType(); if (dt && type !== 'power' && (dt === 'aaturret' || !this.saveFor && (!type || type === BUILD_ORDER[this.boIndex] || g.countType(t, 'turret') < 1) || this.saveFor && tm.credits > BUILD[this.saveFor].cost + BUILD[dt].cost)) type = dt; }
     if (!type) {
       if (pw.prod - pw.use < 30) type = 'power';
       else if (Math.random() < 0.15 && g.countType(t, 'refinery') < 3) type = 'refinery';
@@ -207,12 +221,36 @@ export class Commander {
       else return;
     }
     const reserve = this.strategy === 'build_army' && !BUILD[type].landmark ? 300 : 0;
-    if (g.teams[t].credits < BUILD[type].cost + reserve || !g.reqMet(t, type)) return;
+    if (tm.credits < BUILD[type].cost + reserve) { if (['factory', 'refinery', 'wonder', 'aaturret'].includes(type) || BUILD[type].landmark) this.saveFor = type; return; } // stop spending on units until it is affordable
+    if (!g.reqMet(t, type)) return;
+    const toward = Math.atan2(-cy.pos.z, -cy.pos.x); // defenses face the middle of the map
     for (let i = 0; i < 40; i++) {
-      const a = Math.random() * Math.PI * 2, r = 9 + Math.random() * 16;
+      const def = BUILD[type].turret, a = def ? toward + (Math.random() - 0.5) * 1.6 : Math.random() * Math.PI * 2, r = def ? 12 + Math.random() * 8 : 9 + Math.random() * 16;
       const x = cy.pos.x + Math.cos(a) * r, z = cy.pos.z + Math.sin(a) * r;
       if (g.placeBuilding(t, type, Math.round(x), Math.round(z))) { if (type === BUILD_ORDER[this.boIndex]) this.boIndex++; return; }
     }
+  }
+  defenseType() { // a few turrets once established; anti-air turrets when enemy air has been seen
+    const g = this.g, t = this.team, age = g.teams[t].age || 0;
+    if (!g.has(t, 'barracks') || g.power(t).prod - g.power(t).use < 15) return null;
+    const air = g.entities.filter(e => !e.dead && e.team !== t && e.def.fly).length; if (air) this.sawAir = Math.max(this.sawAir || 0, air);
+    const aa = g.countType(t, 'aaturret'), tur = g.countType(t, 'turret');
+    if (this.sawAir && aa < Math.min(3, 1 + Math.floor(this.sawAir / 3))) return 'aaturret';
+    if (g.time > (g.fast ? 50 : 160) && tur < Math.min(4, 1 + age) && Math.random() < 0.5) return 'turret';
+    return null;
+  }
+  fortify() { // once: a wall line with a gate in the middle across the approach to the base
+    const g = this.g, t = this.team, cy = g.getCY(t); if (this.walled || !cy || g.time < (g.fast ? 70 : 200) || (g.teams[t].age || 0) < 1 || g.teams[t].credits < 700 + (this.saveFor ? BUILD[this.saveFor].cost : 0)) return false;
+    this.walled = true;
+    const a = Math.atan2(-cy.pos.z, -cy.pos.x), px = -Math.sin(a), pz = Math.cos(a);
+    for (const R of [24, 21, 27, 18, 30]) {
+      const cx = cy.pos.x + Math.cos(a) * R, cz = cy.pos.z + Math.sin(a) * R, half = SEG * 2.5;
+      const segs = lineSegments({ x: cx - px * half, z: cz - pz * half }, { x: cx + px * half, z: cz + pz * half });
+      if (segs.length !== 5 || !segs.every((s, i) => g.canPlaceSeg(t, s.x, s.z, s.yaw, segs.slice(0, i)))) continue;
+      g.placeSegs(t, 'wall', [segs[0], segs[1], segs[3], segs[4]]); g.placeSegs(t, 'gate', [segs[2]]);
+      return true;
+    }
+    return false;
   }
 }
 function d2(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }

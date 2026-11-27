@@ -4,7 +4,7 @@ const PEERJS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const PREFIX = 'irondom-v1-';
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const makeCode = () => Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
-export const TYPES = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion', 'vault', 'orb', 'shifter', 'berserker', 'swarmling', 'queen', 'wonder'];
+export const TYPES = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion', 'vault', 'orb', 'shifter', 'berserker', 'swarmling', 'queen', 'wonder', 'turret', 'aaturret', 'wall', 'gate'];
 const HST = ['toOre', 'harvest', 'toRef', 'unload'];
 
 async function loadPeer() {
@@ -71,7 +71,7 @@ export class Net {
   }
   snapshot(g) {
     const r2 = v => Math.round(v * 100) / 100;
-    const e = g.entities.filter(x => !x.dead).map(x => [x.id, TYPES.indexOf(x.type), x.team, r2(x.pos.x), r2(x.pos.z), r2(x.mesh.rotation.y), Math.round(x.hp), x.isBuilding ? (x.constructing ? r2(x.progress) : -1) : Math.round(x.cargo || 0), x.isBuilding ? 0 : HST.indexOf(x.hstate)]);
+    const e = g.entities.filter(x => !x.dead).map(x => [x.id, TYPES.indexOf(x.type), x.team, r2(x.pos.x), r2(x.pos.z), r2(x.mesh.rotation.y), Math.round(x.hp), x.isBuilding ? (x.constructing ? r2(x.progress) : -1) : Math.round(x.cargo || 0), x.isBuilding ? 0 : HST.indexOf(x.hstate), x.isBuilding ? (x.gateOpen ? 1 : 0) : Math.round(x.shield || 0)]);
     const teams = g.teams.map(t => [Math.floor(t.credits), t.alive ? 1 : 0, Math.floor(t.earned), ['barracks', 'factory'].map(k => t.queues[k].map(q => [q.type, r2(q.t)])), t.age || 0, g.wonderLeft ? Math.round(g.wonderLeft[g.teams.indexOf(t)] ?? -1) : -1]);
     const ev = g.netEvents.splice(0);
     return { t: 's', time: r2(g.time), e, teams, ore: g.ore.map(o => Math.round(o.amount)), ev };

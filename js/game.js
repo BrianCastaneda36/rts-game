@@ -8,7 +8,8 @@ import { RACES, VAULT_CUT, randomRace } from './races.js';
 import { modsFrom, profile } from './profile.js';
 import { Disasters } from './disasters.js';
 import { TYPES, HST } from './net.js';
-import { makeMesh, makeGhost, setGhostValid, makeOre, geo, mat } from './models.js';
+import { makeMesh, makeGhost, setGhostValid, makeOre, geo, mat, setMeshHook } from './models.js';
+import { raceMesh, decorMesh, segEnds, distToSeg, lineSegments, SEG } from './defense.js';
 import { FX } from './fx.js';
 import { skyEnv } from './textures.js';
 import { Commander } from './ai/commander.js';
@@ -18,6 +19,7 @@ import { audio } from './audio.js';
 
 let NEXT_ID = 1;
 export const FAST = /[?&]fast=1\b/.test(location.search);
+export const DEBUG = /[?&]debug=1\b/.test(location.search); // ?debug=1: Shift+A instant age-up (single player only)
 const tmp = new THREE.Vector3();
 const PROJ = { bullet: { speed: 70, size: 0.15, color: 0xffee88, boom: 0.6 }, rocket: { speed: 28, size: 0.3, color: 0xff8833, boom: 1.6 }, shell: { speed: 45, size: 0.3, color: 0xffcc55, boom: 1.4 } };
 export function setNextId(n) { NEXT_ID = Math.max(NEXT_ID, n); }
@@ -31,6 +33,7 @@ export class Game {
     this.fast = FAST && this.mode === 'sp';
     this.isClient = this.mode === 'client'; this.authority = !this.isClient; this.netEvents = [];
     for (const sl of this.slots) if (!RACES[sl.race]) sl.race = randomRace(); // 'random' / missing -> concrete race (host decides, clients receive it)
+    setMeshHook((type, team) => raceMesh(type, team, (this.slots[team] && this.slots[team].race) || 'BlueAvian')); // GLB models (procedural fallback)
     this.mods = this.slots.map(sl => modsFrom(sl.human ? sl.ups : {}));
     this.tdefs = this.mods.map((m, i) => this.makeDefs(m, 0, i));
     const scene = this.scene = new THREE.Scene();
@@ -53,6 +56,10 @@ export class Game {
     this.camTarget = new THREE.Vector3(BASES[this.me].x - Math.sign(BASES[this.me].x) * 12, 0, BASES[this.me].z - Math.sign(BASES[this.me].z) * 12); this.camDist = 65;
     this.terrain = new Terrain(scene);
     this.nav = new Nav(); // navigation grid (after the terrain, which may add craters)
+    BASES.slice(0, this.slots.length).forEach(b => { // L1 Planetfall drop beacon: decor behind each start (toward the map corner)
+      const m = decorMesh('lm_planetfall'); if (!m) return; const x = b.x + Math.sign(b.x) * 10, z = b.z + Math.sign(b.z) * 10;
+      m.position.set(x, heightAt(x, z) - 0.1, z); m.rotation.y = Math.atan2(b.x, b.z); m.scale.setScalar(0.8); this.scene.add(m);
+    });
     this.entities = []; this.ore = []; this.projectiles = []; this.effects = [];
     this.teams = this.slots.map((sl, i) => ({ credits: 2500 + this.mods[i].credits, alive: true, dealt: 0, taken: 0, earned: 0, queues: { barracks: [], factory: [] }, age: 0 }));
     this.time = 0; this.selected = new Set(); this.placing = null; this.ghost = null; this.over = false;
@@ -96,7 +103,7 @@ export class Game {
       u.dmg *= m.dmg * A.dmg; u.rof *= m.rof; u.hp = Math.round(u.hp * A.hp); u.range = +(u.range * A.range).toFixed(1);
       if (k === 'tank') { u.hp = Math.round(u.hp * tHp); u.dmg *= tDmg; u.speed *= tSpd; u.name = ['Tank', 'Tank Mk II', 'Tank Mk III'][tier]; u.tier = tier; }
       if (u.armor === 'inf') { u.hp = Math.round(u.hp * m.infHp * (R.infHp || 1)); u.dmg *= m.infDmg; }
-      u.hp = Math.round(u.hp * R.hp); u.dmg *= R.dmg; u.speed *= R.speed; u.range = +(u.range * R.range).toFixed(1); u.sight = R.sight || 0; u.time /= R.prod || 1;
+      u.hp = Math.round(u.hp * R.hp); u.dmg *= R.dmg; if (!(k === 'harvester' && R.speed > 1.1)) u.speed *= R.speed; /* Blue Avian swiftness skips harvesters */ u.range = +(u.range * R.range).toFixed(1); u.sight = R.sight || 0; u.time /= R.prod || 1;
     }
     return { unit };
   }
@@ -111,11 +118,12 @@ export class Game {
       for (let i = 0; i < 2; i++) this.createUnit(t, 'tank', b.x + dx * 12 + i * 3, b.z + dz * 11);
     });
   }
-  createBuilding(team, type, x, z, constructing, id) {
-    const def = BUILD[type], mesh = makeMesh(type, team, def.r);
+  bdef(team, type) { const d = BUILD[type], n = d.defense && this.raceOf(team).defNames; return n && n[type] ? { ...d, name: n[type] } : d; }
+  createBuilding(team, type, x, z, constructing, id, yaw = 0) {
+    const def = this.bdef(team, type), mesh = makeMesh(type, team, def.seg ? SEG / 2.6 : def.r);
     if (id) NEXT_ID = Math.max(NEXT_ID, id + 1);
-    mesh.position.set(x, heightAt(x, z), z); this.scene.add(mesh);
-    const e = { id: id || NEXT_ID++, team, type, def, isBuilding: true, pos: mesh.position, hp: constructing ? def.hp * 0.2 : def.hp, maxHp: def.hp, r: def.r, mesh, constructing, progress: constructing ? 0 : 1, dead: false };
+    mesh.position.set(x, heightAt(x, z), z); mesh.rotation.y = yaw; this.scene.add(mesh);
+    const e = { id: id || NEXT_ID++, team, type, def, isBuilding: true, pos: mesh.position, hp: constructing ? def.hp * 0.2 : def.hp, maxHp: def.hp, r: def.r, mesh, constructing, progress: constructing ? 0 : 1, dead: false, yaw, cd: 0 };
     if (constructing) mesh.scale.y = 0.1;
     this.entities.push(e); return e;
   }
@@ -130,11 +138,16 @@ export class Game {
     const e = { id: id || NEXT_ID++, team, type, def, isBuilding: false, pos: mesh.position, hp: def.hp, maxHp: def.hp, r: def.r, mesh, dead: false,
       target: null, moveTo: null, moveSet: 0, attackMove: false, chase: false, cd: Math.random(), traits: makeTraits(),
       nextThink: this.time + 1 + Math.random() * 2, orderTime: -99, mood: 'idle', cargo: 0, hstate: 'toOre', wave: null, oreTarget: null };
+    if (def.shield) { // Orb Glider: regenerating shield (30% of HP), recharges after 5 s out of combat
+      e.shieldMax = e.shield = Math.round(def.hp * def.shield);
+      const bub = new THREE.Mesh(new THREE.SphereGeometry(def.r * 2.2, 20, 14), new THREE.MeshStandardMaterial({ color: 0x7fd8ff, emissive: 0x3aa8ff, emissiveIntensity: 0.6, transparent: true, opacity: 0.18, depthWrite: false }));
+      bub.position.y = 0.9; mesh.add(bub); mesh.userData.shield = bub;
+    }
     this.entities.push(e); return e;
   }
 
   // ---------- queries ----------
-  edist(u, t) { return d2(u.pos, t.pos) - (t.r || 0); }
+  edist(u, t) { return t.def && t.def.seg ? distToSeg(u.pos.x, u.pos.z, t.pos.x, t.pos.z, t.yaw || 0) - 0.8 : d2(u.pos, t.pos) - (t.r || 0); }
   getCY(t) { return this.entities.find(e => !e.dead && e.team === t && e.type === 'cy'); }
   basePos(t) { const c = this.getCY(t); return c ? c.pos : new THREE.Vector3(BASES[t].x, 0, BASES[t].z); }
   has(t, type) { return this.entities.some(e => !e.dead && e.team === t && e.type === type && !e.constructing); }
@@ -192,7 +205,8 @@ export class Game {
       if (this.ui) this.ui.onAge && this.ui.onAge();
     } else { toast(`${name} has advanced to the ${A.name} Age`); audio.play('enemyage'); }
   }
-  canPlace(team, type, x, z) {
+  canPlace(team, type, x, z, yaw = 0) {
+    if (BUILD[type].seg) return this.canPlaceSeg(team, x, z, yaw);
     const r = BUILD[type].r;
     if (Math.abs(x) > 84 || Math.abs(z) > 84 || !this.getCY(team)) return false;
     let near = false;
@@ -207,6 +221,65 @@ export class Game {
     const h0 = heightAt(x, z);
     for (const [ax, az] of [[r, r], [-r, r], [r, -r], [-r, -r]]) if (Math.abs(heightAt(x + ax, z + az) - h0) > 1.8) return false;
     return true;
+  }
+  canPlaceSeg(team, x, z, yaw, extra = []) { // walls/gates: inside the map, near your base, on walkable ground, not overlapping
+    if (Math.abs(x) > 86 || Math.abs(z) > 86 || !this.getCY(team)) return false;
+    const dx = Math.cos(yaw), dz = -Math.sin(yaw); let near = false;
+    for (let s = -2.6; s <= 2.61; s += 1.3) {
+      const px = x + dx * s, pz = z + dz * s;
+      if (this.nav.terrain[this.nav.idx(px, pz)]) return false;
+      for (const o of this.ore) if (o.amount > 0 && Math.hypot(o.pos.x - px, o.pos.z - pz) < 2) return false;
+    }
+    for (const e of this.entities) {
+      if (e.dead) continue;
+      if (e.def.seg) { if (Math.hypot(e.pos.x - x, e.pos.z - z) < SEG - 0.3 && distToSeg(x, z, e.pos.x, e.pos.z, e.yaw || 0) < 1.4) return false; if (e.team === team && Math.hypot(e.pos.x - x, e.pos.z - z) < 20) near = true; continue; }
+      const d = distToSeg(e.pos.x, e.pos.z, x, z, yaw);
+      if (d < e.r + (e.isBuilding ? 1.0 : 0.3)) return false;
+      if (e.isBuilding && e.team === team && Math.hypot(e.pos.x - x, e.pos.z - z) - e.r < 30) near = true;
+    }
+    for (const p of extra) if (Math.hypot(p.x - x, p.z - z) < SEG - 0.3 && distToSeg(x, z, p.x, p.z, p.yaw) < 1.4) return false;
+    return near;
+  }
+  placeSegs(team, type, segs) { // a dragged wall/gate line: place every valid, affordable segment
+    let n = 0; const done = [];
+    for (const s of (segs || []).slice(0, 12)) {
+      const def = BUILD[type]; if (!def || !def.seg || this.teams[team].credits < def.cost || !this.reqMet(team, type)) break;
+      if (!this.canPlaceSeg(team, s.x, s.z, s.yaw, done)) continue;
+      this.teams[team].credits -= def.cost; this.createBuilding(team, type, s.x, s.z, true, null, s.yaw); done.push(s); n++;
+    }
+    return n;
+  }
+  gatefy(team, id) { // swap one of your wall segments for a gate (wall refunded at 50%)
+    const w = this.entities.find(e => e.id === id && !e.dead && e.team === team && e.type === 'wall'); if (!w) return false;
+    if (this.teams[team].credits < BUILD.gate.cost || !this.reqMet(team, 'gate')) return false;
+    this.teams[team].credits -= BUILD.gate.cost - Math.round(BUILD.wall.cost / 2); w.dead = true; this.scene.remove(w.mesh); this.selected.delete(w);
+    this.createBuilding(team, 'gate', w.pos.x, w.pos.z, true, null, w.yaw); return true;
+  }
+  setGate(b, open) {
+    if (!!b.gateOpen === open) return; b.gateOpen = open;
+    audio.play('gate_' + ((this.slots[b.team] && this.slots[b.team].race) || 'Nordic'), b.pos);
+  }
+  updateDefense(b, dt) {
+    if (b.def.gate) { // opens for friendly ground units nearby (own team only; enemies are blocked by the nav grid)
+      let open = false; for (const u of this.entities) if (!u.dead && !u.isBuilding && u.team === b.team && !u.def.fly && Math.abs(u.pos.x - b.pos.x) < 6 && Math.abs(u.pos.z - b.pos.z) < 6 && distToSeg(u.pos.x, u.pos.z, b.pos.x, b.pos.z, b.yaw) < 4) { open = true; break; }
+      this.setGate(b, open); return;
+    }
+    if (!b.def.turret) return;
+    b.cd -= dt; b.powered = this.power(b.team).prod >= this.power(b.team).use; // turrets need power
+    if (b.target && (b.target.dead || this.edist(b, b.target) > b.def.range || (b.def.aa ? !b.target.def.fly : b.target.def.fly))) b.target = null;
+    if (!b.target && (this.tick6 = ((this.tick6 || 0) + 1) % 3) === 0) {
+      let best = null, bd = 1e9;
+      for (const e of this.entities) {
+        if (e.dead || e.team === b.team || e.isBuilding || (b.def.aa ? !e.def.fly : !!e.def.fly) || (e.disguised && d2(e.pos, b.pos) > 4)) continue;
+        const d = d2(e.pos, b.pos); if (d < b.def.range && d < bd) { bd = d; best = e; }
+      }
+      b.target = best;
+    }
+    if (b.target) {
+      const ud = b.mesh.userData; // turn the whole turret model toward the target
+      const want = Math.atan2(b.target.pos.x - b.pos.x, b.target.pos.z - b.pos.z); let df = want - b.mesh.rotation.y; while (df > Math.PI) df -= 2 * Math.PI; while (df < -Math.PI) df += 2 * Math.PI; b.mesh.rotation.y += df * Math.min(1, dt * 4);
+      if (b.cd <= 0 && b.powered) { this.fire(b, b.target); b.cd = b.def.rof * (0.9 + Math.random() * 0.2); }
+    }
   }
   placeBuilding(team, type, x, z) {
     const def = BUILD[type], tm = this.teams[team];
@@ -247,7 +320,7 @@ export class Game {
 
   // ---------- simulation ----------
   updateBuilding(b, dt) {
-    if (!b.constructing) return;
+    if (!b.constructing) { if (b.def.defense && this.authority) this.updateDefense(b, dt); return; }
     b.progress += dt / b.def.time; b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.8 * dt / b.def.time);
     b.mesh.scale.y = 0.1 + 0.9 * Math.min(1, b.progress);
     if (b.progress >= 1) { b.constructing = false; b.mesh.scale.y = 1; if (b.team === this.me) audio.play('built'); if (b.type === 'refinery') this.spawnFrom(b, 'harvester'); if (b.def.landmark && this.authority) this.ageUp(b.team, false, b.def.landmark); if (b.def.wonder) b.doneT = this.time; }
@@ -360,7 +433,7 @@ export class Game {
   fire(u, t) {
     const ambush = u.type === 'shifter' && u.disguised; // first shot from disguise: +100% damage
     if (u.type === 'shifter') { u.revealT = this.time + 6; u.disguised = false; }
-    const raceSnd = 'race_' + (this.slots[u.team] ? this.slots[u.team].race : 'Nordic');
+    const raceSnd = 'race_' + (this.slots[u.team] ? this.slots[u.team].race : 'Nordic'); u.lastFire = this.time;
     if (u.def.melee) { // berserker axe / swarmling bite: no projectile
       u.mesh.userData.recoil = 1; if (u.team === this.me || t.team === this.me) audio.combat();
       audio.play(raceSnd, u.pos); audio.play('impact', t.pos, { gain: 0.6, rate: 0.8 });
@@ -380,6 +453,7 @@ export class Game {
     const dir = new THREE.Vector3(t.pos.x - u.pos.x, 0, t.pos.z - u.pos.z).normalize();
     this.fx.muzzle(m.position, dir, u.def.weapon !== 'bullet');
     if (u.team === this.me || t.team === this.me) audio.combat();
+    if (u.isBuilding) { const rc = (this.slots[u.team] && this.slots[u.team].race) || 'Nordic'; audio.play(u.def.aa && audio.has('aaturret_' + rc) ? 'aaturret_' + rc : 'turret_' + rc, u.pos); return; } // per-race turret fire (AA sound when delivered)
     audio.play(u.def.weapon === 'bullet' ? 'rifle' : u.def.weapon === 'rocket' ? 'rocket' : 'cannon', u.pos);
     if (Math.random() < (UNIT[u.type].race ? 0.9 : 0.5)) audio.play(raceSnd, u.pos); // race attack layer (signature units almost always)
     if (u.type === 'rifle') this.fx.casing(new THREE.Vector3(u.pos.x, u.pos.y + 0.9, u.pos.z), dir.x, dir.z);
@@ -396,7 +470,7 @@ export class Game {
         p.done = true; this.scene.remove(p.mesh);
         const arm = p.target.dead ? 'ground' : p.target.isBuilding ? 'bld' : p.target.def.armor;
         this.fx.impact(p.aim, p.weapon, arm);
-        if (p.weapon === 'bullet') { if (arm !== 'inf') audio.play('impact', p.aim); } else audio.play('hit', p.aim);
+        if (p.weapon === 'bullet') { if (arm !== 'inf') { audio.play('impact', p.aim); audio.play('spark', p.aim); } } else audio.play('hit', p.aim);
         if (p.weapon !== 'bullet') this.fx.explosion(p.aim, p.P.boom * (p.weapon === 'shell' ? 0.85 : 0.7), { debris: arm === 'veh' || arm === 'bld' ? 4 : 2 });
         if (!p.target.dead) {
           const arm = p.target.isBuilding ? 'bld' : p.target.def.armor;
@@ -410,20 +484,22 @@ export class Game {
     if (t.dead || !this.authority) return;
     if (t.isBuilding) amt *= this.mods[t.team].bldArmor;
     if (this.net) this.netEvents.push(['h', t.id, Math.round(amt)]);
+    if (t.shield > 0) { const s = Math.min(t.shield, amt); t.shield -= s; audio.play('shield_hit', t.pos); this.teams[team].dealt += s; amt -= s; t.lastHit = this.time; if (amt <= 0) { this.fx.hitFlash(t.mesh); return; } } // Orb Glider shield soaks first
     t.hp -= amt; this.teams[team].dealt += amt;
-    if (attacker && this.raceOf(team).raid && team !== t.team && (t.type === 'refinery' || t.type === 'harvester')) this.raid(team, t, amt);
+    if (t.def.seg) audio.play('wall_' + ((this.slots[t.team] && this.slots[t.team].race) || 'Nordic'), t.pos);
+    if (attacker && this.raceOf(team).raid && team !== t.team && (t.type === 'refinery' || t.type === 'harvester')) this.raid(team, t, amt, attacker);
     this.fx.hitFlash(t.mesh); if (this.showDmg) { this.dmgNums.push({ x: t.pos.x + (Math.random() - .5), y: t.pos.y + (t.isBuilding ? 4 : 2), z: t.pos.z + (Math.random() - .5), amt: Math.round(amt), t: 0, big: amt >= 30 }); if (this.dmgNums.length > 60) this.dmgNums.shift(); } this.teams[t.team].taken += amt; t.lastHit = this.time;
     if (!t.isBuilding && t.type !== 'harvester' && !t.target && attacker && !attacker.dead && (!this.isHuman(t.team) || this.time - t.orderTime > 3)) { t.target = attacker; t.chase = false; }
     if (t.hp <= 0) this.kill(t, team);
   }
   // Nordic raids: steal credits from the victim (15% cap per raid event, 60 s cooldown per victim); Vaults reduce it
-  raid(team, t, amt) {
-    // one raid event per victim per 60 s: steals for up to 10 s, capped at 15% of the victim's bank when it began
-    const vt = this.teams[t.team], key = t.team; this.raids = this.raids || {};
+  raid(team, t, amt, attacker) {
+    // one raid event per (raider team, victim team) per 60 s: steals for up to 10 s, capped at 15% of the victim's bank when it began
+    const vt = this.teams[t.team], key = team + '>' + t.team; this.raids = this.raids || {};
     let r = this.raids[key]; if (!r || this.time > r.cooldown) r = this.raids[key] = { until: this.time + 10, cooldown: this.time + 60, cap: vt.credits * 0.15, taken: 0 };
     if (this.time > r.until) return;
     const vaults = Math.min(2, this.entities.filter(e => !e.dead && e.team === t.team && e.type === 'vault' && !e.constructing).length);
-    const want = amt * 0.8 * Math.pow(VAULT_CUT, vaults), got = Math.max(0, Math.min(want, r.cap - r.taken, vt.credits));
+    const want = amt * (attacker && attacker.type === 'berserker' ? 2 : 0.8) * Math.pow(VAULT_CUT, vaults) /* berserkers plunder 2x the damage dealt */, got = Math.max(0, Math.min(want, r.cap - r.taken, vt.credits));
     if (got <= 0) return; r.taken += got; vt.credits -= got; this.teams[team].credits += got; this.teams[team].stolen = (this.teams[team].stolen || 0) + got;
     if (team === this.me) { this.raidAcc = (this.raidAcc || 0) + got; if (!this.raidMsgT || this.time > this.raidMsgT) { this.raidMsgT = this.time + 4; setTimeout(() => { toast(`🪓 Raid! +$${Math.round(this.raidAcc)} plundered`); this.raidAcc = 0; }, 600); } }
     else if (t.team === this.me && (!this.raidWarnT || this.time > this.raidWarnT)) { this.raidWarnT = this.time + 8; toast(`⚠ Raiders are stealing your credits!${vaults < 2 ? ' Build a Vault.' : ''}`); }
@@ -487,7 +563,7 @@ export class Game {
   teamName(t) { return (this.slots[t] && this.slots[t].name) || 'Team ' + t; }
   checkWin() {
     for (let t = 0; t < this.teams.length; t++) {
-      if (this.teams[t].alive && !this.getCY(t) && !this.entities.some(e => !e.dead && !e.isBuilding && e.team === t)) { this.teams[t].alive = false; if (this.net) this.netEvents.push(['x', t]); }
+      if (this.teams[t].alive && !this.getCY(t) && !this.entities.some(e => !e.dead && e.team === t && (!e.isBuilding || e.type === 'barracks' || e.type === 'factory'))) { this.teams[t].alive = false; if (this.net) this.netEvents.push(['x', t]); }
     }
     const alive = this.teams.map((tm, i) => tm.alive ? i : -1).filter(i => i >= 0);
     if (!this.teams[this.me].alive) return this.endMatch(false);
@@ -552,8 +628,15 @@ export class Game {
         e.disguised = this.time > (e.revealT || 0) && !near;
         const ud = e.mesh.userData; if (ud.disguise) { ud.disguise.visible = e.disguised; for (const c of ud.real) c.visible = !e.disguised; }
       }
+      { const ud = e.mesh.userData;
+        if (ud.shield) { const f = e.shieldMax ? (e.shield || 0) / e.shieldMax : 0; ud.shield.visible = f > 0.02; ud.shield.material.opacity = 0.05 + 0.2 * f; }
+        if (ud.door) { const m = ud.door.material, want = e.gateOpen || e.constructing ? 0 : 0.45; m.opacity += (want - m.opacity) * Math.min(1, dt * 6); ud.door.visible = m.opacity > 0.02; } }
       if (!this.authority || this.over) continue;
       const R = this.raceOf(e.team);
+      if (e.shieldMax && this.time - Math.max(e.lastHit || -99, e.lastFire || -99) > 5 && e.shield < e.shieldMax) {
+        if (!e.regenOn) { e.regenOn = true; audio.play('shield_regen', e.pos); }
+        e.shield = Math.min(e.shieldMax, e.shield + e.shieldMax * 0.2 * dt); if (e.shield >= e.shieldMax) { e.regenOn = false; audio.play('shield_up', e.pos); }
+      } else if (e.shieldMax) e.regenOn = e.regenOn && e.shield < e.shieldMax && this.time - Math.max(e.lastHit || -99, e.lastFire || -99) > 5;
       if (R.regen && this.time - (e.lastHit || -99) > 4 && e.hp < e.maxHp && !e.constructing) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * R.regen * (e.isBuilding ? 0.33 : 1) * dt);
       if (e.type === 'queen') {
         e.spawnT = (e.spawnT ?? 12) - dt;
@@ -577,10 +660,10 @@ export class Game {
   }
   applySnapshot(m) {
     const byId = new Map(this.entities.map(e => [e.id, e])), seen = new Set();
-    for (const [id, ti, team, x, z, ry, hp, a, b] of m.e) {
+    for (const [id, ti, team, x, z, ry, hp, a, b, s9] of m.e) {
       const type = TYPES[ti]; let e = byId.get(id); seen.add(id);
       if (!e) { e = BUILD[type] ? this.createBuilding(team, type, x, z, a >= 0, id) : this.createUnit(team, type, x, z, id); e.mesh.rotation.y = ry; byId.set(id, e); }
-      e.net = { x, z, ry }; e.hp = hp;
+      e.net = { x, z, ry }; e.hp = hp; if (e.isBuilding) { e.yaw = ry; if (e.def.gate) this.setGate(e, !!s9); } else e.shield = s9 || 0;
       if (e.isBuilding) { const c = a >= 0; if (c) { e.progress = a; e.mesh.scale.y = 0.1 + 0.9 * Math.min(1, a); } else if (e.constructing) e.mesh.scale.y = 1; e.constructing = c; }
       else { e.cargo = a; e.hstate = HST[b]; }
     }
@@ -673,7 +756,7 @@ export class Game {
     const g = this.groundAt(sx, sy); let best = null, bd = 1e9;
     for (const e of this.entities) {
       if (e.dead) continue;
-      if (e.isBuilding) { if (g && d2(g, e.pos) < e.r && 10 < bd) { bd = 10; best = e; } }
+      if (e.isBuilding) { if (g && (e.def.seg ? distToSeg(g.x, g.z, e.pos.x, e.pos.z, e.yaw || 0) < 1.3 : d2(g, e.pos) < e.r) && 10 < bd) { bd = 10; best = e; } }
       else { const p = this.project(e.pos, 0.8), d = Math.hypot(p.x - sx, p.y - sy); if (d < 16 + e.r * 6 && d < bd) { bd = d; best = e; } }
     }
     return best;
@@ -686,21 +769,64 @@ export class Game {
   startPlacing(type) {
     const me = this.me;
     if (this.teams[me].credits < BUILD[type].cost || !this.reqMet(me, type) || !this.getCY(me)) return;
-    this.cancelPlacing(); this.placing = type; this.ghost = makeGhost(type); this.scene.add(this.ghost);
+    this.cancelPlacing(); this.placing = type; this.lineStart = null;
+    if (BUILD[type].seg) { this.ghost = new THREE.Group(); this.ghost.userData.pieces = []; } else this.ghost = makeGhost(type, me);
+    this.scene.add(this.ghost);
   }
-  cancelPlacing() { if (this.ghost) this.scene.remove(this.ghost); this.ghost = null; this.placing = null; }
+  cancelPlacing() { if (this.ghost) this.scene.remove(this.ghost); this.ghost = null; this.placing = null; this.lineStart = null; this.segPlan = null; }
+  snapEnd(p) { // snap to the nearest end of one of your walls/gates
+    let best = null, bd = 2.6;
+    for (const e of this.entities) if (!e.dead && e.def.seg && e.team === this.me) for (const q of segEnds(e)) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = q; } }
+    return best ? { x: best.x, z: best.z } : { x: Math.round(p.x * 2) / 2, z: Math.round(p.z * 2) / 2 };
+  }
   updateGhost() {
     if (!this.ghost) return;
     const g = this.groundAt(this.mouse.x, this.mouse.y); if (!g) return;
+    if (BUILD[this.placing].seg) return this.updateSegGhost(g);
     g.x = Math.round(g.x * 2) / 2; g.z = Math.round(g.z * 2) / 2;
     this.ghost.position.set(g.x, heightAt(g.x, g.z), g.z);
     this.ghostOk = this.canPlace(this.me, this.placing, g.x, g.z) && this.teams[this.me].credits >= BUILD[this.placing].cost;
     setGhostValid(this.ghost, this.ghostOk);
   }
+  updateSegGhost(g) { // drag-to-line preview: whole 6-unit segments from the (snapped) start point
+    const type = this.placing, def = BUILD[type], me = this.me; let plan;
+    const wall = type === 'gate' && !this.lineStart && this.entities.find(e => !e.dead && e.type === 'wall' && e.team === me && distToSeg(g.x, g.z, e.pos.x, e.pos.z, e.yaw) < 1.6);
+    if (wall) plan = [{ x: wall.pos.x, z: wall.pos.z, yaw: wall.yaw, gatefy: wall.id }]; // a gate dropped on a wall replaces that segment
+    else {
+      const start = this.lineStart || this.snapEnd(g);
+      if (this.lineStart) plan = lineSegments(start, g);
+      else { // not dragging yet: one segment from the snapped point, pointing away from the wall it snaps to
+        let dir = { x: 1, z: 0 }; const near = this.entities.find(e => !e.dead && e.def.seg && e.team === me && segEnds(e).some(q => Math.hypot(q.x - start.x, q.z - start.z) < 0.05));
+        if (near) { const q = segEnds(near), o = Math.hypot(q[0].x - start.x, q[0].z - start.z) < 0.05 ? q[1] : q[0]; dir = { x: start.x - o.x, z: start.z - o.z }; }
+        plan = lineSegments(start, { x: start.x + dir.x, z: start.z + dir.z });
+      }
+    }
+    const pcs = this.ghost.userData.pieces;
+    while (pcs.length < plan.length) { const m = makeGhost(type, me); pcs.push(m); this.ghost.add(m); }
+    let credits = this.teams[me].credits, ok = 0; const done = [];
+    pcs.forEach((m, i) => {
+      const s = plan[i]; m.visible = !!s; if (!s) return;
+      m.position.set(s.x, heightAt(s.x, s.z), s.z); m.rotation.y = s.yaw;
+      const cost = s.gatefy ? def.cost - BUILD.wall.cost / 2 : def.cost;
+      const v = credits >= cost && (s.gatefy || this.canPlaceSeg(me, s.x, s.z, s.yaw, done));
+      if (v) { credits -= cost; ok++; done.push(s); } setGhostValid(m, v);
+    });
+    this.segPlan = plan; this.ghostOk = ok > 0;
+  }
   tryPlace() {
+    if (BUILD[this.placing].seg) { // mouse: press = start, release = commit. touch: first tap = start, second tap = commit
+      if (this.segPlan && this.segPlan[0] && this.segPlan[0].gatefy) { this.command({ c: 'gatefy', id: this.segPlan[0].gatefy }); audio.play('place', this.ghost.children[0].position); this.cancelPlacing(); return; }
+      if (!this.lineStart) { const g = this.groundAt(this.mouse.x, this.mouse.y); if (g) { this.lineStart = this.snapEnd(g); this.updateGhost(); } return; }
+      return this.commitLine();
+    }
     const p = this.ghost.position;
     if (!this.canPlace(this.me, this.placing, p.x, p.z) || this.teams[this.me].credits < BUILD[this.placing].cost) return;
     this.command({ c: 'place', type: this.placing, x: p.x, z: p.z }); audio.play('place', p); this.cancelPlacing();
+  }
+  commitLine() {
+    this.updateGhost(); const plan = this.segPlan, type = this.placing;
+    if (plan && this.ghostOk) { this.command({ c: 'segs', type, segs: plan.map(s => ({ x: s.x, z: s.z, yaw: s.yaw })) }); audio.play('place', plan[0]); }
+    const keep = type; this.cancelPlacing(); if (this.keys.ShiftLeft || this.keys.ShiftRight) this.startPlacing(keep); // Shift: keep building walls
   }
   // All local player actions go through command(): executed locally, or sent to the host in multiplayer.
   command(c) {
@@ -711,9 +837,11 @@ export class Game {
     if (this.over || !this.teams[team] || !this.teams[team].alive) return false;
     switch (c.c) {
       case 'place': return !!this.placeBuilding(team, c.type, c.x, c.z);
+      case 'segs': return this.placeSegs(team, c.type, c.segs) > 0;
+      case 'gatefy': return this.gatefy(team, c.id);
       case 'queue': return this.enqueue(team, c.type);
       case 'cancel': this.cancel(team, c.type); return true;
-      case 'ageup': this.ageUp(team); return true; // debug (Shift+A)
+      case 'ageup': if (!DEBUG || this.mode !== 'sp' || team !== this.me) return false; this.ageUp(team); return true; // debug (?debug=1, Shift+A); never from guests
       case 'order': {
         const ids = new Set(c.ids), sel = this.entities.filter(e => ids.has(e.id) && !e.dead && !e.isBuilding && e.team === team); if (!sel.length) return false;
         const ent = c.target ? this.entities.find(e => e.id === c.target && !e.dead) : null;
@@ -748,12 +876,13 @@ export class Game {
     c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('mousedown', e => {
       if (this.over) return;
-      if (e.button === 0) { if (this.placing) { this.tryPlace(); return; } this.drag = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, shift: e.shiftKey }; }
+      if (e.button === 0) { if (this.placing) { this.tryPlace(); if (this.lineStart) this.lineDrag = true; return; } this.drag = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, shift: e.shiftKey }; }
       else if (e.button === 2) { if (this.placing) this.cancelPlacing(); else this.orderAt(e.clientX, e.clientY); }
     });
     window.addEventListener('mousemove', e => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.inside = true; if (this.drag) { this.drag.x1 = e.clientX; this.drag.y1 = e.clientY; } });
     document.documentElement.addEventListener('mouseleave', () => { this.mouse.inside = false; });
     window.addEventListener('mouseup', e => {
+      if (e.button === 0 && this.lineDrag) { this.lineDrag = false; if (this.placing && this.lineStart) this.commitLine(); return; }
       if (e.button !== 0 || !this.drag) return;
       const d = this.drag; this.drag = null;
       if (Math.abs(d.x1 - d.x0) < 6 && Math.abs(d.y1 - d.y0) < 6) {
@@ -772,7 +901,7 @@ export class Game {
       if (e.code === 'KeyQ') this.setQuality(this.quality === 'High' ? 'Low' : 'High');
       if (e.code === 'KeyN') { this.showDmg = !this.showDmg; const el = document.getElementById('dmgToggle'); if (el) el.textContent = this.showDmg ? 'on' : 'off'; }
       if (e.code === 'KeyX' && this.authority) this.disasters.trigger();
-      if (e.code === 'KeyA' && e.shiftKey) this.command({ c: 'ageup' }); // debug: instant age-up
+      if (e.code === 'KeyA' && e.shiftKey && DEBUG && this.mode === 'sp') this.command({ c: 'ageup' }); // debug: instant age-up
       if (e.code === 'KeyH') { const b = this.basePos(this.me); this.camTarget.set(b.x, 0, b.z); }
     });
     window.addEventListener('keyup', e => { this.keys[e.code] = false; });

@@ -3,7 +3,7 @@
 // footprint size with its base at y=0, and instances are cheap clones that share geometry. Tinted variants share
 // geometry and get their own cached materials. If anything fails the game keeps its procedural models.
 import { THREE } from './T.js';
-export const GLB = { ok: false, error: null, models: {}, singleInstance: null, tris: {} };
+export const GLB = { ok: false, error: null, models: {}, singleInstance: null, tris: {}, ktx2: false, meshopt: false };
 const MATS = {};
 
 const DEFS = { // key -> file, target footprint (world units, max of x/z extent), extra yaw
@@ -11,11 +11,13 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   lm_colony: { f: 'L2_colony_dome_hub', size: 6.4 },
   lm_interstellar: { f: 'L3_interstellar_orbital_spire', size: 7.0 },
   lm_dominion: { f: 'L4_galactic_dominion_wonder_citadel', size: 8.4 },
-  orb: { f: '01_avian_orbship', size: 3.6 },
-  queen: { f: '04_mantis_queen', size: 4.6 },
+  // wave 1 race units (v1 GLBs; drop-in replace the files for v2)
+  orb: { f: '13_avian_orb_glider', size: 3.0 }, shifter: { f: '14_reptilian_shapeshifter', size: 1.3 }, berserker: { f: '15_nordic_berserker', size: 1.5 },
+  swarmling: { f: '16_mantis_swarmling', size: 1.4 }, queen: { f: '17_mantis_hive_queen', size: 4.2 },
   turret_BlueAvian: { f: '05_avian_turret', size: 3.2 }, gate_BlueAvian: { f: '05b_avian_gate', size: 6, axis: true }, wall_BlueAvian: { f: '06_avian_wall', size: 6, axis: true },
   turret_Reptilian: { f: '07_reptilian_turret', size: 3.2 }, gate_Reptilian: { f: '07b_reptilian_gate', size: 6, axis: true }, wall_Reptilian: { f: '08_reptilian_wall', size: 6, axis: true },
   turret_Nordic: { f: '09_nordic_turret', size: 3.2 }, gate_Nordic: { f: '09b_nordic_gate', size: 6, axis: true }, wall_Nordic: { f: '10_nordic_wall', size: 6, axis: true },
+  aa_BlueAvian: { f: '18_avian_aa_turret', size: 3.0 }, aa_Reptilian: { f: '19_reptilian_aa_turret', size: 3.0 }, aa_Nordic: { f: '20_nordic_aa_turret', size: 3.0 }, aa_Mantis: { f: '21_mantis_aa_turret', size: 3.0 },
   turret_Mantis: { f: '11_mantis_turret', size: 3.2 }, gate_Mantis: { f: '11b_mantis_gate', size: 6, axis: true }, wall_Mantis: { f: '12_mantis_wall', size: 6, axis: true },
 };
 
@@ -24,7 +26,7 @@ async function loadOne(loader, merge, key, d) {
   const scene = gltf.scene;
   if (GLB.singleInstance === null) GLB.singleInstance = scene instanceof THREE.Object3D; // same three instance as the game?
   scene.updateMatrixWorld(true);
-  const groups = new Map(); let tris = 0;
+  const groups = new Map(), TX = new Map(); let tris = 0;
   scene.traverse(o => {
     if (!o.isMesh) return;
     let g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
@@ -33,7 +35,11 @@ async function loadOne(loader, merge, key, d) {
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     if (g.index) g = g.toNonIndexed();
     let m = o.material;
-    if (m.transmission > 0) { m = m.clone(); m.transmission = 0; m.transparent = true; m.opacity = 0.5; m.depthWrite = false; } // no extra transmission pass
+    if (m.transmission > 0 && TX.has(m.uuid)) m = TX.get(m.uuid);
+    else if (m.transmission > 0) { // KHR_materials_transmission costs an extra render pass: swap for a transparent emissive standard material
+      const n = new THREE.MeshStandardMaterial({ color: m.color, roughness: m.roughness ?? 0.2, metalness: m.metalness ?? 0, emissive: 0x2fb8ff, emissiveIntensity: 0.6, transparent: true, opacity: 0.55, depthWrite: false });
+      n.name = m.name; TX.set(m.uuid, n); m = n;
+    }
     const k = m.uuid; if (!groups.has(k)) groups.set(k, { m, gs: [] }); groups.get(k).gs.push(g);
     tris += g.attributes.position.count / 3;
   });
@@ -49,10 +55,18 @@ async function loadOne(loader, merge, key, d) {
   GLB.models[key] = root; GLB.tris[key] = Math.round(tris);
 }
 
-export async function preloadGLB() {
+const BASIS = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/'; // transcoder from the same three version
+export async function preloadGLB(renderer) {
   try {
     const [{ GLTFLoader }, { mergeGeometries }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/BufferGeometryUtils.js')]);
     const loader = new GLTFLoader();
+    try { // compressed assets: meshopt geometry + KTX2 (Basis) textures, for v2 GLBs dropped in by path
+      const [{ MeshoptDecoder }, { KTX2Loader }] = await Promise.all([import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/loaders/KTX2Loader.js')]);
+      loader.setMeshoptDecoder(MeshoptDecoder);
+      const ktx2 = new KTX2Loader().setTranscoderPath(BASIS);
+      if (renderer) { if (renderer.isWebGPURenderer && ktx2.detectSupportAsync) await ktx2.detectSupportAsync(renderer); else ktx2.detectSupport(renderer); }
+      loader.setKTX2Loader(ktx2); GLB.ktx2 = true; GLB.meshopt = true;
+    } catch (e) { console.warn('[glb] KTX2/meshopt unavailable:', e.message); }
     const res = await Promise.allSettled(Object.entries(DEFS).map(([k, d]) => loadOne(loader, mergeGeometries, k, d)));
     const bad = res.filter(r => r.status === 'rejected'); if (bad.length) console.warn('[glb] some models failed', bad.map(b => b.reason && b.reason.message));
     GLB.ok = GLB.singleInstance === true && Object.keys(GLB.models).length > 0;

@@ -24,7 +24,7 @@ export class Menu {
     let acc = 0, why = '', tmr = null;
     profile.listeners.push((n, reason) => { acc += n; why = reason; clearTimeout(tmr); tmr = setTimeout(() => { toast(`+${acc} ★ ${why}`); acc = 0; }, 350); this.refresh(); });
     $('menu').classList.remove('hidden'); this.refresh();
-    if (profile.daily().available) setTimeout(() => this.daily(), 400);
+    if (profile.daily().available) this.dailyT = setTimeout(() => { this.dailyT = null; if (!$('menu').classList.contains('hidden')) this.daily(); }, 400);
   }
   refresh() {
     const d = profile.data, dl = profile.daily();
@@ -33,7 +33,7 @@ export class Menu {
     $('dailyDot').className = dl.available ? 'dot' : '';
   }
   msg(t, err) { const m = $('menuMsg'); m.textContent = t; m.style.color = err ? '#f77' : '#9fd'; }
-  hideMenu() { $('menu').classList.add('hidden'); this.closeModal(); }
+  hideMenu() { clearTimeout(this.dailyT); this.dailyT = null; $('menu').classList.add('hidden'); this.closeModal(); } // a match is starting: the pending daily popup must not reopen over it
   async single() {
     const n = +$('aiCount').value, race = RACES[$('raceSel').value] ? $('raceSel').value : randomRace();
     const slots = [{ team: 0, human: true, name: profile.data.name, ups: profile.data.upgrades, race }];

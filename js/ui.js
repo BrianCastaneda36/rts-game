@@ -25,7 +25,7 @@ export class UI {
   }
   makeButtons() {
     this.btns = {};
-    const R = this.g.raceOf(this.g.me); this.unitTypes = ['rifle', 'rocket', 'tank', 'harvester', ...R.units]; this.bldTypes = ['power', 'refinery', 'barracks', 'factory', 'vault'];
+    const R = this.g.raceOf(this.g.me); this.unitTypes = ['rifle', 'rocket', 'tank', 'harvester', ...R.units]; this.bldTypes = ['power', 'refinery', 'barracks', 'factory', 'vault', 'turret', 'aaturret', 'wall', 'gate'];
     const mk = (parent, type, def, onClick, onRight) => {
       const b = document.createElement('div'); b.className = 'btn pbtn';
       const img = this.portraits[type] ? `<img src="${this.portraits[type]}" alt="">` : '';
@@ -35,7 +35,7 @@ export class UI {
       $(parent).appendChild(b); this.btns[type] = b;
     };
     for (const t of [...LANDMARKS, 'wonder']) mk('ageBtns', t, BUILD[t], () => this.g.startPlacing(t));
-    for (const t of this.bldTypes) mk('buildBtns', t, BUILD[t], () => this.g.startPlacing(t));
+    for (const t of this.bldTypes) mk('buildBtns', t, this.g.bdef(this.g.me, t), () => this.g.startPlacing(t));
     for (const t of this.unitTypes) mk('unitBtns', t, { ...UNIT[t], name: this.g.tdefs[this.g.me].unit[t].name }, () => this.g.command({ c: 'queue', type: t }), () => this.g.command({ c: 'cancel', type: t }));
   }
   onAge() { const n = this.btns.tank && this.btns.tank.querySelector('.name'); if (n) n.textContent = this.g.tdefs[this.g.me].unit.tank.name; }
@@ -90,7 +90,7 @@ export class UI {
       const e = sel[0];
       const bio = BIO[e.type] || {}, d = e.def, pimg = e.team === g.me && this.portraits[e.type] ? `<img class="sel-portrait" src="${this.portraits[e.type]}" alt="">` : `<div class="sel-portrait enemy" style="border-color:${TEAM_CSS[e.team]}">?</div>`;
       const hpF = Math.max(0, e.hp / e.maxHp);
-      const stats = e.isBuilding ? `HP ${Math.ceil(e.hp)}/${e.maxHp} · Power ${d.power > 0 ? '+' : ''}${d.power} · $${d.cost}` : `HP ${Math.ceil(e.hp)}/${e.maxHp} · ${d.dmg ? `DMG ${Math.round(d.dmg)} · RNG ${d.range} · ` : ''}SPD ${d.speed.toFixed(1)} · $${d.cost}`;
+      const stats = e.isBuilding ? `HP ${Math.ceil(e.hp)}/${e.maxHp} · ${d.turret ? `DMG ${d.dmg} · RNG ${d.range} · ${d.aa ? 'air only' : 'ground only'} · ${e.powered === false ? '<b style="color:#f66">NO POWER</b> · ' : ''}` : ''}Power ${d.power > 0 ? '+' : ''}${d.power} · $${d.cost}` : `HP ${Math.ceil(e.hp)}/${e.maxHp}${e.shieldMax ? ` · Shield ${Math.ceil(e.shield)}/${e.shieldMax}` : ''} · ${d.dmg ? `DMG ${Math.round(d.dmg)} · RNG ${d.range} · ` : ''}SPD ${d.speed.toFixed(1)} · $${d.cost}`;
       html = `<div class="selcard">${pimg}<div><b style="color:${TEAM_CSS[e.team]}">${d.name}</b><div class="role">${bio.role || ''}</div><div class="hpbar"><i style="width:${hpF * 100}%;background:${hpF > 0.6 ? '#3e3' : hpF > 0.3 ? '#ec3' : '#e33'}"></i></div></div></div><div class="stats">${stats}</div><div class="flavor">${bio.text || ''}</div>`;
       if (e.isBuilding) html += e.constructing ? `Building ${Math.floor(e.progress * 100)}%` : 'Operational';
       else html += `Mood: ${e.mood}<br>Traits: agg ${e.traits.aggression.toFixed(2)} / cau ${e.traits.caution.toFixed(2)} / greed ${e.traits.greed.toFixed(2)}` + (e.type === 'harvester' ? `<br>Cargo ${Math.floor(e.cargo)}/${e.def.cap}` : '');

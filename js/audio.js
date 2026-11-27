@@ -28,6 +28,18 @@ const DEFS = {
   move:    { files: R3(3).map(s => 'UI_Unit_Move' + s), bus: 'sfx', max: 1, cd: 0.1, gain: 0.6, ui: true },
   attack:  { files: R3(3).map(s => 'UI_Unit_Attack' + s), bus: 'sfx', max: 1, cd: 0.1, gain: 0.6, ui: true },
   place:   { files: ['SFX_Building_Place_01'], bus: 'sfx', max: 2, cd: 0.1, gain: 0.9 },
+  // optional hooks (opt: only loaded/played if listed in assets/sfx/manifest.json, so missing files stay silent)
+  shield_up:    { files: ['SFX_Orb_Shield_Up_01'], bus: 'sfx', max: 2, cd: 0.5, gain: 0.7, opt: true },
+  shield_hit:   { files: ['SFX_Orb_Shield_Hit_01'], bus: 'sfx', max: 3, cd: 0.12, gain: 0.6, opt: true },
+  shield_regen: { files: ['SFX_Orb_Shield_Regen_01'], bus: 'sfx', max: 2, cd: 1, gain: 0.5, opt: true },
+  spark:        { files: ['SFX_Impact_Spark_01', 'SFX_Impact_Spark_02', 'SFX_Impact_Spark_03'], bus: 'sfx', max: 4, cd: 0.05, gain: 0.45, opt: true },
+  // batch 4: per-race defenses
+  ...Object.fromEntries(['BlueAvian', 'Reptilian', 'Nordic', 'Mantis'].flatMap(r => [
+    ['turret_' + r, { files: ['SFX_Turret_' + r + '_Fire_01', 'SFX_Turret_' + r + '_Fire_02'], bus: 'sfx', max: 4, cd: 0.08, gain: 0.7 }],
+    ['wall_' + r, { files: ['SFX_Wall_' + r + '_Hit_01'], bus: 'sfx', max: 3, cd: 0.15, gain: 0.6 }],
+    ['gate_' + r, { files: ['SFX_Gate_' + r + '_Open_01'], bus: 'sfx', max: 2, cd: 0.4, gain: 0.8 }],
+    ['aaturret_' + r, { files: ['SFX_AATurret_' + r + '_Fire_01', 'SFX_AATurret_' + r + '_Fire_02'], bus: 'sfx', max: 4, cd: 0.08, gain: 0.7, opt: true }],
+  ])),
   harvest: { files: ['SFX_Harvest_Ore_01'], bus: 'sfx', max: 2, cd: 0.25, gain: 0.45 },
   credits: { files: ['UI_Credits_Tick_01'], bus: 'sfx', max: 1, cd: 0.6, gain: 0.4 },
   rumble:  { files: ['DIS_Earthquake_Rumble_01'], bus: 'sfx', max: 1, cd: 1, gain: 1.0, ui: true },
@@ -58,6 +70,7 @@ class AudioManager {
     this.lis = { x: 0, z: 0, dist: 65 }; this.ducked = false;
     const a = document.createElement('audio');
     this.ext = a.canPlayType('audio/ogg; codecs="vorbis"') ? '.ogg' : '.m4a';
+    this.avail = null; this.availP = fetch(BASE + 'manifest.json').then(r => r.ok ? r.json() : []).then(l => { this.avail = new Set(l); }).catch(() => { this.avail = new Set(); });
     const unlock = () => { this.unlock(); };
     for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) window.addEventListener(ev, unlock, { capture: true, passive: true });
     // UI click sound for any button
@@ -118,7 +131,8 @@ class AudioManager {
       .catch(e => { console.warn('[audio] load failed', f, e); });
     return this.loading[f];
   }
-  load(name) { const d = DEFS[name]; if (d) d.files.forEach(f => this.loadFile(f)); }
+  has(name) { const d = DEFS[name]; return !!d && d.files.length > 0 && (!d.opt || (!!this.avail && d.files.some(f => this.avail.has(f)))); }
+  load(name) { const d = DEFS[name]; if (d && d.opt) { this.availP.then(() => d.files.forEach(f => this.avail.has(f) && this.loadFile(f))); return; } if (d) d.files.forEach(f => this.loadFile(f)); }
   // ---------- playback ----------
   setListener(x, z, dist) { this.lis.x = x; this.lis.z = z; this.lis.dist = dist; }
   spatial(pos) { // gain falloff + pan relative to camera focus (camera looks along -z, so screen-right = +x)
@@ -137,7 +151,8 @@ class AudioManager {
     if (v.length >= d.max) return null;
     const { g, pan } = d.ui && !pos ? { g: 1, pan: 0 } : this.spatial(pos); if (g <= 0) return null;
     let b;
-    const f = d.files[Math.floor(Math.random() * d.files.length)]; b = this.buf[f]; if (!b) { this.loadFile(f); return null; }
+    const fl = d.opt ? d.files.filter(x => this.avail && this.avail.has(x)) : d.files; if (!fl.length) return null;
+    const f = fl[Math.floor(Math.random() * fl.length)]; b = this.buf[f]; if (!b) { this.loadFile(f); return null; }
     const src = this.ctx.createBufferSource(); src.buffer = b;
     const rate = opt.rate || (d.rate ? d.rate[0] + Math.random() * (d.rate[1] - d.rate[0]) : 0.94 + Math.random() * 0.12);
     src.playbackRate.value = rate; src.loop = !!opt.loop;

@@ -24,7 +24,7 @@ async function boot() {
     name = 'WebGL';
   }
   setTHREE(THREE);
-  window.GLB = GLB; const glbReady = Promise.race([preloadGLB(), new Promise(r => setTimeout(r, 20000))]); // models load while the menu is up
+  window.GLB = GLB; const glbReady = Promise.race([preloadGLB(renderer), new Promise(r => setTimeout(r, 20000))]); // models load while the menu is up
   const coarse = matchMedia('(pointer: coarse)').matches;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2));
   document.getElementById('view').appendChild(renderer.domElement);
