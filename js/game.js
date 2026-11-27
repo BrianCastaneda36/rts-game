@@ -15,6 +15,7 @@ import { skyEnv } from './textures.js';
 import { Commander } from './ai/commander.js';
 import { makeTraits, decideUnit } from './ai/personality.js';
 import { UI, KIT } from './ui.js';
+import { Fog } from './fog.js';
 import { UnitAnim, AnimSystem, SND_UNIT } from './anim.js';
 import { loadLayers, makeSplatMaterial, PlacementGrid } from './splat.js';
 import { makePipeline, defaultTier, FpsMeter, TIERS } from './post.js';
@@ -88,6 +89,7 @@ export class Game {
     this.commander = Object.values(this.commanders)[0] || { thoughtHTML: this.isClient ? 'Multiplayer client: the host runs all AI.' : 'No AI players', brain: { save() {} }, removeFromWave() {} };
     this.disasters = new Disasters(this, opts.disasters !== false);
     this.matchPoints = 0; this.kills = 0;
+    this.fog = new Fog(this); // 6f fog of war (local player; computed per client)
     this.ui = new UI(this);
     this.bindInput();
     window.addEventListener('resize', () => this.resize()); this.resize();
@@ -655,7 +657,7 @@ export class Game {
     this.updateCamera(dt); this.updateGhost(); this.updateVisuals(dt); this.anims.update(paused ? 0 : dt * reps);
     if (this.pipe) this.pipe.render(); else if (!this.pipePending) this.renderer.render(this.scene, this.camera);
     this.fps.tick(performance.now() - now, dt);
-    this.ui.update(dt); this.ui.drawOverlay(); if (this.showDmg) this.drawDamageNumbers(dt); else this.dmgNums.length = 0;
+    this.fog.update(dt); this.ui.update(dt); this.ui.drawOverlay(); if (this.showDmg) this.drawDamageNumbers(dt); else this.dmgNums.length = 0;
   }
 
   // ---------- race mechanics (regen, hive queen, shapeshifter disguise) ----------
@@ -807,7 +809,7 @@ export class Game {
   pick(sx, sy) {
     const g = this.groundAt(sx, sy); let best = null, bd = 1e9;
     for (const e of this.entities) {
-      if (e.dead) continue;
+      if (e.dead || e.fogHidden) continue;
       if (e.isBuilding) { if (g && (e.def.seg ? distToSeg(g.x, g.z, e.pos.x, e.pos.z, e.yaw || 0) < 1.3 : d2(g, e.pos) < e.r) && 10 < bd) { bd = 10; best = e; } }
       else { const p = this.project(e.pos, 0.8), d = Math.hypot(p.x - sx, p.y - sy); if (d < 16 + e.r * 6 && d < bd) { bd = d; best = e; } }
     }

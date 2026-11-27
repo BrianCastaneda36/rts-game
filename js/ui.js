@@ -159,8 +159,9 @@ export class UI {
     const g = this.g, c = this.mctx, W = 200, s = W / MAP, P = v => [(v.x + MAP / 2) * s, (v.z + MAP / 2) * s];
     c.drawImage(this.base, 0, 0);
     c.fillStyle = '#ffd23a'; for (const o of g.ore) { if (o.amount <= 0) continue; const [x, y] = P(o.pos); c.fillRect(x - 1, y - 1, 2, 2); }
+    if (g.fog) g.fog.drawMinimap(c, W);
     for (const e of g.entities) { // race emblem shapes (circle/diamond/shield/hexagon) in the team colour, not plain dots
-      if (e.dead) continue; const [x, y] = P(e.pos), col = g.selected.has(e) ? '#ffffff' : TEAM_CSS[e.team], kit = KIT[g.slots[e.team] && g.slots[e.team].race] || 'avian';
+      if (e.dead || e.fogHidden) continue; const [x, y] = P(e.pos), col = g.selected.has(e) ? '#ffffff' : TEAM_CSS[e.team], kit = KIT[g.slots[e.team] && g.slots[e.team].race] || 'avian';
       if (e.isBuilding) { const r = Math.max(2.5, e.r * s); c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(x - r - 1, y - r - 1, r * 2 + 2, r * 2 + 2); c.fillStyle = col; c.fillRect(x - r, y - r, r * 2, r * 2); const sp = r >= 4 && emblemSprite(kit, '#000000', 16); if (sp) c.drawImage(sp, x - r * .7, y - r * .7, r * 1.4, r * 1.4); continue; }
       const sp = emblemSprite(kit, col, 16); if (sp) c.drawImage(sp, x - 4, y - 4, 8, 8); else { c.fillStyle = col; c.fillRect(x - 1.5, y - 1.5, 3, 3); }
     }
@@ -170,7 +171,7 @@ export class UI {
   drawOverlay() {
     const g = this.g, c = this.octx; c.clearRect(0, 0, this.ov.width, this.ov.height);
     for (const e of g.entities) {
-      if (e.dead || (!g.selected.has(e) && e.hp >= e.maxHp)) continue;
+      if (e.dead || e.fogHidden || (!g.selected.has(e) && e.hp >= e.maxHp)) continue;
       const p = g.project(e.pos, e.isBuilding ? 4.5 : 2.2); if (p.z > 1 || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight) continue;
       // HP plate: dark backing, team-colour tab, segmented fill (one tick per 100 HP), shield strip for Orbs
       const w = e.isBuilding ? 64 : 38, h = e.isBuilding ? 6 : 5, f = Math.max(0, e.hp / e.maxHp), x0 = Math.round(p.x - w / 2), y0 = Math.round(p.y);
