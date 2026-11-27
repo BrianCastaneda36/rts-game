@@ -1,4 +1,5 @@
 import { THREE } from './T.js';
+import { Nav, N as NAV_N } from './path.js';
 import { Terrain, heightAt, rayGround, BASES, ORE_FIELDS } from './terrain.js';
 import { BUILD, UNIT, MULT, AGES, LANDMARKS, WONDER_HOLD } from './defs.js';
 import { playCutscene, cutscenePlaying, CLIPS } from './cutscene.js';
@@ -51,6 +52,7 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 1200);
     this.camTarget = new THREE.Vector3(BASES[this.me].x - Math.sign(BASES[this.me].x) * 12, 0, BASES[this.me].z - Math.sign(BASES[this.me].z) * 12); this.camDist = 65;
     this.terrain = new Terrain(scene);
+    this.nav = new Nav(); // navigation grid (after the terrain, which may add craters)
     this.entities = []; this.ore = []; this.projectiles = []; this.effects = [];
     this.teams = this.slots.map((sl, i) => ({ credits: 2500 + this.mods[i].credits, alive: true, dealt: 0, taken: 0, earned: 0, queues: { barracks: [], factory: [] }, age: 0 }));
     this.time = 0; this.selected = new Set(); this.placing = null; this.ghost = null; this.over = false;
@@ -250,20 +252,25 @@ export class Game {
     b.mesh.scale.y = 0.1 + 0.9 * Math.min(1, b.progress);
     if (b.progress >= 1) { b.constructing = false; b.mesh.scale.y = 1; if (b.team === this.me) audio.play('built'); if (b.type === 'refinery') this.spawnFrom(b, 'harvester'); if (b.def.landmark && this.authority) this.ageUp(b.team, false, b.def.landmark); if (b.def.wonder) b.doneT = this.time; }
   }
-  moveToward(u, p, dt, ignore) {
-    let dx = p.x - u.pos.x, dz = p.z - u.pos.z; let L = Math.hypot(dx, dz); if (L < 0.01) return; dx /= L; dz /= L;
-    for (const b of this.entities) {
-      if (u.def.fly || !b.isBuilding || b.dead || b === ignore || b === u.target) continue;
-      const bx = b.pos.x - u.pos.x, bz = b.pos.z - u.pos.z, bd = Math.hypot(bx, bz), R = b.r + u.r + 2;
-      if (bd < R && bd > 0.01 && (bx * dx + bz * dz) / bd > 0.2) {
-        let px = -bz / bd, pz = bx / bd; if (px * dx + pz * dz < 0) { px = -px; pz = -pz; }
-        const w = 2 * (R - bd) / R + 0.5; dx += px * w; dz += pz * w;
+  moveToward(u, p, dt) {
+    const w = u.def.fly ? p : this.nav.steer(u, p, this.time); // ground units follow A* paths around water, cliffs and structures
+    let dx = w.x - u.pos.x, dz = w.z - u.pos.z; const L = Math.hypot(dx, dz); if (L < 0.01) return; dx /= L; dz /= L;
+    const sp = Math.min(L, u.def.speed * dt * this.disasters.slowAt(u.pos));
+    let nx = Math.max(-91, Math.min(91, u.pos.x + dx * sp)), nz = Math.max(-91, Math.min(91, u.pos.z + dz * sp));
+    if (!u.def.fly) { // never step into a blocked cell (slide along it instead)
+      const nav = this.nav, t = u.team;
+      if (nav.freeAt(u.pos.x, u.pos.z, t) && !nav.freeAt(nx, nz, t)) {
+        if (nav.freeAt(nx, u.pos.z, t)) nz = u.pos.z; else if (nav.freeAt(u.pos.x, nz, t)) nx = u.pos.x; else { nx = u.pos.x; nz = u.pos.z; }
       }
     }
-    L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-    const sp = u.def.speed * dt * this.disasters.slowAt(u.pos);
-    u.pos.x = Math.max(-92, Math.min(92, u.pos.x + dx * sp)); u.pos.z = Math.max(-92, Math.min(92, u.pos.z + dz * sp));
+    u.pos.x = nx; u.pos.z = nz;
     this.faceDir(u, dx, dz, dt);
+  }
+  arrived(u, tol) { // reached, or the spot is blocked/crowded and we are close, or no progress for a long time
+    const d = d2(u.pos, u.moveTo); if (d < tol) return true;
+    if (u.progSet !== u.moveSet) { u.progSet = u.moveSet; u.progD = d; u.progT = this.time; } else if (d < u.progD - 0.4) { u.progD = d; u.progT = this.time; }
+    const stall = this.time - u.progT;
+    return (d < 4.5 && (stall > 1.5 || !this.nav.freeAt(u.moveTo.x, u.moveTo.z, u.team))) || stall > 10;
   }
   faceDir(u, dx, dz, dt) {
     const want = Math.atan2(dx, dz); let cur = u.mesh.rotation.y, diff = want - cur;
@@ -284,12 +291,12 @@ export class Game {
         if (u.cd <= 0) { this.fire(u, u.target); u.cd = d.rof * (0.85 + Math.random() * 0.3) * (u.type === 'berserker' && u.hp < u.maxHp / 2 ? 0.66 : 1); }
       }
     } else if (u.moveTo) {
-      if (d2(u.pos, u.moveTo) < 1.2 || this.time - u.moveSet > 40) { u.moveTo = null; u.attackMove = false; }
+      if (this.arrived(u, 1.2)) { u.moveTo = null; u.attackMove = false; u.nav = null; }
       else this.moveToward(u, u.moveTo, dt);
     }
   }
   updateHarvester(u, dt) {
-    if (u.moveTo) { if (d2(u.pos, u.moveTo) < 1.5 || this.time - u.moveSet > 40) u.moveTo = null; else { this.moveToward(u, u.moveTo, dt); return; } }
+    if (u.moveTo) { if (this.arrived(u, 1.5)) { u.moveTo = null; u.nav = null; } else { this.moveToward(u, u.moveTo, dt); return; } }
     const cap = u.def.cap, tm = this.teams[u.team];
     switch (u.hstate) {
       case 'toOre': {
@@ -323,17 +330,29 @@ export class Game {
       }
     }
   }
-  separate() {
-    const us = this.entities.filter(e => !e.dead && !e.isBuilding), bs = this.entities.filter(e => !e.dead && e.isBuilding);
-    for (let i = 0; i < us.length; i++) {
-      const a = us[i];
-      for (let j = i + 1; j < us.length; j++) {
-        const b = us[j], dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, dd = Math.hypot(dx, dz), m = a.r + b.r;
-        if (dd < m && dd > 0.001) { const p = (m - dd) / dd * 0.5; a.pos.x -= dx * p; a.pos.z -= dz * p; b.pos.x += dx * p; b.pos.z += dz * p; }
+  separate() { // spatial-hash separation: ground with ground, air with air; never pushes a unit into a blocked cell
+    const us = this.entities.filter(e => !e.dead && !e.isBuilding), grid = new Map(), C = 3, nav = this.nav;
+    for (const a of us) { const k = Math.floor(a.pos.x / C) * 1000 + Math.floor(a.pos.z / C); let l = grid.get(k); if (!l) grid.set(k, l = []); l.push(a); }
+    for (const a of us) {
+      const ci = Math.floor(a.pos.x / C), cj = Math.floor(a.pos.z / C), fa = !!a.def.fly;
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        const l = grid.get((ci + di) * 1000 + cj + dj); if (!l) continue;
+        for (const b of l) {
+          if (b.id <= a.id || !!b.def.fly !== fa) continue;
+          const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, dd = Math.hypot(dx, dz), m = (a.r + b.r) * 1.05;
+          if (dd >= m) continue;
+          const ux = dd > 0.001 ? dx / dd : Math.cos(a.id), uz = dd > 0.001 ? dz / dd : Math.sin(a.id), p = (m - Math.max(dd, 0.001)) * 0.5;
+          const ma = a.moveTo || a.nav ? 0.35 : 0.65, mb = 1 - ma; // the idle one yields more
+          const ax = a.pos.x - ux * p * 2 * ma, az = a.pos.z - uz * p * 2 * ma, bx = b.pos.x + ux * p * 2 * mb, bz = b.pos.z + uz * p * 2 * mb;
+          if (fa || nav.freeAt(ax, az, a.team)) { a.pos.x = ax; a.pos.z = az; }
+          if (fa || nav.freeAt(bx, bz, b.team)) { b.pos.x = bx; b.pos.z = bz; }
+        }
       }
-      for (const b of bs) {
-        const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, dd = Math.hypot(dx, dz), m = a.r + b.r;
-        if (dd < m && dd > 0.001) { a.pos.x = b.pos.x + dx / dd * m; a.pos.z = b.pos.z + dz / dd * m; }
+    }
+    for (const a of us) {
+      if (!a.def.fly && !nav.freeAt(a.pos.x, a.pos.z, a.team)) { // spawned/stranded inside a structure: ease out to the nearest free cell
+        const k = nav.nearestFree(nav.idx(a.pos.x, a.pos.z), a.team, 6);
+        if (k >= 0) { a.pos.x += (nav.wx(k % NAV_N) - a.pos.x) * 0.25; a.pos.z += (nav.wx(Math.floor(k / NAV_N)) - a.pos.z) * 0.25; }
       }
       a.pos.y = heightAt(a.pos.x, a.pos.z) + (a.def.fly || 0);
     }
@@ -499,6 +518,7 @@ export class Game {
   awardPoints(n, why) { this.matchPoints += n; profile.add(n, why); }
   update(dt) {
     this.time += dt;
+    this.nav.sync(this.entities); this.nav.budget = 6;
     for (const e of this.entities) if (!e.dead) { if (e.isBuilding) this.updateBuilding(e, dt); else this.updateUnit(e, dt); }
     this.separate();
     this.updateProduction(dt); this.updateProjectiles(dt); this.updateEffects(dt);
