@@ -1,4 +1,5 @@
 import { BUILD, UNIT, TEAM_CSS, TEAM_NAMES, AGES, LANDMARKS } from './defs.js';
+import { audio } from './audio.js';
 import { profile } from './profile.js';
 import { renderPortraits, BIO } from './portraits.js';
 import { RACES } from './races.js';
@@ -27,7 +28,7 @@ export class UI {
     this.btns = {};
     const R = this.g.raceOf(this.g.me); this.unitTypes = ['rifle', 'rocket', 'tank', 'harvester', ...R.units]; this.bldTypes = ['power', 'refinery', 'barracks', 'factory', 'vault', 'turret', 'aaturret', 'wall', 'gate'];
     const mk = (parent, type, def, onClick, onRight) => {
-      const b = document.createElement('div'); b.className = 'btn pbtn';
+      const b = document.createElement('div'); b.className = 'btn pbtn order';
       const img = this.portraits[type] ? `<img src="${this.portraits[type]}" alt="">` : '';
       b.innerHTML = `${img}<div class="clock"></div><span class="name">${def.name}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
       b.onclick = onClick; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
@@ -98,6 +99,7 @@ export class UI {
       const c = {}; sel.forEach(e => c[e.def.name] = (c[e.def.name] || 0) + 1);
       html = `${sel.length} selected<br>` + Object.entries(c).map(([k, v]) => `${v}× ${k}`).join('<br>');
     }
+    if (sel.length && !this.hadSel) audio.play('card'); this.hadSel = sel.length > 0; // selection panel slides up
     $('selinfo').innerHTML = html;
     $('thoughtBody').innerHTML = (g.slots.length > 2 ? g.slots.map((s, i) => `<span style="color:${TEAM_CSS[i]}">■ ${s.name}${g.teams[i].alive ? '' : ' ✖'}</span>`).join(' ') + '<br>' : '') + (g.commander.thoughtHTML || '');
   }

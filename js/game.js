@@ -252,6 +252,7 @@ export class Game {
   gatefy(team, id) { // swap one of your wall segments for a gate (wall refunded at 50%)
     const w = this.entities.find(e => e.id === id && !e.dead && e.team === team && e.type === 'wall'); if (!w) return false;
     if (this.teams[team].credits < BUILD.gate.cost || !this.reqMet(team, 'gate')) return false;
+    if (n) audio.play('dustring', { x: done[0].x, y: heightAt(done[0].x, done[0].z), z: done[0].z });
     this.teams[team].credits -= BUILD.gate.cost - Math.round(BUILD.wall.cost / 2); w.dead = true; this.scene.remove(w.mesh); this.selected.delete(w);
     this.createBuilding(team, 'gate', w.pos.x, w.pos.z, true, null, w.yaw); return true;
   }
@@ -292,6 +293,7 @@ export class Game {
   enqueue(team, type) {
     const def = UNIT[type], tm = this.teams[team];
     if (tm.credits < def.cost || this.unitWhy(team, type) || tm.queues[def.from].length >= 8) return false;
+    audio.play('dustring', nb.pos); // dust ring at the building's spot
     tm.credits -= def.cost; tm.queues[def.from].push({ type, t: 0 }); return true;
   }
   cancel(team, type) {

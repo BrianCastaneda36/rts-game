@@ -44,7 +44,7 @@ export class Disasters {
     if (type === 'earthquake') { d.cracks = []; }
     this.active.push(d);
   }
-  alert(txt) { const el = this.alertEl; if (!el) return; el.textContent = txt; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+  alert(txt) { const el = this.alertEl; if (!el) return; el.textContent = txt; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); audio.play('alert_in'); }
   screenFlash(a = 0.8) { const el = this.flashEl; if (!el) return; el.style.transition = 'none'; el.style.opacity = a; void el.offsetWidth; el.style.transition = 'opacity .35s'; el.style.opacity = 0; clearTimeout(this.ft); this.ft = setTimeout(() => { el.style.transition = 'none'; el.style.opacity = 0; }, 450); }
   slowAt(pos) { return heightAt(pos.x, pos.z) < this.waterLevel - 0.15 ? 0.45 : 1; }
   // network replay helpers (client)

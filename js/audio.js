@@ -38,8 +38,14 @@ const DEFS = {
     ['turret_' + r, { files: ['SFX_Turret_' + r + '_Fire_01', 'SFX_Turret_' + r + '_Fire_02'], bus: 'sfx', max: 4, cd: 0.08, gain: 0.7 }],
     ['wall_' + r, { files: ['SFX_Wall_' + r + '_Hit_01'], bus: 'sfx', max: 3, cd: 0.15, gain: 0.6 }],
     ['gate_' + r, { files: ['SFX_Gate_' + r + '_Open_01'], bus: 'sfx', max: 2, cd: 0.4, gain: 0.8 }],
-    ['aaturret_' + r, { files: ['SFX_AATurret_' + r + '_Fire_01', 'SFX_AATurret_' + r + '_Fire_02'], bus: 'sfx', max: 4, cd: 0.08, gain: 0.7, opt: true }],
+    ['aaturret_' + r, { files: ['SFX_AATurret_' + r + '_Fire_01', 'SFX_AATurret_' + r + '_Fire_02'], bus: 'sfx', ...(r === 'Nordic' || r === 'Reptilian' ? { max: 3, cd: 0.25 } : { max: 4, cd: 0.08 }), gain: 0.7, opt: true }], // Nordic/Reptilian ring ~1.1 s: fewer voices
   ])),
+  // batch 5: HUD motion sounds (optional until listed in manifest.json)
+  card: { files: ['UI_Card_SlideUp_01'], bus: 'sfx', max: 1, cd: 0.1, gain: 0.45, ui: true, opt: true },
+  order: { files: ['UI_Order_Button_01', 'UI_Order_Button_02', 'UI_Order_Button_03'], bus: 'sfx', max: 2, cd: 0.04, gain: 0.5, ui: true, opt: true },
+  tooltip: { files: ['UI_Tooltip_Hover_01'], bus: 'sfx', max: 1, cd: 0.08, gain: 0.25, ui: true, opt: true },
+  alert_in: { files: ['UI_Alert_SlideIn_01'], bus: 'sfx', max: 1, cd: 0.5, gain: 0.6, ui: true, opt: true },
+  dustring: { files: ['UI_Building_DustRing_01'], bus: 'sfx', max: 2, cd: 0.15, gain: 0.8, opt: true },
   harvest: { files: ['SFX_Harvest_Ore_01'], bus: 'sfx', max: 2, cd: 0.25, gain: 0.45 },
   credits: { files: ['UI_Credits_Tick_01'], bus: 'sfx', max: 1, cd: 0.6, gain: 0.4 },
   rumble:  { files: ['DIS_Earthquake_Rumble_01'], bus: 'sfx', max: 1, cd: 1, gain: 1.0, ui: true },
@@ -74,7 +80,7 @@ class AudioManager {
     const unlock = () => { this.unlock(); };
     for (const ev of ['pointerdown', 'touchend', 'keydown', 'click']) window.addEventListener(ev, unlock, { capture: true, passive: true });
     // UI click sound for any button
-    document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button, .btn, select')) this.play('click'); }, true);
+    document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('button, .btn, select'); if (!t) return; if (t.closest('.order') && this.has('order')) this.play('order'); else this.play('click'); }, true); // order buttons get their own sound (no double click)
     window.addEventListener('cutscene', e => this.duck(e.detail === 'start'));
   }
   unlock() {
