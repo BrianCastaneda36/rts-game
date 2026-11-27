@@ -30,7 +30,7 @@
     <span>⏱ <b id="clock">0:00</b></span>
     <span class="pts">★ <b id="points">0</b> <small id="mpts"></small></span>
     <span class="desk">Renderer: <b id="renderer">...</b></span>
-    <span class="desk" title="Q quality, N damage numbers, X random disaster (debug)">[Q] quality · [N] dmg: <b id="dmgToggle">on</b> · [X] disaster</span>
+    <span class="desk" title="Q quality, N damage numbers, X random disaster (debug), C cutscenes">[Q] quality · [N] dmg: <b id="dmgToggle">on</b> · [X] disaster · [C] cutscenes</span>
   </div>
   <button id="sideToggle" class="fab" aria-label="Toggle build menu">🛠</button>
   <button id="thoughtToggle" class="fab" aria-label="Toggle AI panel">🧠</button>
@@ -59,6 +59,7 @@
     <button class="big" id="btnHost">📡 Host Multiplayer</button>
     <div class="menu-row join"><input id="joinCode" maxlength="5" placeholder="ROOM CODE" autocomplete="off"><button class="big" id="btnJoin">🔗 Join</button></div>
     <div class="menu-row two"><button class="big" id="btnShop">⚙ Upgrades</button><button class="big" id="btnDaily">🎁 Daily Reward<span id="dailyDot"></span></button></div>
+    <button class="big" id="btnCutscenes">🎬 Cutscenes</button>
     <div class="menu-row"><label>Name <input id="playerName" maxlength="16"></label><label><input type="checkbox" id="disastersOn" checked> Natural disasters</label></div>
     <div id="menuMsg"></div>
   </div>

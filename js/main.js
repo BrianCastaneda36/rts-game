@@ -1,6 +1,7 @@
 import { setTHREE } from './T.js';
 import { profile } from './profile.js';
 import { Menu } from './menu.js';
+import { playCutscene, openList, INTRO } from './cutscene.js';
 
 async function boot() {
   profile.load();
@@ -27,6 +28,7 @@ async function boot() {
   document.getElementById('view').appendChild(renderer.domElement);
   document.getElementById('loading').remove();
   const startGame = async (opts) => {
+    if (opts.mode === 'sp') await playCutscene(INTRO); // opening cinematic (Skip / Esc / tap to skip)
     const { Game } = await import('./game.js');
     document.body.classList.add('ingame');
     const game = new Game(renderer, name, opts);
@@ -37,6 +39,7 @@ async function boot() {
     return game;
   };
   window.menu = new Menu(startGame);
+  document.getElementById('btnCutscenes').onclick = () => openList();
   // PWA: register the service worker (relative so it works under /rts-game/)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW registration failed', e));
 }
