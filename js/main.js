@@ -1,6 +1,7 @@
 import { setTHREE } from './T.js';
 import { profile } from './profile.js';
 import { Menu } from './menu.js';
+import { audio } from './audio.js';
 import { playCutscene, openList, INTRO } from './cutscene.js';
 
 async function boot() {
@@ -38,7 +39,7 @@ async function boot() {
     renderer.setAnimationLoop(() => game.frame());
     return game;
   };
-  window.menu = new Menu(startGame);
+  window.menu = new Menu(startGame); audio.initUI();
   document.getElementById('btnCutscenes').onclick = () => openList();
   // PWA: register the service worker (relative so it works under /rts-game/)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW registration failed', e));

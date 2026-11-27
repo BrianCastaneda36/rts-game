@@ -3,6 +3,7 @@
 import { THREE } from './T.js';
 import { heightAt, MAP } from './terrain.js';
 import { softTex } from './textures.js';
+import { audio } from './audio.js';
 
 export const DISASTERS = ['earthquake', 'storm', 'flood', 'meteor'];
 const rr = a => (Math.random() - 0.5) * 2 * a;
@@ -36,6 +37,10 @@ export class Disasters {
     const d = { type, p, t: 0, dur: p.dur || 7 };
     const names = { earthquake: '⚠ EARTHQUAKE', storm: '⛈ LIGHTNING STORM', flood: '🌊 FLASH FLOOD', meteor: '☄ METEOR INBOUND' };
     this.alert(names[type]);
+    if (type === 'earthquake') audio.play('rumble', null, { dur: Math.max(1, (p.dur || 7) - 1) });
+    if (type === 'storm') audio.play('rain', null, { loop: true, dur: (p.dur || 32) - 2, gain: 0.8 });
+    if (type === 'flood') audio.play('flood', null, { loop: true, dur: (p.dur || 34) - 2 });
+    if (type === 'meteor') setTimeout(() => audio.play('whistle'), 200);
     if (type === 'meteor') { d.dur = p.warn + 9; this.meteorSetup(d); }
     if (type === 'earthquake') { d.cracks = []; }
     this.active.push(d);
@@ -124,7 +129,7 @@ export class Disasters {
     g.scene.add(group);
     let t = 0; const fade = () => { t += 0.05; mat.opacity = Math.max(0, 1 - t * 2.5) * (Math.random() < 0.3 ? 0.3 : 1); if (t < 0.45) setTimeout(fade, 50); else { g.scene.remove(group); group.traverse(o => o.geometry && o.geometry.dispose()); } };
     fade();
-    g.fx.flash(new THREE.Vector3(x, y + 6, z), 9, 0.35, 0xbfd8ff); g.fx.explosion(new THREE.Vector3(x, y, z), 1.1, { debris: 3 }); this.screenFlash(0.55);
+    g.fx.flash(new THREE.Vector3(x, y + 6, z), 9, 0.35, 0xbfd8ff); g.fx.explosion(new THREE.Vector3(x, y, z), 1.1, { debris: 3 }); this.screenFlash(0.55); audio.play('thunder', { x, z }, { gain: 1.3 });
     if (authoritative) for (const e of g.entities) { const dd = Math.hypot(e.pos.x - x, e.pos.z - z); if (dd < 5 + e.r) g.envDamage(e, e.isBuilding ? 70 : 85 * (1 - dd / (6 + e.r))); }
   }
   crack(x, z) {
@@ -158,7 +163,7 @@ export class Disasters {
     }
     if (!d.hit && d.t >= W + fall) {
       d.hit = true; d.rock.visible = false; d.marker.visible = false;
-      const p = d.to; fx.explosion(p, 5.5, { debris: 40 }); fx.explosion(p.clone().add(new THREE.Vector3(3, 1, 2)), 3, { debris: 10 }); fx.ring(p, 45, 1.2, 0xffd0a0);
+      const p = d.to; audio.play('explode', null, { gain: 1.2, rate: 0.6 }); audio.play('collapse', null, { rate: 0.8 }); fx.explosion(p, 5.5, { debris: 40 }); fx.explosion(p.clone().add(new THREE.Vector3(3, 1, 2)), 3, { debris: 10 }); fx.ring(p, 45, 1.2, 0xffd0a0);
       g.fx.flash(p, 12, 0.8, 0xffa040); this.screenFlash(0.9); g.addShake(2.5);
       if (g.authority) for (const e of [...g.entities]) { const dd = Math.hypot(e.pos.x - p.x, e.pos.z - p.z); if (dd < 13 + e.r) g.envDamage(e, (e.isBuilding ? 0.9 : 1) * 420 * Math.max(0.15, 1 - dd / (13 + e.r))); }
       g.terrain.addCrater(p.x, p.z, 7.5, 3.2);

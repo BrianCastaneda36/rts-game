@@ -37,7 +37,7 @@ function build() {
 function stop() {
   if (!playing) return;
   playing = false; video.pause(); video.removeAttribute('src'); video.load();
-  const cb = done; done = null;
+  const cb = done; done = null; window.dispatchEvent(new CustomEvent('cutscene', { detail: 'end' }));
   if (listEl.dataset.open === '1') { video.style.display = 'none'; root.querySelector('.cs-skip').style.display = 'none'; cap.textContent = ''; listEl.classList.remove('hidden'); }
   else root.classList.add('hidden');
   if (cb) cb();
@@ -46,7 +46,7 @@ export function playCutscene(clip) {
   build();
   return new Promise(resolve => {
     if (playing) stop();
-    done = resolve; playing = true;
+    done = resolve; playing = true; window.dispatchEvent(new CustomEvent('cutscene', { detail: 'start' }));
     root.classList.remove('hidden'); listEl.classList.add('hidden');
     video.style.display = ''; root.querySelector('.cs-skip').style.display = '';
     cap.textContent = clip.title || '';

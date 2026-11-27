@@ -10,6 +10,7 @@ import { skyEnv } from './textures.js';
 import { Commander } from './ai/commander.js';
 import { makeTraits, decideUnit } from './ai/personality.js';
 import { UI } from './ui.js';
+import { audio, RACE_FOR_UNIT } from './audio.js';
 
 let NEXT_ID = 1;
 const tmp = new THREE.Vector3();
@@ -50,6 +51,7 @@ export class Game {
     this.keys = {}; this.mouse = { x: 0, y: 0, inside: false }; this.drag = null;
     this.raycaster = new THREE.Raycaster(); this.last = performance.now(); this.winT = 0;
     if (this.isClient) this.initOre(opts.oreInit || []); else { this.spawnOre(); this.setupBases(); }
+    audio.startAmbient(BASES.slice(0, this.slots.length).map(b => ({ x: b.x, z: b.z })));
     this.commanders = {};
     if (this.authority) for (const sl of this.slots) if (!sl.human) this.commanders[sl.team] = new Commander(this, sl.team);
     this.commander = Object.values(this.commanders)[0] || { thoughtHTML: this.isClient ? 'Multiplayer client: the host runs all AI.' : 'No AI players', brain: { save() {} }, removeFromWave() {} };
@@ -175,12 +177,14 @@ export class Game {
     let dx = -b.pos.x, dz = -b.pos.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
     const sx = b.pos.x + dx * (b.r + 1.6), sz = b.pos.z + dz * (b.r + 1.6);
     const u = this.createUnit(b.team, type, sx, sz);
+    if (b.team === this.me) audio.play('ready');
     if (type !== 'harvester') { u.moveTo = new THREE.Vector3(sx + dx * 6 + (Math.random() - 0.5) * 6, 0, sz + dz * 6 + (Math.random() - 0.5) * 6); u.moveSet = this.time; }
     return u;
   }
   updateProduction(dt) {
     for (let t = 0; t < this.teams.length; t++) {
       const pw = this.power(t), mult = pw.prod >= pw.use ? 1 : 0.5;
+      if (t === this.me && mult < 1) audio.play('lowpower');
       for (const k of ['barracks', 'factory']) {
         const q = this.teams[t].queues[k]; if (!q.length) continue;
         const b = this.producer(t, k); if (!b) continue;
@@ -195,7 +199,7 @@ export class Game {
     if (!b.constructing) return;
     b.progress += dt / b.def.time; b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.8 * dt / b.def.time);
     b.mesh.scale.y = 0.1 + 0.9 * Math.min(1, b.progress);
-    if (b.progress >= 1) { b.constructing = false; b.mesh.scale.y = 1; if (b.type === 'refinery') this.spawnFrom(b, 'harvester'); }
+    if (b.progress >= 1) { b.constructing = false; b.mesh.scale.y = 1; if (b.team === this.me) audio.play('built'); if (b.type === 'refinery') this.spawnFrom(b, 'harvester'); }
   }
   moveToward(u, p, dt, ignore) {
     let dx = p.x - u.pos.x, dz = p.z - u.pos.z; let L = Math.hypot(dx, dz); if (L < 0.01) return; dx /= L; dz /= L;
@@ -248,7 +252,7 @@ export class Game {
         break;
       }
       case 'harvest': {
-        const n = u.oreTarget; u.mood = 'harvesting';
+        const n = u.oreTarget; u.mood = 'harvesting'; audio.play('harvest', u.pos);
         if (!n || n.amount <= 0) { u.hstate = 'toOre'; break; }
         const take = Math.min(35 * this.mods[u.team].harvest * dt, n.amount, cap - u.cargo); n.amount -= take; u.cargo += take;
         n.mesh.scale.setScalar(0.4 + 0.6 * n.amount / n.max); n.mesh.rotation.y += dt;
@@ -263,7 +267,7 @@ export class Game {
         break;
       }
       case 'unload': {
-        u.mood = 'unloading';
+        u.mood = 'unloading'; if (u.team === this.me) audio.play('credits', u.pos);
         const a = Math.min(u.cargo, 150 * dt); u.cargo -= a; tm.credits += a; tm.earned += a;
         if (u.cargo <= 0.01) { u.cargo = 0; u.hstate = 'toOre'; }
         break;
@@ -296,6 +300,8 @@ export class Game {
     this.projectiles.push({ mesh: m, target: t, attacker: u, team: u.team, dmg: u.def.dmg, weapon: u.def.weapon, P, aim: t.pos.clone() });
     const dir = new THREE.Vector3(t.pos.x - u.pos.x, 0, t.pos.z - u.pos.z).normalize();
     this.fx.muzzle(m.position, dir, u.def.weapon !== 'bullet');
+    audio.play(u.def.weapon === 'bullet' ? 'rifle' : u.def.weapon === 'rocket' ? 'rocket' : 'cannon', u.pos);
+    if (RACE_FOR_UNIT[u.type] && Math.random() < 0.5) audio.play('race_' + RACE_FOR_UNIT[u.type], u.pos);
     if (u.type === 'rifle') this.fx.casing(new THREE.Vector3(u.pos.x, u.pos.y + 0.9, u.pos.z), dir.x, dir.z);
     if (u.type === 'tank') { this.fx.casing(new THREE.Vector3(u.pos.x, u.pos.y + 1.4, u.pos.z), -dir.x, -dir.z); this.fx.onBoom(u.pos, 0.35); }
   }
@@ -310,6 +316,7 @@ export class Game {
         p.done = true; this.scene.remove(p.mesh);
         const arm = p.target.dead ? 'ground' : p.target.isBuilding ? 'bld' : p.target.def.armor;
         this.fx.impact(p.aim, p.weapon, arm);
+        if (p.weapon === 'bullet') { if (arm !== 'inf') audio.play('impact', p.aim); } else audio.play('hit', p.aim);
         if (p.weapon !== 'bullet') this.fx.explosion(p.aim, p.P.boom * (p.weapon === 'shell' ? 0.85 : 0.7), { debris: arm === 'veh' || arm === 'bld' ? 4 : 2 });
         if (!p.target.dead) {
           const arm = p.target.isBuilding ? 'bld' : p.target.def.armor;
@@ -335,9 +342,9 @@ export class Game {
     if (by === this.me && e.team !== this.me) { this.kills++; this.awardPoints(Math.max(2, Math.round(e.def.cost / 25)), 'kill'); }
     const veh = !e.isBuilding && e.def.armor === 'veh', ud = e.mesh.userData;
     if (ud.orig) { for (const [o, m] of ud.orig) o.material = m; ud.orig = null; }
-    if (e.isBuilding) { this.fx.explosion(e.pos, e.r * 0.9, { debris: 30 }); this.fx.wreck(e.mesh, 'bld', e); }
-    else if (veh) { this.fx.explosion(e.pos, 1.9, { debris: 14 }); this.fx.wreck(e.mesh, 'veh', e); }
-    else { for (let i = 0; i < 4; i++) this.fx.dust(e.pos, 0.4); this.fx.wreck(e.mesh, 'inf', e); }
+    if (e.isBuilding) { this.fx.explosion(e.pos, e.r * 0.9, { debris: 30 }); this.fx.wreck(e.mesh, 'bld', e); audio.play('collapse', e.pos); audio.play('explode', e.pos, { gain: 0.7 }); }
+    else if (veh) { this.fx.explosion(e.pos, 1.9, { debris: 14 }); this.fx.wreck(e.mesh, 'veh', e); audio.play('explode', e.pos); }
+    else { audio.play('impact', e.pos, { rate: 0.7 }); for (let i = 0; i < 4; i++) this.fx.dust(e.pos, 0.4); this.fx.wreck(e.mesh, 'inf', e); }
     if (e.wave) this.commanderOf(e.team).removeFromWave(e);
   }
   makeProjectile(w) {
@@ -505,6 +512,7 @@ export class Game {
     if (m.inside && !this.drag) { if (m.x < 10) px--; if (m.x > innerWidth - 10) px++; if (m.y < 10) pz--; if (m.y > innerHeight - 10) pz++; }
     const sp = this.camDist * 0.9 * dt, t = this.camTarget;
     t.x = Math.max(-95, Math.min(95, t.x + px * sp)); t.z = Math.max(-95, Math.min(95, t.z + pz * sp));
+    audio.setListener(t.x, t.z, this.camDist); audio.tick();
     const pitch = 0.95; this.camera.position.set(t.x, 1 + this.camDist * Math.sin(pitch), t.z + this.camDist * Math.cos(pitch));
     this.camera.lookAt(t.x, 1, t.z);
     if (this.shakeAmt > 0.001) { const a = this.shakeAmt * this.shakeAmt * 0.6; this.camera.position.x += (Math.random() - .5) * a; this.camera.position.y += (Math.random() - .5) * a; this.camera.position.z += (Math.random() - .5) * a; this.camera.rotation.z += (Math.random() - .5) * a * 0.01; this.shakeAmt *= Math.max(0, 1 - dt * 6); }
@@ -524,6 +532,7 @@ export class Game {
   setSel(list, add) {
     if (!add) { for (const e of this.selected) e.mesh.userData.ring.visible = false; this.selected.clear(); }
     for (const e of list) { this.selected.add(e); e.mesh.userData.ring.visible = true; }
+    if (list.length) audio.play('select');
   }
   startPlacing(type) {
     const me = this.me;
@@ -542,7 +551,7 @@ export class Game {
   tryPlace() {
     const p = this.ghost.position;
     if (!this.canPlace(this.me, this.placing, p.x, p.z) || this.teams[this.me].credits < BUILD[this.placing].cost) return;
-    this.command({ c: 'place', type: this.placing, x: p.x, z: p.z }); this.cancelPlacing();
+    this.command({ c: 'place', type: this.placing, x: p.x, z: p.z }); audio.play('place', p); this.cancelPlacing();
   }
   // All local player actions go through command(): executed locally, or sent to the host in multiplayer.
   command(c) {
@@ -579,9 +588,9 @@ export class Game {
   orderAt(sx, sy, groundOverride) {
     const sel = [...this.selected].filter(e => !e.dead && !e.isBuilding && e.team === this.me); if (!sel.length) return false;
     const ent = groundOverride ? null : this.pick(sx, sy), g = groundOverride || this.groundAt(sx, sy);
-    if (ent && ent.team !== this.me) { this.command({ c: 'order', ids: sel.map(u => u.id), target: ent.id }); this.effect(ent.pos, 1.5, 0xff2222, 0.3); return true; }
+    if (ent && ent.team !== this.me) { audio.play('attack'); this.command({ c: 'order', ids: sel.map(u => u.id), target: ent.id }); this.effect(ent.pos, 1.5, 0xff2222, 0.3); return true; }
     if (!g) return false;
-    this.command({ c: 'order', ids: sel.map(u => u.id), x: +g.x.toFixed(2), z: +g.z.toFixed(2) });
+    audio.play('move'); this.command({ c: 'order', ids: sel.map(u => u.id), x: +g.x.toFixed(2), z: +g.z.toFixed(2) });
     this.effect(g, 1, 0x33ff66, 0.3); return true;
   }
   bindInput() {
