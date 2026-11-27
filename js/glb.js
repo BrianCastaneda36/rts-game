@@ -3,7 +3,8 @@
 // footprint size with its base at y=0, and instances are cheap clones that share geometry. Tinted variants share
 // geometry and get their own cached materials. If anything fails the game keeps its procedural models.
 import { THREE } from './T.js';
-export const GLB = { ok: false, error: null, models: {}, singleInstance: null, tris: {}, ktx2: false, meshopt: false };
+import { defaultTier } from './post.js';
+export const GLB = { ok: false, error: null, models: {}, singleInstance: null, tris: {}, ktx2: false, meshopt: false, v2: {}, tierSuffix: '_lq' };
 const MATS = {}; let SkelUtils = null;
 
 const DEFS = { // key -> file, target footprint (world units, max of x/z extent), extra yaw
@@ -14,15 +15,19 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   // wave 1 race units (v1 GLBs; drop-in replace the files for v2)
   orb: { f: '13_avian_orb_glider', size: 3.0 }, shifter: { f: '14_reptilian_shapeshifter', size: 1.3 }, berserker: { f: '15_nordic_berserker', size: 1.5 },
   swarmling: { f: '16_mantis_swarmling', size: 1.4 }, queen: { f: '17_mantis_hive_queen', size: 4.2 },
-  turret_BlueAvian: { f: '05_avian_turret', size: 3.2 }, gate_BlueAvian: { f: '05b_avian_gate', size: 6, axis: true }, wall_BlueAvian: { f: '06_avian_wall', size: 6, axis: true },
-  turret_Reptilian: { f: '07_reptilian_turret', size: 3.2 }, gate_Reptilian: { f: '07b_reptilian_gate', size: 6, axis: true }, wall_Reptilian: { f: '08_reptilian_wall', size: 6, axis: true },
-  turret_Nordic: { f: '09_nordic_turret', size: 3.2 }, gate_Nordic: { f: '09b_nordic_gate', size: 6, axis: true }, wall_Nordic: { f: '10_nordic_wall', size: 6, axis: true },
+  turret_BlueAvian: { f: '05_avian_turret', size: 3.2, v2: '05_avian_turret_v2' }, gate_BlueAvian: { f: '05b_avian_gate', size: 6, axis: true }, wall_BlueAvian: { f: '06_avian_wall', size: 6, axis: true },
+  turret_Reptilian: { f: '07_reptilian_turret', size: 3.2, v2: '07_reptilian_turret_v2' }, gate_Reptilian: { f: '07b_reptilian_gate', size: 6, axis: true }, wall_Reptilian: { f: '08_reptilian_wall', size: 6, axis: true },
+  turret_Nordic: { f: '09_nordic_turret', size: 3.2, v2: '09_nordic_turret_v2' }, gate_Nordic: { f: '09b_nordic_gate', size: 6, axis: true }, wall_Nordic: { f: '10_nordic_wall', size: 6, axis: true },
   aa_BlueAvian: { f: '18_avian_aa_turret', size: 3.0 }, aa_Reptilian: { f: '19_reptilian_aa_turret', size: 3.0 }, aa_Nordic: { f: '20_nordic_aa_turret', size: 3.0 }, aa_Mantis: { f: '21_mantis_aa_turret', size: 3.0 },
-  turret_Mantis: { f: '11_mantis_turret', size: 3.2 }, gate_Mantis: { f: '11b_mantis_gate', size: 6, axis: true }, wall_Mantis: { f: '12_mantis_wall', size: 6, axis: true },
+  turret_Mantis: { f: '11_mantis_turret', size: 3.2, v2: '11_mantis_turret_v2' }, gate_Mantis: { f: '11b_mantis_gate', size: 6, axis: true }, wall_Mantis: { f: '12_mantis_wall', size: 6, axis: true },
 };
 
+// v2 turrets (aaa_v2, KTX2 + meshopt): _hq on the High tier, _lq on Low/Med (tier at load time); v1 file if v2 fails.
+// The 4 v2 ships sit in assets/models/v2/ but are not wired up yet.
 async function loadOne(loader, merge, key, d) {
-  const gltf = await loader.loadAsync('assets/models/' + d.f + '.glb');
+  let gltf = null;
+  if (d.v2 && GLB.ktx2 && !/[?&]v2=0\b/.test(location.search)) try { gltf = await loader.loadAsync(`assets/models/v2/${d.v2}${GLB.tierSuffix}.glb`); GLB.v2[key] = d.v2 + GLB.tierSuffix; } catch (e) { console.warn('[glb] v2 failed, using v1:', key, e.message); }
+  if (!gltf) gltf = await loader.loadAsync('assets/models/' + d.f + '.glb');
   const scene = gltf.scene;
   if (GLB.singleInstance === null) GLB.singleInstance = scene instanceof THREE.Object3D; // same three instance as the game?
   scene.updateMatrixWorld(true);
@@ -118,6 +123,7 @@ export async function preloadGLB(renderer) {
       loader.setKTX2Loader(ktx2); GLB.ktx2 = true; GLB.ktx2Loader = ktx2; GLB.meshopt = true;
     } catch (e) { console.warn('[glb] KTX2/meshopt unavailable:', e.message); }
     try { SkelUtils = await import('three/addons/utils/SkeletonUtils.js'); } catch (e) { console.warn('[glb] SkeletonUtils unavailable: animated models fall back to procedural', e.message); }
+    try { GLB.tierSuffix = renderer && defaultTier(renderer) === 'High' ? '_hq' : '_lq'; } catch (e) { /* keep _lq */ }
     try { EVENTS = (await (await fetch('assets/models/anim_events.json')).json()).units || {}; } catch (e) { EVENTS = {}; }
     const res = await Promise.allSettled(Object.entries(DEFS).map(([k, d]) => loadOne(loader, mergeGeometries, k, d)));
     const bad = res.filter(r => r.status === 'rejected'); if (bad.length) console.warn('[glb] some models failed', bad.map(b => b.reason && b.reason.message));
@@ -128,7 +134,8 @@ export async function preloadGLB(renderer) {
   return GLB.ok;
 }
 
-// grey-ish materials take the tint (race/team colour); coloured/emissive parts keep their look
+// grey-ish materials take the tint (race/team colour); coloured/emissive parts keep their look.
+// The tint only ever changes material.color, which three multiplies with the base-colour map: a colour multiply, no shader or texture edits (same for every GLB).
 function tintMat(m, tint, amt) {
   const key = m.uuid + ':' + tint + ':' + amt; if (MATS[key]) return MATS[key];
   const c = m.clone(), hsl = {}; c.color.getHSL(hsl);
