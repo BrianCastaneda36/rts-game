@@ -1,3 +1,5 @@
+// Team (player slot) colours: the ONLY place they live. TEAM_COLORS = in-world (units, rings, markers, gate barriers); TEAM_CSS = the same
+// slots for HUD/minimap/HP-plate tabs/portraits/end screen (brighter for dark UI). Change both together; nothing else hardcodes slot colours.
 export const TEAM_COLORS = [0x3a7bd5, 0xc0392b, 0x2e9e4f, 0xd4a017];
 export const TEAM_NAMES = ['Blue', 'Red', 'Green', 'Gold'];
 export const TEAM_CSS = ['#4aa3ff', '#ff4a3a', '#3fd06a', '#ffcc33'];

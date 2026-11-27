@@ -48,7 +48,7 @@ export function renderPortraits(renderer, team, tierOf = () => 0, size = 160) {
       cam.position.set(c.x + dist * 0.55, c.y + dist * 0.42, c.z + dist * 0.72); cam.lookAt(c.x, c.y - sz.y * 0.05, c.z);
       renderer.render(scene, cam);
       const cv = document.createElement('canvas'); cv.width = cv.height = size; const x = cv.getContext('2d');
-      const tc = TEAM_CSS[team] || '#4aa3ff', g = x.createRadialGradient(size * 0.5, size * 0.42, 4, size * 0.5, size * 0.5, size * 0.75);
+      const tc = TEAM_CSS[team] || TEAM_CSS[0], g = x.createRadialGradient(size * 0.5, size * 0.42, 4, size * 0.5, size * 0.5, size * 0.75);
       g.addColorStop(0, '#3a4c60'); g.addColorStop(0.55, '#16202c'); g.addColorStop(1, '#05080c'); x.fillStyle = g; x.fillRect(0, 0, size, size);
       x.globalAlpha = 0.22; x.fillStyle = tc; x.fillRect(0, 0, size, size); x.globalAlpha = 1;
       x.strokeStyle = 'rgba(255,255,255,0.05)'; for (let i = 0; i < size; i += 8) { x.beginPath(); x.moveTo(0, i); x.lineTo(size, i); x.stroke(); }
