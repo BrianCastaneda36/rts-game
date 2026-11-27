@@ -46,10 +46,11 @@ export class UnitAnim {
   locomote(speed, max = 0) {
     if (this.dead || this.t < this.atkEnd) return;
     const ws = this.model.walkSpeed, rs = this.model.runSpeed;
-    // Run (when the GLB has it) above 65% of max speed, back to Walk below 50% (hysteresis), 0.18 s crossfade.
+    // Run (when the GLB has it) above runOn x max speed, back to Walk below runOff (hysteresis, per unit in glb.js DEFS:
+    // Swarmling 35%/25%, Shapeshifter 65%/50%), 0.18 s crossfade.
     // Run timeScale = speed / unitsPerCycle * cycleDuration (= speed / runSpeed): Shapeshifter ~0.95 at 4.0 u/s, Swarmling ~1.20 at 5.46 u/s
-    if (this.a.Run && rs > 0 && max > 0) { if (!this.running && speed > max * 0.65) this.running = true; else if (this.running && speed < max * 0.5) this.running = false; } else this.running = false;
-    if (speed > 0.35 && this.running) { const x = this.play('Run', 0.18); x.setEffectiveTimeScale(Math.max(0.4, Math.min(4, speed / rs))); this.runTS = x.getEffectiveTimeScale(); }
+    if (this.a.Run && rs > 0 && max > 0) { const on = this.model.runOn ?? 0.65, off = this.model.runOff ?? 0.5; if (!this.running && speed > max * on) this.running = true; else if (this.running && speed < max * off) this.running = false; } else this.running = false;
+    if (speed > 0.35 && this.running) { const x = this.play('Run', 0.18); x.setEffectiveTimeScale(Math.max(0.25, Math.min(4, speed / rs))); this.runTS = x.getEffectiveTimeScale(); }
     else if (speed > 0.35 && this.a.Walk) { const x = this.play('Walk', 0.18); x.setEffectiveTimeScale(ws > 0 ? Math.max(0.4, Math.min(4, speed / ws)) : 1); }
     else { this.running = false; this.play('Idle', 0.25); }
   }

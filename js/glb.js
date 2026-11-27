@@ -13,8 +13,8 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   lm_interstellar: { f: 'L3_interstellar_orbital_spire', size: 7.0 },
   lm_dominion: { f: 'L4_galactic_dominion_wonder_citadel', size: 8.4 },
   // wave 1 race units (v1 GLBs; drop-in replace the files for v2)
-  orb: { f: '13_avian_orb_glider', size: 3.0 }, shifter: { f: '14_reptilian_shapeshifter', size: 1.3 }, berserker: { f: '15_nordic_berserker', size: 1.5 },
-  swarmling: { f: '16_mantis_swarmling', size: 1.4 }, queen: { f: '17_mantis_hive_queen', size: 4.2 },
+  orb: { f: '13_avian_orb_glider', size: 3.0 }, shifter: { f: '14_reptilian_shapeshifter', size: 1.3, run: [0.65, 0.5] }, berserker: { f: '15_nordic_berserker', size: 1.5 },
+  swarmling: { f: '16_mantis_swarmling', size: 1.4, run: [0.35, 0.25] }, queen: { f: '17_mantis_hive_queen', size: 4.2 },
   turret_BlueAvian: { f: '05_avian_turret', size: 3.2, v2: '05_avian_turret_v2' }, gate_BlueAvian: { f: '05b_avian_gate', size: 6, axis: true }, wall_BlueAvian: { f: '06_avian_wall', size: 6, axis: true },
   turret_Reptilian: { f: '07_reptilian_turret', size: 3.2, v2: '07_reptilian_turret_v2' }, gate_Reptilian: { f: '07b_reptilian_gate', size: 6, axis: true }, wall_Reptilian: { f: '08_reptilian_wall', size: 6, axis: true },
   turret_Nordic: { f: '09_nordic_turret', size: 3.2, v2: '09_nordic_turret_v2' }, gate_Nordic: { f: '09b_nordic_gate', size: 6, axis: true }, wall_Nordic: { f: '10_nordic_wall', size: 6, axis: true },
@@ -90,7 +90,8 @@ function loadAnimated(key, d, scene, clips) {
     const meta = Object.assign({}, EVENTS[d.f] && EVENTS[d.f].clips.Run, run.userData), dist = +(meta.unitsPerCycle ?? meta.distance_per_cycle ?? meta.distancePerCycle ?? meta.cycle_distance ?? meta.stride ?? meta.distance ?? 0); // unitsPerCycle: game-scale ground distance per Run cycle (RUN_REPORT.md)
     runSpeed = dist > 0 ? dist / run.duration : measureStride(scene, run, events.Run, k);
   }
-  GLB.models[key] = { anim: true, scene, clips, k, offset, events, walkSpeed, runSpeed, height: sz.y * k };
+  const [runOn, runOff] = d.run || [0.65, 0.5]; // per-unit Run thresholds (fraction of max speed): Run above runOn, Walk below runOff
+  GLB.models[key] = { anim: true, scene, clips, k, offset, events, walkSpeed, runSpeed, runOn, runOff, height: sz.y * k };
   GLB.tris[key] = Math.round(tris); GLB.animated = (GLB.animated || 0) + 1;
 }
 // native ground speed of the Walk clip (world units/s at timeScale 1): how fast a planted foot slides backwards in the
