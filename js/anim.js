@@ -1,7 +1,7 @@
 // Skeletal animation for the wave 1 race units (step 6d add-on).
 // Clips: Idle (2 s loop), Walk (1 s in place), Attack (0.8 s, hit frame at 0.3 s), Death (1.2 s, once + clamp).
 //  - Walk timeScale = actual ground speed / the clip's measured native speed (glb.js measureStride): no foot sliding.
-//  - A Run clip, when the GLB has one, replaces Walk while moving: timeScale = speed / (distance per cycle / duration); its foot events fire the same footsteps.
+//  - A Run clip, when the GLB has one, replaces Walk while moving: timeScale = speed / (distance per cycle / duration); its own foot events (anim_events.json / extras.events) fire the same SFX_<Unit>_Foot_01-04; during a Walk/Run crossfade only the heavier clip dispatches feet.
 //  - Attack always plays at timeScale 1 and is cued 0.3 s before the damage tick (game.js), so the hit frame lands on it;
 //    units firing faster than the clip (Swarmling 0.6 s) alternate two Attack actions with a 0.1 s crossfade.
 //  - Event dispatcher fires named hooks as clip time crosses each event: foot, attack_hit, death_impact (+ raw types).
@@ -56,12 +56,14 @@ export class UnitAnim {
   update(dt, pos, events) {
     this.t += dt; this.mixer.update(dt);
     if (!events) return;
+    // footsteps: during a Walk/Run crossfade only the clip with the higher current weight dispatches foot events (steps never double)
+    let loco = null, lw = -1; for (const k of ['Walk', 'Run']) { const a = this.a[k]; if (a && a.isRunning()) { const w = a.getEffectiveWeight(); if (w > lw) { lw = w; loco = a; } } }
     for (const [x, pt] of this.prevT) { // event dispatcher (only for on-screen units)
       if (!x.isRunning() && x !== this.cur) { this.prevT.delete(x); continue; }
       const cl = x.getClip(), name = cl.name.replace('#2', ''), ev = this.model.events[name]; const t = x.time; this.prevT.set(x, t);
       if (!ev || !ev.length || x.getEffectiveWeight() < 0.5) continue;
       const wrapped = t < pt, seen = new Set();
-      for (const e of ev) if (wrapped ? (e.time > pt || e.time <= t) : (e.time > pt && e.time <= t)) { if (e.type === 'footstep') { if (seen.has(e.time)) continue; seen.add(e.time); } this.fire(e, pos); }
+      for (const e of ev) if (wrapped ? (e.time > pt || e.time <= t) : (e.time > pt && e.time <= t)) { if (e.type === 'footstep') { if ((x === this.a.Walk || x === this.a.Run) && x !== loco) continue; if (seen.has(e.time)) continue; seen.add(e.time); } this.fire(e, pos); }
     }
   }
   fire(e, pos) {
