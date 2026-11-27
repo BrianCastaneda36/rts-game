@@ -56,7 +56,7 @@ export class Commander {
   produce(d, n) {
     const g = this.g, t = this.team;
     const minArmy = 3 + 2 * (g.teams[t].age || 0);
-    if (this.saveFor && g.threatNear(t) <= 0 && g.units(t).filter(u => u.type !== 'harvester').length >= minArmy && g.teams[t].credits < BUILD[this.saveFor].cost + 400) return; // saving up (but keep a home guard)
+    if (this.saveFor && (g.threatNear(t) <= 0 || g.units(t).filter(u => u.type !== 'harvester').length >= minArmy) && g.teams[t].credits < g.costOf(t, this.saveFor) + 400) return; // saving up; only spend when the base is threatened and the guard is thin
     const race = g.slots[t] && g.slots[t].race;
     if (race === 'Mantis') { // keep 4 anti-air capable units around (rocketeers once unlocked, riflemen before that)
       const aa = g.units(t).filter(u => (u.def.air || 0) >= 0.6).length + g.teams[t].queues.barracks.filter(q => q.type === 'rocket' || q.type === 'rifle').length;
@@ -206,13 +206,14 @@ export class Commander {
     if (age >= 1 && g.countType(t, 'factory') < 1 && type !== 'power') type = 'factory'; // the War Factory unlocks at Colony: always get one
     else if (lm && !g.reqWhy(t, lm)) {
       const locked = type && BUILD[type].age && age < BUILD[type].age;
-      const due = age > 0 && g.time > (g.fast ? [20, 60, 110][age] : [0, 200, 400][age]) + (this.ageDelay ??= Math.random() * (g.fast ? 8 : 30));
-      if (locked || (due && pw.prod - pw.use >= -BUILD[lm].power) || (!type && Math.random() < 0.35)) { type = lm; if (tm.credits < BUILD[lm].cost) this.saveFor = lm; }
+      const due = age > 0 && g.time > (g.fast ? [20, 60, 110][age] : [0, 170, 400][age]) + (this.ageDelay ??= Math.random() * (g.fast ? 8 : 30));
+      if (locked || (due && pw.prod - pw.use >= -BUILD[lm].power) || (!type && Math.random() < 0.35)) { type = lm; if (tm.credits < g.costOf(t, lm)) this.saveFor = lm; }
     } else if (lm && age >= 1 && g.reqWhy(t, lm) && g.countType(t, 'factory') < 1) type = 'factory';
     if (age >= 3 && !g.reqWhy(t, 'wonder')) { type = 'wonder'; if (tm.credits < BUILD.wonder.cost) this.saveFor = 'wonder'; } // race for the Wonder
     if (type && BUILD[type].age && age < BUILD[type].age) return; // wait until the age is reached
     if (this.fortify()) return;
-    { const dt = this.defenseType(); if (dt && type !== 'power' && (dt === 'aaturret' || !this.saveFor && (!type || type === BUILD_ORDER[this.boIndex] || g.countType(t, 'turret') < 1) || this.saveFor && tm.credits > BUILD[this.saveFor].cost + BUILD[dt].cost)) type = dt; }
+    const econ = type === 'factory' || (type && BUILD[type].landmark) || type === 'wonder' || BUILD[this.saveFor || 'power'].landmark; // tech/aging comes first unless the base is under attack
+    { const dt = this.defenseType(); if (dt && type !== 'power' && (!econ || g.threatNear(t) > 0) && (dt === 'aaturret' || !this.saveFor && (!type || type === BUILD_ORDER[this.boIndex] || g.countType(t, 'turret') < 1) || this.saveFor && tm.credits > BUILD[this.saveFor].cost + BUILD[dt].cost)) type = dt; }
     if (!type) {
       if (pw.prod - pw.use < 30) type = 'power';
       else if (Math.random() < 0.15 && g.countType(t, 'refinery') < 3) type = 'refinery';
@@ -221,7 +222,7 @@ export class Commander {
       else return;
     }
     const reserve = this.strategy === 'build_army' && !BUILD[type].landmark ? 300 : 0;
-    if (tm.credits < BUILD[type].cost + reserve) { if (['factory', 'refinery', 'wonder', 'aaturret'].includes(type) || BUILD[type].landmark) this.saveFor = type; return; } // stop spending on units until it is affordable
+    if (tm.credits < g.costOf(t, type) + reserve) { if (['factory', 'refinery', 'wonder', 'aaturret'].includes(type) || BUILD[type].landmark) this.saveFor = type; return; } // stop spending on units until it is affordable
     if (!g.reqMet(t, type)) return;
     const toward = Math.atan2(-cy.pos.z, -cy.pos.x); // defenses face the middle of the map
     for (let i = 0; i < 40; i++) {
@@ -240,7 +241,7 @@ export class Commander {
     return null;
   }
   fortify() { // once: a wall line with a gate in the middle across the approach to the base
-    const g = this.g, t = this.team, cy = g.getCY(t); if (this.walled || !cy || g.time < (g.fast ? 70 : 200) || (g.teams[t].age || 0) < 1 || g.teams[t].credits < 700 + (this.saveFor ? BUILD[this.saveFor].cost : 0)) return false;
+    const g = this.g, t = this.team, cy = g.getCY(t); if (this.walled || !cy || g.time < (g.fast ? 70 : 200) || (g.teams[t].age || 0) < 1 || g.countType(t, 'factory') < 1 || g.teams[t].credits < 700 + (this.saveFor ? BUILD[this.saveFor].cost : 0)) return false;
     this.walled = true;
     const a = Math.atan2(-cy.pos.z, -cy.pos.x), px = -Math.sin(a), pz = Math.cos(a);
     for (const R of [24, 21, 27, 18, 30]) {

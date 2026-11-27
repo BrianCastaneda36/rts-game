@@ -282,11 +282,12 @@ export class Game {
     }
   }
   placeBuilding(team, type, x, z) {
-    const def = BUILD[type], tm = this.teams[team];
-    if (tm.credits < def.cost || !this.reqMet(team, type) || !this.canPlace(team, type, x, z)) return null;
-    tm.credits -= def.cost; const nb = this.createBuilding(team, type, x, z, true);
+    const def = BUILD[type], tm = this.teams[team], cost = this.costOf(team, type);
+    if (tm.credits < cost || !this.reqMet(team, type) || !this.canPlace(team, type, x, z)) return null;
+    tm.credits -= cost; const nb = this.createBuilding(team, type, x, z, true);
     if (def.landmark) audio.play('landmark', team === this.me ? null : nb.pos);
     return nb;
+  costOf(team, type) { const d = BUILD[type]; return d.landmark && !this.isHuman(team) ? Math.round(d.cost * (d.landmark >= 2 ? 0.5 : 0.8)) : d.cost; } // AI landmark discount (Colony 80%, Interstellar/Dominion 50%) so it reaches Interstellar at ~4-5 min
   }
   enqueue(team, type) {
     const def = UNIT[type], tm = this.teams[team];
@@ -543,7 +544,7 @@ export class Game {
     for (const e of this.entities) if (!e.dead && e.type === 'wonder' && !e.constructing) { const r = Math.max(0, WONDER_HOLD - (this.time - (e.doneT ?? this.time))); left[e.team] = left[e.team] < 0 ? r : Math.min(left[e.team], r); }
     this.wonderLeft = left;
     const win = left.findIndex(r => r === 0);
-    if (win >= 0 && !this.over) { if (this.net) this.netEvents.push(['end', win]); for (let t = 0; t < this.teams.length; t++) if (t !== win) this.teams[t].alive = false; this.endMatch(win === this.me); }
+    if (win >= 0 && !this.over) { console.info(`[elim] team ${win} held a Wonder for ${WONDER_HOLD}s: all other teams lose`); if (this.net) this.netEvents.push(['end', win]); for (let t = 0; t < this.teams.length; t++) if (t !== win) this.teams[t].alive = false; this.endMatch(win === this.me); }
   }
   // runs on every peer (clients get wonderLeft from snapshots): announcements, ticks, countdown HUD
   wonderFx() {
@@ -563,7 +564,7 @@ export class Game {
   teamName(t) { return (this.slots[t] && this.slots[t].name) || 'Team ' + t; }
   checkWin() {
     for (let t = 0; t < this.teams.length; t++) {
-      if (this.teams[t].alive && !this.getCY(t) && !this.entities.some(e => !e.dead && e.team === t && (!e.isBuilding || e.type === 'barracks' || e.type === 'factory'))) { this.teams[t].alive = false; if (this.net) this.netEvents.push(['x', t]); }
+      if (this.teams[t].alive && !this.getCY(t) && !this.entities.some(e => !e.dead && e.team === t && (!e.isBuilding || e.type === 'barracks' || e.type === 'factory'))) { this.teams[t].alive = false; console.info(`[elim] team ${t} eliminated at ${this.time.toFixed(1)}s: no Construction Yard, no units, no Barracks/War Factory (buildings left: ${this.buildings(t).map(b => b.type).join(',') || 'none'})`); if (this.net) this.netEvents.push(['x', t]); }
     }
     const alive = this.teams.map((tm, i) => tm.alive ? i : -1).filter(i => i >= 0);
     if (!this.teams[this.me].alive) return this.endMatch(false);
@@ -673,7 +674,7 @@ export class Game {
       else if (k === 'k') { const e = byId.get(ev[1]); if (e && !e.dead) this.kill(e, ev[2]); }
       else if (k === 'h') { const e = byId.get(ev[1]); if (e && !e.dead) { this.fx.hitFlash(e.mesh); if (this.showDmg) this.pushDmg(e, ev[2]); } }
       else if (k === 'd' || k === 'bolt') this.disasters.onEvent(ev);
-      else if (k === 'x') { if (this.teams[ev[1]]) this.teams[ev[1]].alive = false; if (ev[1] === this.me) this.endMatch(false); }
+      else if (k === 'x') { console.info(`[elim] host reports team ${ev[1]} eliminated`); if (this.teams[ev[1]]) this.teams[ev[1]].alive = false; if (ev[1] === this.me) this.endMatch(false); }
       else if (k === 'end') this.endMatch(ev[1] === this.me);
     }
     for (const e of this.entities) if (!seen.has(e.id) && !e.dead) { e.dead = true; this.scene.remove(e.mesh); this.selected.delete(e); }

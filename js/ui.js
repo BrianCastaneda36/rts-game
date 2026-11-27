@@ -12,7 +12,7 @@ export class UI {
     $('renderer').textContent = g.rendererName;
     { const R = g.raceOf(g.me); $('raceName').textContent = `${R.icon} ${R.name}`; }
     this.portraits = renderPortraits(g.renderer, g.me, t => t === 'tank' ? (g.tdefs[g.me].unit.tank.tier || 0) : 0);
-    this.makeBase(); this.makeButtons(); this.bindMinimap();
+    this.makeBase(); this.makeButtons(); this.bindMinimap(); this.drawMinimap(); // draw once now: slow first frames (WebGL2 backend warm-up) left it blank
   }
   resize() { this.ov.width = innerWidth; this.ov.height = innerHeight; }
   makeBase() {
