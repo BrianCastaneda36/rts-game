@@ -39,7 +39,6 @@ async function boot() {
     document.body.classList.add('ingame');
     const game = new Game(renderer, name, opts);
     window.game = game;
-    if (coarse) game.setQuality('Low');
     const { Touch } = await import('./touch.js'); game.touch = new Touch(game);
     renderer.setAnimationLoop(() => game.frame());
     return game;

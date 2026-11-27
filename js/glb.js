@@ -48,6 +48,7 @@ async function loadOne(loader, merge, key, d) {
       const n = new THREE.MeshStandardMaterial({ color: m.color, roughness: m.roughness ?? 0.2, metalness: m.metalness ?? 0, emissive: 0x2fb8ff, emissiveIntensity: 0.6, transparent: true, opacity: 0.55, depthWrite: false });
       n.name = m.name; TX.set(m.uuid, n); m = n;
     }
+    if (m.emissiveIntensity > 2.5) m.emissiveIntensity = 2.5; // Blender-scale emissive strengths (12-28) would blow out the bloom pass
     const k = m.uuid; if (!groups.has(k)) groups.set(k, { m, gs: [] }); groups.get(k).gs.push(g);
     tris += g.attributes.position.count / 3;
   });

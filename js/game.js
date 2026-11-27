@@ -15,6 +15,7 @@ import { skyEnv } from './textures.js';
 import { Commander } from './ai/commander.js';
 import { makeTraits, decideUnit } from './ai/personality.js';
 import { UI } from './ui.js';
+import { makePipeline, defaultTier, FpsMeter, TIERS } from './post.js';
 import { audio } from './audio.js';
 
 let NEXT_ID = 1;
@@ -50,10 +51,14 @@ export class Game {
     Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
     scene.add(sun); scene.add(sun.target);
     this.fx = new FX(scene);
-    this.shakeAmt = 0; this.dmgNums = []; this.showDmg = true; this.quality = 'High';
+    this.shakeAmt = 0; this.dmgNums = []; this.showDmg = true; this.quality = defaultTier(renderer);
     this.fx.onBoom = (pos, size) => { const d = Math.hypot(pos.x - this.camTarget.x, pos.z - this.camTarget.z); this.addShake(size * 0.55 * Math.max(0, 1 - d / (40 + this.camDist * 0.6))); };
     this.camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 1200);
     this.camTarget = new THREE.Vector3(BASES[this.me].x - Math.sign(BASES[this.me].x) * 12, 0, BASES[this.me].z - Math.sign(BASES[this.me].z) * 12); this.camDist = 65;
+    // render pipeline (post-processing) is built before the first frame; nothing renders until it exists (see post.js)
+    this.pipe = null; this.pipePending = true;
+    makePipeline(THREE, renderer, scene, this.camera, sun).then(p => { this.pipe = p; }).catch(e => { console.error('[post]', e); this.pipe = null; })
+      .finally(() => { this.pipePending = false; this.setQuality(this.quality, true); });
     this.terrain = new Terrain(scene);
     this.nav = new Nav(); // navigation grid (after the terrain, which may add craters)
     BASES.slice(0, this.slots.length).forEach(b => { // L1 Planetfall drop beacon: decor behind each start (toward the map corner)
@@ -247,12 +252,12 @@ export class Game {
       if (!this.canPlaceSeg(team, s.x, s.z, s.yaw, done)) continue;
       this.teams[team].credits -= def.cost; this.createBuilding(team, type, s.x, s.z, true, null, s.yaw); done.push(s); n++;
     }
+    if (n) audio.play('dustring', { x: done[0].x, y: heightAt(done[0].x, done[0].z), z: done[0].z });
     return n;
   }
   gatefy(team, id) { // swap one of your wall segments for a gate (wall refunded at 50%)
     const w = this.entities.find(e => e.id === id && !e.dead && e.team === team && e.type === 'wall'); if (!w) return false;
     if (this.teams[team].credits < BUILD.gate.cost || !this.reqMet(team, 'gate')) return false;
-    if (n) audio.play('dustring', { x: done[0].x, y: heightAt(done[0].x, done[0].z), z: done[0].z });
     this.teams[team].credits -= BUILD.gate.cost - Math.round(BUILD.wall.cost / 2); w.dead = true; this.scene.remove(w.mesh); this.selected.delete(w);
     this.createBuilding(team, 'gate', w.pos.x, w.pos.z, true, null, w.yaw); return true;
   }
@@ -282,18 +287,18 @@ export class Game {
       if (b.cd <= 0 && b.powered) { this.fire(b, b.target); b.cd = b.def.rof * (0.9 + Math.random() * 0.2); }
     }
   }
+  costOf(team, type) { const d = BUILD[type]; return d.landmark && !this.isHuman(team) ? Math.round(d.cost * (d.landmark >= 2 ? 0.5 : 0.8)) : d.cost; } // AI landmark discount (Colony 80%, Interstellar/Dominion 50%) so it reaches Interstellar at ~4-5 min
   placeBuilding(team, type, x, z) {
     const def = BUILD[type], tm = this.teams[team], cost = this.costOf(team, type);
     if (tm.credits < cost || !this.reqMet(team, type) || !this.canPlace(team, type, x, z)) return null;
     tm.credits -= cost; const nb = this.createBuilding(team, type, x, z, true);
     if (def.landmark) audio.play('landmark', team === this.me ? null : nb.pos);
+    audio.play('dustring', nb.pos); // dust ring at the building's spot
     return nb;
-  costOf(team, type) { const d = BUILD[type]; return d.landmark && !this.isHuman(team) ? Math.round(d.cost * (d.landmark >= 2 ? 0.5 : 0.8)) : d.cost; } // AI landmark discount (Colony 80%, Interstellar/Dominion 50%) so it reaches Interstellar at ~4-5 min
   }
   enqueue(team, type) {
     const def = UNIT[type], tm = this.teams[team];
     if (tm.credits < def.cost || this.unitWhy(team, type) || tm.queues[def.from].length >= 8) return false;
-    audio.play('dustring', nb.pos); // dust ring at the building's spot
     tm.credits -= def.cost; tm.queues[def.from].push({ type, t: 0 }); return true;
   }
   cancel(team, type) {
@@ -610,6 +615,7 @@ export class Game {
     if ((this.winT += dt) > 1) { this.winT = 0; this.checkWin(); }
   }
   frame() {
+    if (!this.fps) this.fps = new FpsMeter(this);
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     const paused = this.mode === 'sp' && cutscenePlaying(); // single player pauses for age cutscenes; multiplayer keeps running
     const reps = FAST && this.mode === 'sp' ? 4 : 1; // ?fast=1 test flag: 4x single-player game speed
@@ -618,7 +624,8 @@ export class Game {
     if (!paused) this.updateRaces(dt);
     this.wonderFx();
     this.updateCamera(dt); this.updateGhost(); this.updateVisuals(dt);
-    this.renderer.render(this.scene, this.camera);
+    if (this.pipe) this.pipe.render(); else if (!this.pipePending) this.renderer.render(this.scene, this.camera);
+    this.fps.tick(performance.now() - now, dt);
     this.ui.update(dt); this.ui.drawOverlay(); if (this.showDmg) this.drawDamageNumbers(dt); else this.dmgNums.length = 0;
   }
 
@@ -718,16 +725,18 @@ export class Game {
     // keep the shadow frustum centred on the view
     const t = this.camTarget; this.sun.position.set(t.x + 60, 110, t.z + 40); this.sun.target.position.set(t.x, 0, t.z);
     const ext = Math.min(110, 30 + this.camDist * 0.9); const sc = this.sun.shadow.camera;
-    if (sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.updateProjectionMatrix(); }
+    if (!(this.pipe && this.pipe.info.csm) && sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.updateProjectionMatrix(); }
   }
 
   addShake(a) { this.shakeAmt = Math.min(2.5, this.shakeAmt + a); }
-  setQuality(q) {
-    this.quality = q; const hi = q === 'High';
-    this.sun.castShadow = hi; this.fx.mult = hi ? 1 : 0.5; this.fx.quality = hi ? 1 : 0.5;
-    if (this.terrain.grass) this.terrain.grass.visible = hi;
-    this.renderer.setPixelRatio(hi ? Math.min(window.devicePixelRatio, 2) : 1); this.resize();
-    this.ui.flash && this.ui.flash(`Quality: ${q}`);
+  setQuality(q, silent) { // Low: no shadows/grass, half FX, DPR 1 | Med: shadows, bloom, DPR<=1.25 | High: + GTAO, SMAA, DPR<=1.5
+    this.quality = q; const lo = q === 'Low', dpr = window.devicePixelRatio || 1;
+    this.sun.castShadow = !lo; this.fx.mult = lo ? 0.5 : 1; this.fx.quality = lo ? 0.5 : 1;
+    if (this.terrain.grass) this.terrain.grass.visible = !lo;
+    this.renderer.setPixelRatio(lo ? 1 : Math.min(dpr, q === 'High' ? 1.5 : 1.25));
+    if (this.pipe) this.pipe.setTier(q);
+    this.resize();
+    if (!silent) { try { localStorage.setItem('irondom_quality', q); } catch (e) { /* ignore */ } this.ui.flash && this.ui.flash(`Quality: ${q}`); }
   }
   drawDamageNumbers(dt) {
     const c = this.ui.octx; if (!this.dmgNums.length) return;
@@ -752,7 +761,7 @@ export class Game {
     this.camera.lookAt(t.x, 1, t.z);
     if (this.shakeAmt > 0.001) { const a = this.shakeAmt * this.shakeAmt * 0.6; this.camera.position.x += (Math.random() - .5) * a; this.camera.position.y += (Math.random() - .5) * a; this.camera.position.z += (Math.random() - .5) * a; this.camera.rotation.z += (Math.random() - .5) * a * 0.01; this.shakeAmt *= Math.max(0, 1 - dt * 6); }
   }
-  resize() { this.renderer.setSize(innerWidth, innerHeight); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.ui.resize(); }
+  resize() { this.renderer.setSize(innerWidth, innerHeight); if (this.pipe) this.pipe.resize(); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.ui.resize(); }
   groundAt(sx, sy) { this.raycaster.setFromCamera(new THREE.Vector2(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1), this.camera); return rayGround(this.raycaster.ray); }
   project(v, yOff = 0) { tmp.set(v.x, v.y + yOff, v.z).project(this.camera); return { x: (tmp.x + 1) / 2 * innerWidth, y: (1 - tmp.y) / 2 * innerHeight, z: tmp.z }; }
   pick(sx, sy) {
@@ -901,7 +910,8 @@ export class Game {
       this.keys[e.code] = true;
       if (e.code.startsWith('Arrow')) e.preventDefault();
       if (e.code === 'Escape') { this.cancelPlacing(); this.setSel([], false); }
-      if (e.code === 'KeyQ') this.setQuality(this.quality === 'High' ? 'Low' : 'High');
+      if (e.code === 'KeyQ') this.setQuality(TIERS[(TIERS.indexOf(this.quality) + 1) % TIERS.length]);
+      if (e.code === 'KeyF' && e.shiftKey && this.fps) this.fps.toggle();
       if (e.code === 'KeyN') { this.showDmg = !this.showDmg; const el = document.getElementById('dmgToggle'); if (el) el.textContent = this.showDmg ? 'on' : 'off'; }
       if (e.code === 'KeyX' && this.authority) this.disasters.trigger();
       if (e.code === 'KeyA' && e.shiftKey && DEBUG && this.mode === 'sp') this.command({ c: 'ageup' }); // debug: instant age-up
