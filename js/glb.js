@@ -115,7 +115,7 @@ const BASIS = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basi
 export async function preloadGLB(renderer) {
   try {
     const [{ GLTFLoader }, { mergeGeometries }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/BufferGeometryUtils.js')]);
-    const loader = new GLTFLoader();
+    const loader = new GLTFLoader(); GLB._loader = loader; GLB._merge = mergeGeometries;
     try { // compressed assets: meshopt geometry + KTX2 (Basis) textures, for v2 GLBs dropped in by path
       const [{ MeshoptDecoder }, { KTX2Loader }] = await Promise.all([import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/loaders/KTX2Loader.js')]);
       loader.setMeshoptDecoder(MeshoptDecoder);
@@ -135,6 +135,18 @@ export async function preloadGLB(renderer) {
   return GLB.ok;
 }
 
+// quality tier changed mid-match: load (or reuse) the other v2 turret variant; returns the keys whose model changed
+export function setGLBTier(tier) { return (GLB._tierP = (GLB._tierP || Promise.resolve()).then(() => tierSwap(tier), () => tierSwap(tier))); } // serialised: fast toggles never interleave
+async function tierSwap(tier) {
+  const suf = tier === 'High' ? '_hq' : '_lq', prev = GLB.tierSuffix; if (suf === prev || !GLB._loader || !GLB.ok) return [];
+  GLB.tierSuffix = suf; const C = GLB.tierCache ||= {}, changed = [];
+  await Promise.all(Object.entries(DEFS).filter(([k, d]) => d.v2 && GLB.v2[k]).map(async ([k, d]) => {
+    C[k + prev] = GLB.models[k];
+    if (C[k + suf]) { GLB.models[k] = C[k + suf]; GLB.v2[k] = d.v2 + suf; changed.push(k); return; }
+    try { await loadOne(GLB._loader, GLB._merge, k, d); C[k + suf] = GLB.models[k]; changed.push(k); } catch (e) { GLB.models[k] = C[k + prev]; console.warn('[glb] tier swap failed', k, e.message); }
+  }));
+  return changed;
+}
 // grey-ish materials take the tint (race/team colour); coloured/emissive parts keep their look.
 // The tint only ever changes material.color, which three multiplies with the base-colour map: a colour multiply, no shader or texture edits (same for every GLB).
 function tintMat(m, tint, amt) {

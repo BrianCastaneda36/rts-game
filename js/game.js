@@ -777,7 +777,18 @@ export class Game {
     if (this.pipe) this.pipe.setTier(q);
     this.applyTerrainTier();
     this.resize();
+    import('./glb.js').then(m => m.setGLBTier(q)).then(keys => keys && keys.length && this.swapDefenseModels(keys)).catch(e => console.warn('[glb] tier swap', e)); // v2 turrets: _hq on High, _lq otherwise (live)
     if (!silent) { try { localStorage.setItem('irondom_quality', q); } catch (e) { /* ignore */ } this.ui.flash && this.ui.flash(`Quality: ${q}`); }
+  }
+  swapDefenseModels(keys) { // replace the GLB part of standing turrets with the newly loaded tier, keeping its transform
+    import('./glb.js').then(({ glbMesh }) => { let n = 0;
+      for (const e of this.entities) {
+        if (e.dead || !e.isBuilding || e.type !== 'turret') continue; const race = (this.slots[e.team] && this.slots[e.team].race) || 'BlueAvian', key = 'turret_' + race; if (!keys.includes(key)) continue;
+        let old = null; e.mesh.traverse(o => { if (!old && o.userData.model) old = o; }); if (!old || !old.parent) continue;
+        const m = glbMesh(key); if (!m) continue; m.userData.model = true; m.position.copy(old.position); m.quaternion.copy(old.quaternion); m.scale.copy(old.scale); m.visible = old.visible;
+        old.parent.add(m); old.parent.remove(old); n++;
+      }
+      this.tierSwaps = (this.tierSwaps || 0) + n; });
   }
   drawDamageNumbers(dt) {
     const c = this.ui.octx; if (!this.dmgNums.length) return;
