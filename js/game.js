@@ -657,7 +657,14 @@ export class Game {
     this.updateCamera(dt); this.updateGhost(); this.updateVisuals(dt); this.anims.update(paused ? 0 : dt * reps);
     if (this.pipe) this.pipe.render(); else if (!this.pipePending) this.renderer.render(this.scene, this.camera);
     this.fps.tick(performance.now() - now, dt);
-    { const now = performance.now(), reduce = window.HudMotion && HudMotion.reduced(); for (const e of this.selected) { const r = e.mesh.userData.ring, t0 = r.userData.snapT; if (t0 === undefined) continue; const k = Math.min(1, (now - t0) / 180), ease = 1 - Math.pow(1 - k, 4); r.scale.setScalar(r.userData.base * (reduce ? 1 : 1.25 - 0.25 * ease)); if (k >= 1) r.userData.snapT = undefined; } }
+    { // selection rings: snap 1.25 -> 1.0 in 180 ms, then an idle breathe (opacity 0.85-1.0, scale +-1.5%, 2.4 s sine, random phase per unit; own material per selected ring)
+      const now = performance.now(), reduce = window.HudMotion && HudMotion.reduced(), w = now / 1000 * Math.PI * 2 / 2.4;
+      for (const e of this.selected) {
+        const r = e.mesh.userData.ring, ud = r.userData, t0 = ud.snapT; if (ud.base === undefined) continue; let f = 1;
+        if (t0 !== undefined) { const k = Math.min(1, (now - t0) / 180); f = reduce ? 1 : 1.25 - 0.25 * (1 - Math.pow(1 - k, 4)); if (k >= 1) ud.snapT = undefined; }
+        const b = reduce ? 1 : Math.sin(w + ud.phase); r.scale.setScalar(ud.base * f * (1 + 0.015 * (reduce ? 0 : b))); if (ud.ownMat) r.material.opacity = 0.925 + 0.075 * b;
+      }
+    }
     this.fog.update(dt); this.ui.update(dt); this.ui.drawOverlay(); if (this.showDmg) this.drawDamageNumbers(dt); else this.dmgNums.length = 0;
   }
 
@@ -829,7 +836,7 @@ export class Game {
   }
   setSel(list, add) {
     if (!add) { for (const e of this.selected) e.mesh.userData.ring.visible = false; this.selected.clear(); }
-    for (const e of list) { this.selected.add(e); const r = e.mesh.userData.ring; if (!r.visible) { r.visible = true; r.userData.snapT = performance.now(); r.userData.base ??= r.scale.x; } } // ring snap 1.25 -> 1.0 in 180 ms (kit selectRing curve)
+    for (const e of list) { this.selected.add(e); const r = e.mesh.userData.ring; if (!r.visible) { r.visible = true; r.userData.snapT = performance.now(); r.userData.base ??= r.scale.x; if (!r.userData.ownMat) { r.material = r.material.clone(); r.material.transparent = true; r.userData.ownMat = true; r.userData.phase = Math.random() * Math.PI * 2; } } } // ring snap 1.25 -> 1.0 in 180 ms (kit selectRing curve)
     if (list.length) audio.play('select');
   }
   startPlacing(type) {
