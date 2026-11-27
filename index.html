@@ -13,11 +13,21 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Iron Dominion - three.js RTS</title>
 <link rel="stylesheet" href="style.css">
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.webgpu.js"
-} }
+<script>
+// Pick ONE three.js build before any module loads, so "three", "three/webgpu" and "three/addons/*" (GLTFLoader etc.)
+// all resolve to the same instance: three.webgpu.js when a WebGPU adapter exists (as in the official three.js WebGPU
+// examples), otherwise three.module.js for the WebGLRenderer path.
+(async () => {
+  let gpu = false;
+  try { if (navigator.gpu && !/[?&]webgl=1\b/.test(location.search)) gpu = !!(await navigator.gpu.requestAdapter()); } catch (e) { gpu = false; }
+  if (/[?&]gpuwebgl=1\b/.test(location.search)) gpu = true; // debug: three.webgpu.js build on its WebGL2 backend
+  const V = 'https://cdn.jsdelivr.net/npm/three@0.170.0/', build = V + (gpu ? 'build/three.webgpu.js' : 'build/three.module.js');
+  window.__THREE_BUILD = gpu ? 'webgpu' : 'webgl';
+  const im = document.createElement('script'); im.type = 'importmap';
+  im.textContent = JSON.stringify({ imports: { 'three': build, 'three/webgpu': build, 'three/addons/': V + 'examples/jsm/' } });
+  document.head.appendChild(im);
+  const m = document.createElement('script'); m.type = 'module'; m.src = 'js/main.js'; document.body.appendChild(m);
+})();
 </script>
 </head>
 <body>
@@ -73,6 +83,5 @@
 </div>
 <div id="modal" class="hidden"><div class="modal-card"><button class="close" id="modalClose">✕</button><div id="modalBody"></div></div></div>
 <div id="loading">Loading three.js...</div>
-<script type="module" src="js/main.js"></script>
 </body>
 </html>
