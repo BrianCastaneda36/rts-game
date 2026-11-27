@@ -49,6 +49,12 @@ export function raceMesh(type, team, race) {
     const disc = new THREE.Mesh(new THREE.RingGeometry(BUILD[type].r * 0.95, BUILD[type].r * 1.08, 32).rotateX(-Math.PI / 2), M(tc, { emissive: tc, emissiveIntensity: 0.6 })); disc.position.y = 0.06; root.add(disc);
     return root;
   }
+  if (type === 'wonder') { // Galactic Wonder: the L4 citadel (neutral metal) tinted per race, scaled up
+    const m = glbMesh('lm_dominion', LM_TINT[race] || 0x999999, 0.5); if (!m) return null; m.scale.setScalar(BUILD.wonder.r / BUILD.lm_dominion.r);
+    const root = new THREE.Group(); root.add(m);
+    const disc = new THREE.Mesh(new THREE.RingGeometry(BUILD.wonder.r * 0.95, BUILD.wonder.r * 1.08, 40).rotateX(-Math.PI / 2), M(tc, { emissive: tc, emissiveIntensity: 0.6 })); disc.position.y = 0.06; root.add(disc);
+    return root;
+  }
   const u = UNIT_GLB[type];
   if (u) {
     const m = glbMesh(u.key); if (!m) return null; m.rotation.y = u.yaw;

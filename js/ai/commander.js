@@ -58,10 +58,7 @@ export class Commander {
     const minArmy = 3 + 2 * (g.teams[t].age || 0);
     if (this.saveFor && (g.threatNear(t) <= 0 || g.units(t).filter(u => u.type !== 'harvester').length >= minArmy) && g.teams[t].credits < g.costOf(t, this.saveFor) + 400) return; // saving up; only spend when the base is threatened and the guard is thin
     const race = g.slots[t] && g.slots[t].race;
-    if (race === 'Mantis') { // keep 4 anti-air capable units around (rocketeers once unlocked, riflemen before that)
-      const aa = g.units(t).filter(u => (u.def.air || 0) >= 0.6).length + g.teams[t].queues.barracks.filter(q => q.type === 'rocket' || q.type === 'rifle').length;
-      if (aa < 4 && g.producer(t, 'barracks')) { if (!(g.unitWhy(t, 'rocket') || !g.enqueue(t, 'rocket'))) n--; else if (g.enqueue(t, 'rifle')) n--; }
-    }
+    if (race === 'Mantis') return this.produceMantis(n); // swarm doctrine: ~70%+ Swarmlings, 4 anti-air, a Hive Queen once unlocked
     if (race === 'BlueAvian' && g.producer(t, 'factory') && !g.unitWhy(t, 'orb') && Math.random() < 0.35 && g.teams[t].queues.factory.length < 3 && g.enqueue(t, 'orb')) n--; // more Orb Gliders
     for (let i = 0; i < n; i++) {
       let k = sample(d.pp), type = PRODUCTS[k];
@@ -71,6 +68,22 @@ export class Commander {
       if (g.teams[t].queues[UNIT[type].from].length >= 3) continue;
       const sub = this.raceSub(type); if (sub && g.enqueue(t, sub)) { this.brain.noteProduction(d, k); continue; } // race signature units
       if (g.enqueue(t, type)) this.brain.noteProduction(d, k);
+    }
+  }
+  produceMantis(n) {
+    const g = this.g, t = this.team, tm = g.teams[t], Q = tm.queues;
+    // Hive Queen first whenever it is unlocked and none is alive or queued (limit 1 at a time -> 1-2 over a match)
+    if (g.producer(t, 'factory') && !g.unitWhy(t, 'queen')) { if (tm.credits >= UNIT.queen.cost) { if (g.enqueue(t, 'queen')) n--; } else if (g.countType(t, 'queen') < 1) { this.queenSave = true; } }
+    else this.queenSave = false;
+    if (this.queenSave && tm.credits > UNIT.queen.cost * 0.6 && tm.credits < UNIT.queen.cost) n = Math.min(n, 1); // close to a Queen: hold most credits back
+    // keep 4 anti-air capable units (Rocketeers, Riflemen before that)
+    const aa = g.units(t).filter(u => (u.def.air || 0) >= 0.6).length + Q.barracks.filter(q => q.type === 'rocket' || q.type === 'rifle').length;
+    if (aa < 4 && n > 0 && g.producer(t, 'barracks')) { if (!g.unitWhy(t, 'rocket') && g.enqueue(t, 'rocket')) n--; else if (g.enqueue(t, 'rifle')) n--; }
+    for (let i = 0; i < n; i++) {
+      if (g.countType(t, 'harvester') < Math.min(4, g.countType(t, 'refinery') * 2) && g.producer(t, 'factory') && Q.factory.length < 2 && Math.random() < 0.3) { g.enqueue(t, 'harvester'); continue; }
+      if (!g.producer(t, 'barracks') || Q.barracks.length >= 4) { if (!this.queenSave && g.producer(t, 'factory') && Q.factory.length < 2 && Math.random() < 0.3) g.enqueue(t, 'tank'); continue; }
+      g.enqueue(t, Math.random() < 0.92 || g.unitWhy(t, 'rocket') ? 'swarmling' : 'rocket'); // infantry beyond the AA floor: ~92% Swarmlings
+      if (Math.random() < 0.6) g.enqueue(t, 'swarmling'); // cheap (80) and fast to build: queue them in pairs
     }
   }
   raceSub(type) { // swap generic picks for this race's own units
@@ -206,7 +219,7 @@ export class Commander {
     if (age >= 1 && g.countType(t, 'factory') < 1 && type !== 'power') type = 'factory'; // the War Factory unlocks at Colony: always get one
     else if (lm && !g.reqWhy(t, lm)) {
       const locked = type && BUILD[type].age && age < BUILD[type].age;
-      const due = age > 0 && g.time > (g.fast ? [20, 60, 110][age] : [0, 170, 400][age]) + (this.ageDelay ??= Math.random() * (g.fast ? 8 : 30));
+      const due = age > 0 && g.time > (g.fast ? [20, 60, 110][age] : [0, (g.slots[t] && g.slots[t].race) === 'Mantis' ? 120 : 170, 400][age]) + (this.ageDelay ??= Math.random() * (g.fast ? 8 : 30));
       if (locked || (due && pw.prod - pw.use >= -BUILD[lm].power) || (!type && Math.random() < 0.35)) { type = lm; if (tm.credits < g.costOf(t, lm)) this.saveFor = lm; }
     } else if (lm && age >= 1 && g.reqWhy(t, lm) && g.countType(t, 'factory') < 1) type = 'factory';
     if (age >= 3 && !g.reqWhy(t, 'wonder')) { type = 'wonder'; if (tm.credits < BUILD.wonder.cost) this.saveFor = 'wonder'; } // race for the Wonder
