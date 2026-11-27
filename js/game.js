@@ -45,9 +45,14 @@ export class Game {
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const fogCol = new THREE.Color(0xb7cde0);
     scene.background = fogCol; scene.fog = new THREE.Fog(fogCol, 140, 330);
-    scene.environment = skyEnv(); if ('environmentIntensity' in scene) scene.environmentIntensity = 0.45;
-    this.hemi = new THREE.HemisphereLight(0xcfe4ff, 0x5a5a40, 0.9); scene.add(this.hemi);
-    const sun = this.sun = new THREE.DirectionalLight(0xfff1dc, 3.0); sun.position.set(60, 110, 40);
+    // 6b lighting: CC0 HDRI sky (Poly Haven kloppenheim_06_puresky, 256x128, ground hemisphere painted dark) for IBL
+    // reflections; warm low key light (~45 deg, longer readable shadows) + cool fill from the opposite side
+    scene.environment = skyEnv(); if ('environmentIntensity' in scene) scene.environmentIntensity = 0.55;
+    import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync('assets/env/sky_kloppenheim06_256.hdr'))
+      .then(t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = t; this.envHDR = t; }).catch(e => console.warn('[env] HDRI unavailable, painted sky kept', e.message));
+    this.hemi = new THREE.HemisphereLight(0xbcd4ff, 0x4a4434, 0.55); scene.add(this.hemi);
+    this.fill = new THREE.DirectionalLight(0x9db8ff, 0.6); this.fill.position.set(-60, 50, -45); scene.add(this.fill);
+    const sun = this.sun = new THREE.DirectionalLight(0xffdcb0, 3.3); sun.position.set(70, 85, 50); this.sunOff = new THREE.Vector3(70, 85, 50);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
     Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
     scene.add(sun); scene.add(sun.target);
@@ -728,7 +733,7 @@ export class Game {
     this.terrain.update(dt, vt); this.disasters.visual(dt);
     fx.update(dt, this.camera);
     // keep the shadow frustum centred on the view
-    const t = this.camTarget; this.sun.position.set(t.x + 60, 110, t.z + 40); this.sun.target.position.set(t.x, 0, t.z);
+    const t = this.camTarget; this.sun.position.set(t.x + this.sunOff.x, this.sunOff.y, t.z + this.sunOff.z); this.sun.target.position.set(t.x, 0, t.z);
     const ext = Math.min(110, 30 + this.camDist * 0.9); const sc = this.sun.shadow.camera;
     if (!(this.pipe && this.pipe.info.csm) && sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.updateProjectionMatrix(); }
   }
