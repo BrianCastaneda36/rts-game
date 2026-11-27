@@ -16,6 +16,7 @@ import { Commander } from './ai/commander.js';
 import { makeTraits, decideUnit } from './ai/personality.js';
 import { UI } from './ui.js';
 import { UnitAnim, AnimSystem, SND_UNIT } from './anim.js';
+import { loadLayers, makeSplatMaterial, PlacementGrid } from './splat.js';
 import { makePipeline, defaultTier, FpsMeter, TIERS } from './post.js';
 import { audio } from './audio.js';
 
@@ -66,6 +67,8 @@ export class Game {
     makePipeline(THREE, renderer, scene, this.camera, sun).then(p => { this.pipe = p; }).catch(e => { console.error('[post]', e); this.pipe = null; })
       .finally(() => { this.pipePending = false; this.setQuality(this.quality, true); });
     this.terrain = new Terrain(scene); this.anims = new AnimSystem(this);
+    this.pgrid = new PlacementGrid(scene, heightAt); this.terrain.bakedMat = this.terrain.mesh.material; // 6c: splat terrain swaps in once its layers load
+    loadLayers().then(tx => { this.terrain.splatMat = makeSplatMaterial(renderer, this.terrain.bakedMat, tx); this.applyTerrainTier(); }).catch(e => console.warn('[terrain] splat layers unavailable, baked albedo kept', e.message));
     this.nav = new Nav(); // navigation grid (after the terrain, which may add craters)
     BASES.slice(0, this.slots.length).forEach(b => { // L1 Planetfall drop beacon: decor behind each start (toward the map corner)
       const m = decorMesh('lm_planetfall'); if (!m) return; const x = b.x + Math.sign(b.x) * 10, z = b.z + Math.sign(b.z) * 10;
@@ -738,6 +741,7 @@ export class Game {
     if (!(this.pipe && this.pipe.info.csm) && sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.updateProjectionMatrix(); }
   }
 
+  applyTerrainTier() { const t = this.terrain; if (t && t.splatMat) t.mesh.material = this.quality === 'Low' ? t.bakedMat : t.splatMat; }
   animEvent(hook, pos) { // visual side of animation events (sounds are handled in anim.js)
     if (hook === 'death_impact') for (let i = 0; i < 3; i++) this.fx.dust(pos, 0.5);
     else if (hook === 'foot' && this.quality !== 'Low' && Math.random() < 0.3) this.fx.dust(pos, 0.15);
@@ -749,6 +753,7 @@ export class Game {
     if (this.terrain.grass) this.terrain.grass.visible = !lo;
     this.renderer.setPixelRatio(lo ? 1 : Math.min(dpr, q === 'High' ? 1.5 : 1.25));
     if (this.pipe) this.pipe.setTier(q);
+    this.applyTerrainTier();
     this.resize();
     if (!silent) { try { localStorage.setItem('irondom_quality', q); } catch (e) { /* ignore */ } this.ui.flash && this.ui.flash(`Quality: ${q}`); }
   }
@@ -806,13 +811,13 @@ export class Game {
     return best ? { x: best.x, z: best.z } : { x: Math.round(p.x * 2) / 2, z: Math.round(p.z * 2) / 2 };
   }
   updateGhost() {
-    if (!this.ghost) return;
+    if (!this.ghost) { this.pgrid.update(false); return; }
     const g = this.groundAt(this.mouse.x, this.mouse.y); if (!g) return;
-    if (BUILD[this.placing].seg) return this.updateSegGhost(g);
+    if (BUILD[this.placing].seg) { this.updateSegGhost(g); this.pgrid.update(true, g.x, g.z, this.ghostOk); return; }
     g.x = Math.round(g.x * 2) / 2; g.z = Math.round(g.z * 2) / 2;
     this.ghost.position.set(g.x, heightAt(g.x, g.z), g.z);
     this.ghostOk = this.canPlace(this.me, this.placing, g.x, g.z) && this.teams[this.me].credits >= BUILD[this.placing].cost;
-    setGhostValid(this.ghost, this.ghostOk);
+    setGhostValid(this.ghost, this.ghostOk); this.pgrid.update(true, g.x, g.z, this.ghostOk);
   }
   updateSegGhost(g) { // drag-to-line preview: whole 6-unit segments from the (snapped) start point
     const type = this.placing, def = BUILD[type], me = this.me; let plan;

@@ -62,6 +62,7 @@ function bakeAlbedo(S = 2048) {
   const H = (gx, gz) => { gx = Math.max(0, Math.min(G - 0.001, gx)); gz = Math.max(0, Math.min(G - 0.001, gz)); const i = gx | 0, j = gz | 0, fx = gx - i, fz = gz - j, k = j * (G + 1) + i;
     return (hg[k] * (1 - fx) + hg[k + 1] * fx) * (1 - fz) + (hg[k + G + 1] * (1 - fx) + hg[k + G + 2] * fx) * fz; };
   const c = document.createElement('canvas'); c.width = c.height = S; const ctx = c.getContext('2d'), img = ctx.createImageData(S, S), d = img.data;
+  const SS = 512, SK = S / SS, spl = new Uint8Array(SS * SS * 4), mac = new Uint8Array(SS * SS * 4); // 6c: splat weights (R grass G dirt B rock A sand) + macro (AO x variation)
   const cell = MAP / G;
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
     const x = -HALF + (i + 0.5) / S * MAP, z = -HALF + (j + 0.5) / S * MAP, gx = (i + 0.5) / S * G, gz = (j + 0.5) / S * G;
@@ -92,11 +93,19 @@ function bakeAlbedo(S = 2048) {
     // cheap baked AO from local concavity
     const lap = (H(gx + 2, gz) + H(gx - 2, gz) + H(gx, gz + 2) + H(gx, gz - 2)) / 4 - h;
     const ao = Math.max(0.7, Math.min(1.08, 1 - lap * 0.5));
+    if (i % SK === 0 && j % SK === 0) { // splat sample: same masks as the baked albedo
+      const q = ((SS - 1 - j / SK) * SS + i / SK) * 4, wd = Math.min(1, dirtT + Math.min(0.85, oreT)), wr = rockT, ws = Math.max(sandT, h < -1.9 ? 1 : 0);
+      let wg = Math.max(0, 1 - wd), w2 = wd * (1 - wr), w3 = wr, w4 = ws; wg *= (1 - wr) * (1 - ws); const wsum = wg + w2 * (1 - ws) + w3 * (1 - ws) + w4 || 1;
+      spl[q] = wg / wsum * 255; spl[q + 1] = w2 * (1 - ws) / wsum * 255; spl[q + 2] = w3 * (1 - ws) / wsum * 255; spl[q + 3] = w4 / wsum * 255;
+      const m = ao * (0.88 + n1 * 0.24) * (h < -2.2 ? 0.7 : 1); mac[q] = mac[q + 1] = mac[q + 2] = Math.min(255, m * 127.5); mac[q + 3] = 255;
+    }
     const k = (j * S + i) * 4;
     d[k] = Math.min(255, col[0] * ao * 255); d[k + 1] = Math.min(255, col[1] * ao * 255); d[k + 2] = Math.min(255, col[2] * ao * 255); d[k + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+  const dt = a => { const x = new THREE.DataTexture(a, SS, SS, THREE.RGBAFormat); x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.flipY = false; x.needsUpdate = true; return x; };
+  t.userData.splat = dt(spl); t.userData.macro = dt(mac);
   return t;
 }
 
@@ -152,7 +161,7 @@ export class Terrain {
     const pinePts = place(520, 40, 15, (x, z) => forest(x, z) && slopeAt(x, z) < 1.6);
     const broadPts = place(220, 40, 15, (x, z) => forest(x, z) && heightAt(x, z) < 8);
     const sc = [];
-    const treeFn = (pts, sMin, sVar) => (x, z, i) => { const k = sMin + hash2(i, 1, pts.length) * sVar; sc[i] = k; p.set(x, heightAt(x, z) - 0.1, z); e.set((hash2(i, 2, 3) - 0.5) * 0.08, hash2(i, 3, 3) * 6.28, (hash2(i, 4, 3) - 0.5) * 0.08); q.setFromEuler(e); s.set(k, k * (0.9 + hash2(i, 5, 3) * 0.3), k); col.setHSL(0.24 + hash2(i, 6, 3) * 0.08, 0.35 + hash2(i, 7, 3) * 0.2, 0.32 + hash2(i, 8, 3) * 0.12); };
+    const treeFn = (pts, sMin, sVar) => (x, z, i) => { const k = sMin + hash2(i, 1, pts.length) * sVar; sc[i] = k; p.set(x, heightAt(x, z) - 0.1, z); e.set((hash2(i, 2, 3) - 0.5) * 0.08, hash2(i, 3, 3) * 6.28, (hash2(i, 4, 3) - 0.5) * 0.08); q.setFromEuler(e); s.set(k, k * (0.9 + hash2(i, 5, 3) * 0.3), k); col.setHSL(0.3 + hash2(i, 6, 3) * 0.1, 0.28 + hash2(i, 7, 3) * 0.16, 0.3 + hash2(i, 8, 3) * 0.12); };
     inst(trunk, bark, pinePts, treeFn(pinePts, 0.7, 0.6)); inst(pine, fol, pinePts, treeFn(pinePts, 0.7, 0.6));
     const bt = trunk.clone(); bt.scale(1.3, 1.25, 1.3);
     inst(bt, bark, broadPts, treeFn(broadPts, 0.7, 0.5)); inst(broad, fol, broadPts, treeFn(broadPts, 0.7, 0.5));
@@ -171,7 +180,7 @@ export class Terrain {
     const tuft = merge([blade, b2, b3]);
     const grassM = new THREE.MeshStandardMaterial({ map: grassBladeTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 });
     const gPts = place(7000, 6, 7, (x, z) => { const h = heightAt(x, z); return h > -1.0 && h < 8 && slopeAt(x, z) < 0.6 && nearBase(x, z) > 27; });
-    this.grass = inst(tuft, grassM, gPts, (x, z, i) => { const k = 0.6 + hash2(i, 1, 17) * 0.8; p.set(x, heightAt(x, z) - 0.05, z); e.set(0, hash2(i, 2, 17) * 6.28, 0); q.setFromEuler(e); s.set(k, k * (0.7 + hash2(i, 3, 17) * 0.7), k); col.setHSL(0.2 + hash2(i, 4, 17) * 0.07, 0.45, 0.42 + hash2(i, 5, 17) * 0.15); }, false);
+    this.grass = inst(tuft, grassM, gPts, (x, z, i) => { const k = 0.6 + hash2(i, 1, 17) * 0.8; p.set(x, heightAt(x, z) - 0.05, z); e.set(0, hash2(i, 2, 17) * 6.28, 0); q.setFromEuler(e); s.set(k, k * (0.7 + hash2(i, 3, 17) * 0.7), k); col.setHSL(0.36 + hash2(i, 4, 17) * 0.07, 0.3, 0.4 + hash2(i, 5, 17) * 0.14); }, false); // teal-mint to sit on the alien grass layer
   }
   addCrater(x, z, r, depth) {
     CRATERS.push({ x, z, r, depth });
