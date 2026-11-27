@@ -41,11 +41,13 @@ const DEFS = {
   landmark:    { files: ['SFX_Landmark_Construct_01'], bus: 'sfx', max: 2, cd: 0.5, gain: 1.0, rate: [1, 1] },
   wonderbuilt: { files: ['UI_Alert_WonderBuilt_01'], bus: 'sfx', max: 1, cd: 1, gain: 1.0, ui: true, rate: [1, 1] },
   wondertick:  { files: ['UI_Alert_WonderTick_01'], bus: 'sfx', max: 1, cd: 1, gain: 0.9, ui: true, rate: [1, 1] },
-  sting_victory: { files: ['MUS_Sting_Victory_01'], bus: 'music', max: 1, cd: 1, gain: 1.0, ui: true, rate: [1, 1] },
-  sting_defeat:  { files: ['MUS_Sting_Defeat_01'], bus: 'music', max: 1, cd: 1, gain: 1.0, ui: true, rate: [1, 1] },
+  sting_victory: { files: [], /* unset: add e.g. 'MUS_Sting_Victory_02' */ bus: 'music', max: 1, cd: 1, gain: 1.0, ui: true, rate: [1, 1] },
+  sting_defeat:  { files: [], /* unset */ bus: 'music', max: 1, cd: 1, gain: 1.0, ui: true, rate: [1, 1] },
 };
 export const RACE_FOR_UNIT = { rifle: 'Nordic', rocket: 'BlueAvian', tank: 'Reptilian' }; // Mantis: harvester/none for now
-const MUSIC = { menu: 'MUS_Menu_Loop_01', calm: 'MUS_Calm_Loop_01', battle: 'MUS_Battle_Loop_01' };
+// Music tracks are intentionally unset for now (new tracks pending). Drop a file into assets/sfx/ as .ogg + .m4a and put its
+// base name here, e.g. menu: 'MUS_Menu_Loop_02'. Loops play gaplessly and calm<->battle crossfades automatically.
+const MUSIC = { menu: null, calm: null, battle: null };
 const AMB = ['BlueAvian', 'Reptilian', 'Nordic', 'Mantis'].map(r => `AMB_${r}_Base_Loop_01`);
 
 class AudioManager {
@@ -91,14 +93,14 @@ class AudioManager {
     if (this.ctx) { this.duckG.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.05 : 0.4); this.mduck.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.08 : 0.6); }
   }
   // ---------- loading ----------
-  preload() { for (const n in DEFS) this.load(n); for (const f of AMB) this.loadFile(f); for (const f of Object.values(MUSIC)) this.loadFile(f); if (this.wantMusic) this.music(this.wantMusic); }
+  preload() { for (const n in DEFS) this.load(n); for (const f of AMB) this.loadFile(f); for (const f of Object.values(MUSIC)) if (f) this.loadFile(f); if (this.wantMusic) this.music(this.wantMusic); }
   // ---------- music: gapless looping buffers, crossfaded ----------
   async music(name, fade = 2.5) {
     this.wantMusic = name; if (!this.ctx) return;
     if (this.cur && this.cur.name === name) return;
     const old = this.cur; this.cur = { name };
     if (old && old.src) this.fadeOut(old, fade);
-    if (!name) return;
+    if (!name || !MUSIC[name]) return; // track not assigned yet: silent
     const b = await this.loadFile(MUSIC[name]); if (!b || this.cur.name !== name || this.cur.src) return;
     const src = this.ctx.createBufferSource(); src.buffer = b; src.loop = true;
     const gn = this.ctx.createGain(), t = this.ctx.currentTime; gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(0.7, t + fade);
@@ -126,7 +128,7 @@ class AudioManager {
     return { g: g < 0.03 ? 0 : g, pan: Math.max(-0.9, Math.min(0.9, dx / (ref * 1.4))) };
   }
   play(name, pos, opt = {}) {
-    const d = DEFS[name]; if (!d || !this.ctx || this.ctx.state !== 'running') return null;
+    const d = DEFS[name]; if (!d || !d.files.length || !this.ctx || this.ctx.state !== 'running') return null;
     if (this.ducked && !opt.force) return null;
     const now = this.ctx.currentTime;
     if (now - (this.last[name] ?? -9) < d.cd) return null;
