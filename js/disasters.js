@@ -40,7 +40,6 @@ export class Disasters {
     if (type === 'earthquake') audio.play('rumble', null, { dur: Math.max(1, (p.dur || 7) - 1) });
     if (type === 'storm') audio.play('rain', null, { loop: true, dur: (p.dur || 32) - 2, gain: 0.8 });
     if (type === 'flood') audio.play('flood', null, { loop: true, dur: (p.dur || 34) - 2 });
-    if (type === 'meteor') setTimeout(() => audio.play('whistle'), 200);
     if (type === 'meteor') { d.dur = p.warn + 9; this.meteorSetup(d); }
     if (type === 'earthquake') { d.cracks = []; }
     this.active.push(d);
@@ -155,6 +154,7 @@ export class Disasters {
   meteorTick(d, dt) {
     const g = this.g, fx = g.fx, W = d.p.warn, fall = 1.3;
     if (d.marker.visible) { const pulse = 0.5 + 0.5 * Math.sin(d.t * (6 + d.t * 3)); d.ring.material.opacity = 0.4 + 0.5 * pulse; d.ring.scale.setScalar(1 + 0.05 * pulse); }
+    if (!d.whistled && d.t >= W + fall - 2.6) { d.whistled = true; audio.play('whistle'); } // recorded impact lands at 2.6 s
     if (d.t > W && d.t < W + fall) {
       const k = (d.t - W) / fall; d.rock.visible = true; d.rock.position.lerpVectors(d.from, d.to, k * k); d.rock.rotation.x += dt * 5;
       for (let i = 0; i < 4; i++) fx.spawn(true, d.rock.position.clone().add(new THREE.Vector3(rr(0.8), rr(0.8), rr(0.8))), { life: 0.5, s0: 3, s1: 1, c0: 0xffe0a0, c1: 0xff3000, vr: 2 });
@@ -163,7 +163,7 @@ export class Disasters {
     }
     if (!d.hit && d.t >= W + fall) {
       d.hit = true; d.rock.visible = false; d.marker.visible = false;
-      const p = d.to; audio.play('explode', null, { gain: 1.2, rate: 0.6 }); audio.play('collapse', null, { rate: 0.8 }); fx.explosion(p, 5.5, { debris: 40 }); fx.explosion(p.clone().add(new THREE.Vector3(3, 1, 2)), 3, { debris: 10 }); fx.ring(p, 45, 1.2, 0xffd0a0);
+      const p = d.to; audio.play('explode', null, { gain: 1.2, rate: 0.6 }); fx.explosion(p, 5.5, { debris: 40 }); fx.explosion(p.clone().add(new THREE.Vector3(3, 1, 2)), 3, { debris: 10 }); fx.ring(p, 45, 1.2, 0xffd0a0);
       g.fx.flash(p, 12, 0.8, 0xffa040); this.screenFlash(0.9); g.addShake(2.5);
       if (g.authority) for (const e of [...g.entities]) { const dd = Math.hypot(e.pos.x - p.x, e.pos.z - p.z); if (dd < 13 + e.r) g.envDamage(e, (e.isBuilding ? 0.9 : 1) * 420 * Math.max(0.15, 1 - dd / (13 + e.r))); }
       g.terrain.addCrater(p.x, p.z, 7.5, 3.2);

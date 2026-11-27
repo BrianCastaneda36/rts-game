@@ -1,7 +1,7 @@
 // Web Audio sound manager: master / sfx / music / ambient buses, volume sliders saved to localStorage,
 // unlock on first user gesture (mobile), per-sound voice limits + cooldowns, camera-relative distance
 // attenuation + stereo pan, ducking while cutscenes play. Samples are .ogg (Vorbis) with .m4a fallback
-// (Safari); a few cues with no recorded asset yet are synthesised procedurally.
+// (Safari). Music: menu / calm / battle 43 s seamless loops, crossfaded on the music bus.
 const BASE = 'assets/sfx/';
 const KEY = 'irondom-audio';
 const R3 = n => [1, 2, 3].slice(0, n).map(i => '_0' + i);
@@ -23,20 +23,29 @@ const DEFS = {
   race_BlueAvian:  { files: R3(3).map(s => 'RACE_BlueAvian_Attack' + s), bus: 'sfx', max: 6, cd: 0.05, gain: 0.4 },
   race_Reptilian:  { files: R3(3).map(s => 'RACE_Reptilian_Attack' + s), bus: 'sfx', max: 6, cd: 0.05, gain: 0.4 },
   race_Mantis:     { files: R3(3).map(s => 'RACE_Mantis_Attack' + s), bus: 'sfx', max: 6, cd: 0.05, gain: 0.4 },
-  // synthesised cues
-  select:  { synth: 'select', bus: 'sfx', max: 1, cd: 0.08, gain: 0.35, ui: true },
-  move:    { synth: 'move', bus: 'sfx', max: 1, cd: 0.1, gain: 0.35, ui: true },
-  attack:  { synth: 'attack', bus: 'sfx', max: 1, cd: 0.1, gain: 0.35, ui: true },
-  place:   { synth: 'place', bus: 'sfx', max: 2, cd: 0.1, gain: 0.9 },
-  harvest: { synth: 'harvest', bus: 'sfx', max: 2, cd: 0.25, gain: 0.35 },
-  credits: { synth: 'credits', bus: 'sfx', max: 1, cd: 0.6, gain: 0.25 },
-  rumble:  { synth: 'rumble', bus: 'sfx', max: 1, cd: 1, gain: 1.0, ui: true },
-  thunder: { synth: 'thunder', bus: 'sfx', max: 3, cd: 0.15, gain: 0.9 },
-  whistle: { synth: 'whistle', bus: 'sfx', max: 1, cd: 1, gain: 0.6, ui: true },
-  rain:    { synth: 'rain', bus: 'ambient', max: 1, cd: 1, gain: 0.5, ui: true },
-  flood:   { synth: 'flood', bus: 'ambient', max: 1, cd: 1, gain: 0.5, ui: true },
+  // batch 2: recorded replacements for the old procedural cues
+  select:  { files: R3(3).map(s => 'UI_Unit_Select' + s), bus: 'sfx', max: 1, cd: 0.08, gain: 0.6, ui: true },
+  move:    { files: R3(3).map(s => 'UI_Unit_Move' + s), bus: 'sfx', max: 1, cd: 0.1, gain: 0.6, ui: true },
+  attack:  { files: R3(3).map(s => 'UI_Unit_Attack' + s), bus: 'sfx', max: 1, cd: 0.1, gain: 0.6, ui: true },
+  place:   { files: ['SFX_Building_Place_01'], bus: 'sfx', max: 2, cd: 0.1, gain: 0.9 },
+  harvest: { files: ['SFX_Harvest_Ore_01'], bus: 'sfx', max: 2, cd: 0.25, gain: 0.45 },
+  credits: { files: ['UI_Credits_Tick_01'], bus: 'sfx', max: 1, cd: 0.6, gain: 0.4 },
+  rumble:  { files: ['DIS_Earthquake_Rumble_01'], bus: 'sfx', max: 1, cd: 1, gain: 1.0, ui: true },
+  thunder: { files: R3(3).map(s => 'DIS_Thunder' + s), bus: 'sfx', max: 3, cd: 0.15, gain: 0.9 },
+  whistle: { files: ['DIS_Meteor_Whistle_01'], bus: 'sfx', max: 1, cd: 1, gain: 1.0, ui: true, rate: [1, 1] }, // impact baked in at 2.6 s
+  rain:    { files: ['AMB_Rain_Loop_01'], bus: 'ambient', max: 1, cd: 1, gain: 0.7, ui: true, rate: [1, 1] },
+  flood:   { files: ['AMB_Flood_Loop_01'], bus: 'ambient', max: 1, cd: 1, gain: 0.7, ui: true, rate: [1, 1] },
+  // batch 3
+  ageup:       { files: ['UI_Alert_AgeUp_01'], bus: 'sfx', max: 1, cd: 1, gain: 1.0, ui: true, rate: [1, 1] },
+  enemyage:    { files: ['UI_Alert_EnemyAgeUp_01'], bus: 'sfx', max: 1, cd: 1, gain: 0.9, ui: true, rate: [1, 1] },
+  landmark:    { files: ['SFX_Landmark_Construct_01'], bus: 'sfx', max: 2, cd: 0.5, gain: 1.0, rate: [1, 1] },
+  wonderbuilt: { files: ['UI_Alert_WonderBuilt_01'], bus: 'sfx', max: 1, cd: 1, gain: 1.0, ui: true, rate: [1, 1] },
+  wondertick:  { files: ['UI_Alert_WonderTick_01'], bus: 'sfx', max: 1, cd: 1, gain: 0.9, ui: true, rate: [1, 1] },
+  sting_victory: { files: ['MUS_Sting_Victory_01'], bus: 'music', max: 1, cd: 1, gain: 1.0, ui: true, rate: [1, 1] },
+  sting_defeat:  { files: ['MUS_Sting_Defeat_01'], bus: 'music', max: 1, cd: 1, gain: 1.0, ui: true, rate: [1, 1] },
 };
 export const RACE_FOR_UNIT = { rifle: 'Nordic', rocket: 'BlueAvian', tank: 'Reptilian' }; // Mantis: harvester/none for now
+const MUSIC = { menu: 'MUS_Menu_Loop_01', calm: 'MUS_Calm_Loop_01', battle: 'MUS_Battle_Loop_01' };
 const AMB = ['BlueAvian', 'Reptilian', 'Nordic', 'Mantis'].map(r => `AMB_${r}_Base_Loop_01`);
 
 class AudioManager {
@@ -62,7 +71,7 @@ class AudioManager {
       this.master = c.createGain(); this.duckG = c.createGain();
       this.bus = { sfx: c.createGain(), music: c.createGain(), ambient: c.createGain() };
       this.bus.sfx.connect(this.duckG); this.bus.ambient.connect(this.duckG); this.duckG.connect(this.master);
-      this.bus.music.connect(this.master); this.master.connect(this.comp); this.comp.connect(c.destination);
+      this.mduck = c.createGain(); this.bus.music.connect(this.mduck); this.mduck.connect(this.master); this.master.connect(this.comp); this.comp.connect(c.destination);
       this.applyVol(); this.preload();
       console.log('[audio] context created, format', this.ext);
     }
@@ -79,10 +88,27 @@ class AudioManager {
   }
   duck(on) {
     this.ducked = on; this.applyVol();
-    if (this.ctx) this.duckG.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.05 : 0.4);
+    if (this.ctx) { this.duckG.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.05 : 0.4); this.mduck.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.08 : 0.6); }
   }
   // ---------- loading ----------
-  preload() { for (const n in DEFS) this.load(n); for (const f of AMB) this.loadFile(f); }
+  preload() { for (const n in DEFS) this.load(n); for (const f of AMB) this.loadFile(f); for (const f of Object.values(MUSIC)) this.loadFile(f); if (this.wantMusic) this.music(this.wantMusic); }
+  // ---------- music: gapless looping buffers, crossfaded ----------
+  async music(name, fade = 2.5) {
+    this.wantMusic = name; if (!this.ctx) return;
+    if (this.cur && this.cur.name === name) return;
+    const old = this.cur; this.cur = { name };
+    if (old && old.src) this.fadeOut(old, fade);
+    if (!name) return;
+    const b = await this.loadFile(MUSIC[name]); if (!b || this.cur.name !== name || this.cur.src) return;
+    const src = this.ctx.createBufferSource(); src.buffer = b; src.loop = true;
+    const gn = this.ctx.createGain(), t = this.ctx.currentTime; gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(0.7, t + fade);
+    src.connect(gn); gn.connect(this.bus.music); src.start(t); Object.assign(this.cur, { src, gn });
+    this.stats['music_' + name] = (this.stats['music_' + name] || 0) + 1;
+  }
+  fadeOut(v, fade = 1.5) { try { const t = this.ctx.currentTime; v.gn.gain.cancelScheduledValues(t); v.gn.gain.setValueAtTime(v.gn.gain.value, t); v.gn.gain.linearRampToValueAtTime(0, t + fade); v.src.stop(t + fade + 0.05); } catch (e) {} }
+  stopMusic(fade = 1.5) { this.wantMusic = null; if (this.cur && this.cur.src && this.ctx) this.fadeOut(this.cur, fade); this.cur = null; this.inGame = false; }
+  combat() { this.lastCombat = performance.now(); }
+  startGameMusic() { this.inGame = true; this.lastCombat = -1e9; this.music('calm'); }
   async loadFile(f) {
     if (this.buf[f]) return this.buf[f];
     if (!this.loading[f]) this.loading[f] = fetch(BASE + f + this.ext).then(r => { if (!r.ok) throw new Error(r.status + ' ' + f); return r.arrayBuffer(); })
@@ -90,7 +116,7 @@ class AudioManager {
       .catch(e => { console.warn('[audio] load failed', f, e); });
     return this.loading[f];
   }
-  load(name) { const d = DEFS[name]; if (!d) return; if (d.synth) { if (!this.buf['~' + d.synth]) this.buf['~' + d.synth] = SYN[d.synth](this.ctx); } else d.files.forEach(f => this.loadFile(f)); }
+  load(name) { const d = DEFS[name]; if (d) d.files.forEach(f => this.loadFile(f)); }
   // ---------- playback ----------
   setListener(x, z, dist) { this.lis.x = x; this.lis.z = z; this.lis.dist = dist; }
   spatial(pos) { // gain falloff + pan relative to camera focus (camera looks along -z, so screen-right = +x)
@@ -101,7 +127,7 @@ class AudioManager {
   }
   play(name, pos, opt = {}) {
     const d = DEFS[name]; if (!d || !this.ctx || this.ctx.state !== 'running') return null;
-    if (this.ducked && d.bus !== 'music' && !opt.force) return null;
+    if (this.ducked && !opt.force) return null;
     const now = this.ctx.currentTime;
     if (now - (this.last[name] ?? -9) < d.cd) return null;
     const v = this.voices[name] || (this.voices[name] = []);
@@ -109,8 +135,7 @@ class AudioManager {
     if (v.length >= d.max) return null;
     const { g, pan } = d.ui && !pos ? { g: 1, pan: 0 } : this.spatial(pos); if (g <= 0) return null;
     let b;
-    if (d.synth) { this.load(name); b = this.buf['~' + d.synth]; }
-    else { const f = d.files[Math.floor(Math.random() * d.files.length)]; b = this.buf[f]; if (!b) { this.loadFile(f); return null; } }
+    const f = d.files[Math.floor(Math.random() * d.files.length)]; b = this.buf[f]; if (!b) { this.loadFile(f); return null; }
     const src = this.ctx.createBufferSource(); src.buffer = b;
     const rate = opt.rate || (d.rate ? d.rate[0] + Math.random() * (d.rate[1] - d.rate[0]) : 0.94 + Math.random() * 0.12);
     src.playbackRate.value = rate; src.loop = !!opt.loop;
@@ -149,6 +174,7 @@ class AudioManager {
   tick() { // called each frame: update ambient loop gains/pans, kick pending ambience after unlock
     if (this.pendingAmb && this.ctx) { const f = this.pendingAmb; this.pendingAmb = null; f(); }
     if (!this.ctx) return; const t = this.ctx.currentTime;
+    if (this.inGame) this.music(performance.now() - this.lastCombat < 10000 ? 'battle' : 'calm', 3);
     for (const l of this.loops) { const s = this.spatial(l.pos); l.gn.gain.setTargetAtTime(s.g * l.k, t, 0.15); if (l.p) l.p.pan.setTargetAtTime(s.pan, t, 0.15); }
   }
   initUI() {
@@ -160,30 +186,6 @@ class AudioManager {
     }
   }
 }
-
-// ---------- procedural cues (rendered once into AudioBuffers) ----------
-function mk(ctx, dur, fn) {
-  const sr = ctx.sampleRate, n = Math.floor(sr * dur), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
-  let st = { b: 0, p: 0 }; for (let i = 0; i < n; i++) d[i] = fn(i / sr, st, i / n);
-  let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(d[i])); if (pk > 0) for (let i = 0; i < n; i++) d[i] *= 0.9 / pk;
-  return b;
-}
-const TAU = Math.PI * 2, nz = () => Math.random() * 2 - 1;
-const blip = (t, t0, len, f) => (t >= t0 && t < t0 + len) ? Math.sin(TAU * f * (t - t0)) * Math.sin(Math.PI * (t - t0) / len) : 0;
-const brown = st => (st.b = (st.b + 0.02 * nz()) / 1.02, st.b * 3.5);
-const SYN = {
-  select: c => mk(c, 0.14, t => blip(t, 0, 0.06, 880) + blip(t, 0.065, 0.07, 1320)),
-  move: c => mk(c, 0.18, t => { const s = blip(t, 0, 0.07, 660) + blip(t, 0.09, 0.08, 990); return Math.sign(s) * Math.min(1, Math.abs(s) * 2) * 0.6; }),
-  attack: c => mk(c, 0.2, t => { const s = blip(t, 0, 0.08, 520) + blip(t, 0.1, 0.09, 390); return Math.sign(s) * Math.min(1, Math.abs(s) * 3) * 0.7; }),
-  place: c => mk(c, 0.45, (t, st) => { const f = 50 + 90 * Math.exp(-t * 18); st.p += TAU * f / c.sampleRate; return Math.sin(st.p) * Math.exp(-t * 7) + brown(st) * Math.exp(-t * 14) * 0.6 + (t > 0.12 && t < 0.16 ? nz() * 0.3 * (0.16 - t) * 25 : 0); }),
-  harvest: c => mk(c, 0.5, (t, st, u) => { const g = (Math.sin(TAU * 13 * t) > 0.3 ? 1 : 0.2); return (nz() * 0.5 + brown(st)) * g * Math.sin(Math.PI * u); }),
-  credits: c => mk(c, 0.35, t => (Math.sin(TAU * 1800 * t) + 0.7 * Math.sin(TAU * 2400 * t)) * Math.exp(-t * 12) * (t > 0.08 ? 1 : 0.6)),
-  rumble: c => mk(c, 7, (t, st, u) => brown(st) * (0.6 + 0.4 * Math.sin(TAU * 3.1 * t) * Math.sin(TAU * 0.7 * t)) * Math.min(1, t * 2, (1 - u) * 6)),
-  thunder: c => mk(c, 2.8, (t, st) => (nz() * Math.exp(-t * 25) * 1.4 + brown(st) * Math.exp(-t * 1.3) * (1 + 0.5 * Math.sin(TAU * 4 * t)))),
-  whistle: c => mk(c, 4.5, (t, st, u) => { const f = 2200 * Math.pow(0.12, u); st.p += TAU * f / c.sampleRate; return (Math.sin(st.p) * 0.4 + nz() * 0.25) * u * u; }),
-  rain: c => mk(c, 4, (t, st, u) => { st.l = (st.l || 0) * 0.6 + nz() * 0.4; return (st.l * 0.8 + (Math.random() < 0.002 ? nz() : 0)) * Math.min(1, u * 60, (1 - u) * 60); }),
-  flood: c => mk(c, 4, (t, st, u) => (brown(st) * (0.7 + 0.3 * Math.sin(TAU * 0.5 * t)) + nz() * 0.08) * Math.min(1, u * 60, (1 - u) * 60)),
-};
 
 export const audio = new AudioManager();
 window.audio = audio;

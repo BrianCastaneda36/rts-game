@@ -39,7 +39,7 @@ async function boot() {
     renderer.setAnimationLoop(() => game.frame());
     return game;
   };
-  window.menu = new Menu(startGame); audio.initUI();
+  window.menu = new Menu(startGame); audio.initUI(); audio.music('menu'); // starts once audio is unlocked
   document.getElementById('btnCutscenes').onclick = () => openList();
   // PWA: register the service worker (relative so it works under /rts-game/)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW registration failed', e));

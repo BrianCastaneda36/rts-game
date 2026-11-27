@@ -53,6 +53,7 @@ export class Game {
     this.keys = {}; this.mouse = { x: 0, y: 0, inside: false }; this.drag = null;
     this.raycaster = new THREE.Raycaster(); this.last = performance.now(); this.winT = 0;
     if (this.isClient) this.initOre(opts.oreInit || []); else { this.spawnOre(); this.setupBases(); }
+    audio.startGameMusic();
     audio.startAmbient(BASES.slice(0, this.slots.length).map(b => ({ x: b.x, z: b.z })));
     this.commanders = {};
     if (this.authority) for (const sl of this.slots) if (!sl.human) this.commanders[sl.team] = new Commander(this, sl.team);
@@ -167,10 +168,12 @@ export class Game {
     for (const e of this.entities) if (!e.dead && !e.isBuilding && e.team === t) { const nd = this.tdefs[t].unit[e.type], f = e.hp / e.maxHp; e.def = nd; e.maxHp = nd.hp; if (!this.isClient) e.hp = nd.hp * f; }
     const A = AGES[to], name = this.slots[t] ? this.slots[t].name : 'Team ' + t;
     if (t === this.me) {
-      toast(`🚀 ${A.name} Age reached!`); audio.play('built', null, { force: true });
-      const clip = CLIPS.find(c => c.file === A.clip); if (clip) playCutscene(clip);
+      toast(`🚀 ${A.name} Age reached!`);
+      const clip = CLIPS.find(c => c.file === A.clip);
+      if (clip && this.mode === 'sp') playCutscene(clip).then(r => { if (r !== 'ended') audio.play('ageup', null, { force: true }); }); // multiplayer: no cutscene mid-fight
+      else audio.play('ageup', null, { force: true });
       if (this.ui) this.ui.onAge && this.ui.onAge();
-    } else toast(`${name} has advanced to the ${A.name} Age`);
+    } else { toast(`${name} has advanced to the ${A.name} Age`); audio.play('enemyage'); }
   }
   canPlace(team, type, x, z) {
     const r = BUILD[type].r;
@@ -191,7 +194,9 @@ export class Game {
   placeBuilding(team, type, x, z) {
     const def = BUILD[type], tm = this.teams[team];
     if (tm.credits < def.cost || !this.reqMet(team, type) || !this.canPlace(team, type, x, z)) return null;
-    tm.credits -= def.cost; return this.createBuilding(team, type, x, z, true);
+    tm.credits -= def.cost; const nb = this.createBuilding(team, type, x, z, true);
+    if (def.landmark) audio.play('landmark', team === this.me ? null : nb.pos);
+    return nb;
   }
   enqueue(team, type) {
     const def = UNIT[type], tm = this.teams[team];
@@ -329,6 +334,7 @@ export class Game {
     this.projectiles.push({ mesh: m, target: t, attacker: u, team: u.team, dmg: u.def.dmg, weapon: u.def.weapon, P, aim: t.pos.clone() });
     const dir = new THREE.Vector3(t.pos.x - u.pos.x, 0, t.pos.z - u.pos.z).normalize();
     this.fx.muzzle(m.position, dir, u.def.weapon !== 'bullet');
+    if (u.team === this.me || t.team === this.me) audio.combat();
     audio.play(u.def.weapon === 'bullet' ? 'rifle' : u.def.weapon === 'rocket' ? 'rocket' : 'cannon', u.pos);
     if (RACE_FOR_UNIT[u.type] && Math.random() < 0.5) audio.play('race_' + RACE_FOR_UNIT[u.type], u.pos);
     if (u.type === 'rifle') this.fx.casing(new THREE.Vector3(u.pos.x, u.pos.y + 0.9, u.pos.z), dir.x, dir.z);
@@ -411,7 +417,12 @@ export class Game {
     const pts = win ? 500 + this.slots.length * 100 : 100;
     this.awardPoints(pts, win ? 'victory' : 'participation');
     if (win) profile.data.wins++; else profile.data.losses++; profile.data.kills += this.kills; profile.save();
-    this.ui.showEnd(win, this.matchPoints);
+    audio.stopMusic(1.2);
+    const clip = CLIPS.find(c => c.file === (win ? 'CUT_Ending_Victory_01.mp4' : 'CUT_Ending_Defeat_01.mp4'));
+    setTimeout(() => playCutscene(clip).then(r => { // the ending videos carry their own sting; use the stand-alone sting only if skipped / failed
+      if (r !== 'ended') audio.play(win ? 'sting_victory' : 'sting_defeat', null, { force: true });
+      this.ui.showEnd(win, this.matchPoints);
+    }), 1200);
   }
   envDamage(e, amt) {
     if (e.dead || !this.authority || amt <= 0) return;
