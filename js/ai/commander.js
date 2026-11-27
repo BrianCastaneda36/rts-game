@@ -71,26 +71,32 @@ export class Commander {
     }
   }
   produceMantis(n) {
-    const g = this.g, t = this.team, tm = g.teams[t], Q = tm.queues;
-    // Hive Queen first whenever it is unlocked and none is alive or queued (limit 1 at a time -> 1-2 over a match)
-    if (g.producer(t, 'factory') && !g.unitWhy(t, 'queen')) { if (tm.credits >= UNIT.queen.cost) { if (g.enqueue(t, 'queen')) n--; } else if (g.countType(t, 'queen') < 1) { this.queenSave = true; } }
-    else this.queenSave = false;
-    if (this.queenSave && tm.credits > UNIT.queen.cost * 0.6 && tm.credits < UNIT.queen.cost) n = Math.min(n, 1); // close to a Queen: hold most credits back
-    // keep 4 anti-air capable units (Rocketeers, Riflemen before that)
-    const aa = g.units(t).filter(u => (u.def.air || 0) >= 0.6).length + Q.barracks.filter(q => q.type === 'rocket' || q.type === 'rifle').length;
-    if (aa < 4 && n > 0 && g.producer(t, 'barracks')) { if (!g.unitWhy(t, 'rocket') && g.enqueue(t, 'rocket')) n--; else if (g.enqueue(t, 'rifle')) n--; }
+    const g = this.g, t = this.team, tm = g.teams[t], Q = tm.queues, age = tm.age || 0;
+    // Hive Queen once Interstellar is reached: save for it (limit 1 alive -> 1-2 over a match); only a threatened base with a thin guard breaks the saving
+    const queenUp = g.producer(t, 'factory') && !g.unitWhy(t, 'queen');
+    this.queenSave = false;
+    if (queenUp) {
+      if (tm.credits >= UNIT.queen.cost) { if (g.enqueue(t, 'queen')) n--; }
+      else { this.queenSave = true; const guard = g.units(t).filter(u => u.type !== 'harvester').length; n = g.threatNear(t) > 0 && guard < 8 ? Math.min(n, 1) : 0; }
+    }
+    // anti-air floor: up to 4 living Rocketeers (no Riflemen); queued ones count so one tick cannot overshoot, losses are replaced only while the enemy fields air
+    if (n > 0 && !g.unitWhy(t, 'rocket')) {
+      const live = g.units(t).filter(u => u.type === 'rocket').length, queued = Q.barracks.filter(q => q.type === 'rocket').length;
+      const enemyAir = g.units(this.enemy).some(u => u.def.fly);
+      this.aaBuilt ??= 0;
+      if (live + queued < 4 && (this.aaBuilt < 4 || enemyAir) && g.enqueue(t, 'rocket')) { this.aaBuilt++; n--; }
+    }
     for (let i = 0; i < n; i++) {
       if (g.countType(t, 'harvester') < Math.min(4, g.countType(t, 'refinery') * 2) && g.producer(t, 'factory') && Q.factory.length < 2 && Math.random() < 0.3) { g.enqueue(t, 'harvester'); continue; }
-      if (!g.producer(t, 'barracks') || Q.barracks.length >= 4) { if (!this.queenSave && g.producer(t, 'factory') && Q.factory.length < 2 && Math.random() < 0.3) g.enqueue(t, 'tank'); continue; }
-      g.enqueue(t, Math.random() < 0.92 || g.unitWhy(t, 'rocket') ? 'swarmling' : 'rocket'); // infantry beyond the AA floor: ~92% Swarmlings
-      if (Math.random() < 0.6) g.enqueue(t, 'swarmling'); // cheap (80) and fast to build: queue them in pairs
+      if (!g.producer(t, 'barracks') || Q.barracks.length >= 4) continue;
+      g.enqueue(t, 'swarmling'); if (Math.random() < 0.6) g.enqueue(t, 'swarmling'); // everything beyond the AA floor is Swarmlings, queued in pairs
     }
   }
   raceSub(type) { // swap generic picks for this race's own units
     const g = this.g, race = g.slots[this.team] && g.slots[this.team].race, r = Math.random();
     if (race === 'Nordic' && type === 'rifle' && r < 0.6) return 'berserker';
     if (race === 'Reptilian' && type === 'rifle' && r < 0.4) return 'shifter';
-    if (race === 'Mantis' && (type === 'rifle' || type === 'rocket') && r < 0.65) return 'swarmling';
+    if (race === 'Mantis' && (type === 'rifle' || type === 'rocket')) return 'swarmling'; // any generic infantry pick becomes a Swarmling
     if (race === 'Mantis' && type === 'tank' && !g.unitWhy(this.team, 'queen') && r < 0.5) return 'queen';
     if (race === 'BlueAvian' && type === 'tank' && r < 0.75) return 'orb';
     if (race === 'BlueAvian' && type === 'rocket' && r < 0.3 && !g.unitWhy(this.team, 'orb')) return 'orb';
@@ -213,11 +219,13 @@ export class Commander {
     const pw = g.power(t), tm = g.teams[t];
     let type = this.boIndex < BUILD_ORDER.length ? BUILD_ORDER[this.boIndex] : null;
     if (pw.prod - pw.use < 0) type = 'power';
+    if (this.queenSave && type !== 'power' && g.threatNear(t) <= 0 && tm.credits < UNIT.queen.cost + 150) return; // Mantis: construction waits while saving for the Hive Queen
     // ages: Colony early, Interstellar ~4 min, Dominion ~7 min (sooner with ?fast=1); save credits once a landmark is due
     const lm = g.nextLandmark(t), age = tm.age || 0;
     this.saveFor = null;
+    const mantisQueen = age === 2 && g.slots[t] && g.slots[t].race === 'Mantis' && g.producer(t, 'factory') && !g.unitWhy(t, 'queen'); // Mantis: the Hive Queen comes before saving for Dominion
     if (age >= 1 && g.countType(t, 'factory') < 1 && type !== 'power') type = 'factory'; // the War Factory unlocks at Colony: always get one
-    else if (lm && !g.reqWhy(t, lm)) {
+    else if (lm && !g.reqWhy(t, lm) && !mantisQueen) {
       const locked = type && BUILD[type].age && age < BUILD[type].age;
       const due = age > 0 && g.time > (g.fast ? [20, 60, 110][age] : [0, (g.slots[t] && g.slots[t].race) === 'Mantis' ? 120 : 170, 400][age]) + (this.ageDelay ??= Math.random() * (g.fast ? 8 : 30));
       if (locked || (due && pw.prod - pw.use >= -BUILD[lm].power) || (!type && Math.random() < 0.35)) { type = lm; if (tm.credits < g.costOf(t, lm)) this.saveFor = lm; }
