@@ -5,6 +5,7 @@ import { audio } from './audio.js';
 import { playCutscene, openList, INTRO, CLIPS } from './cutscene.js';
 import { RACES } from './races.js';
 import { preloadGLB, GLB } from './glb.js';
+import { MenuScene } from './menu3d.js';
 
 async function boot() {
   profile.load();
@@ -29,7 +30,10 @@ async function boot() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2));
   document.getElementById('view').appendChild(renderer.domElement);
   document.getElementById('loading').remove();
+  let menu3d = null; // 6f live hero scene behind the menu (?menu3d=0 keeps the static hero image)
+  if (!/[?&]menu3d=0\b/.test(location.search)) try { menu3d = new MenuScene(renderer, glbReady); } catch (e) { console.warn('[menu3d] fallback to the hero image:', e); }
   const startGame = async (opts) => {
+    if (menu3d) { menu3d.dispose(); menu3d = null; }
     if (opts.mode === 'sp') { // opening cinematic, then the chosen race's intro (each skippable with Skip / Esc / tap)
       await playCutscene(INTRO);
       const R = RACES[opts.slots[opts.me || 0].race], clip = R && CLIPS.find(c => c.file === R.clip); if (clip) await playCutscene(clip);

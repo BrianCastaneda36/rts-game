@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="css/hud.css">
 <link rel="stylesheet" href="css/hud-motion.css">
+<link rel="stylesheet" href="css/menu.css">
 <script src="js/hud-motion.js"></script>
 <script>
 // Pick ONE three.js build before any module loads, so "three", "three/webgpu" and "three/addons/*" (GLTFLoader etc.)
@@ -67,10 +68,12 @@
 <div id="toast"></div>
 <div id="msg"></div>
 <div id="menu" class="hidden">
+  <div id="menuHero" aria-hidden="true"></div>
+  <div id="raceCards" role="radiogroup" aria-label="Race"></div>
   <div class="menu-card">
     <h1>IRON DOMINION</h1>
     <div class="menu-stats"><span>★ <b id="menuPoints">0</b> points</span><span>🔥 streak <b id="menuStreak">0</b></span><span id="menuRecord"></span></div>
-    <div class="menu-race"><label>Race <select id="raceSel"><option value="random">🎲 Random</option><option value="BlueAvian">🪶 Blue Avians</option><option value="Reptilian">🦎 Reptilians</option><option value="Nordic">🪓 Nordics</option><option value="Mantis">🦗 Mantis Beings</option></select></label><div id="raceInfo"></div></div>
+    <div class="menu-race"><label class="race-sel-l">Race <select id="raceSel"><option value="random">🎲 Random</option><option value="BlueAvian">🪶 Blue Avians</option><option value="Reptilian">🦎 Reptilians</option><option value="Nordic">🪓 Nordics</option><option value="Mantis">🦗 Mantis Beings</option></select></label><div id="raceInfo"></div></div>
     <div class="menu-row"><label>AI opponents <select id="aiCount"><option>1</option><option>2</option><option>3</option></select></label></div>
     <button class="big" id="btnSP">▶ Single Player</button>
     <button class="big" id="btnHost">📡 Host Multiplayer</button>

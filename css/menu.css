@@ -1,0 +1,42 @@
+/* 6f main menu: live 3D hero scene behind (js/menu3d.js), kit hero image as fallback, kit race cards.
+   Motion per UI_MOTION_SPEC: cards stagger in at 60ms; hover lifts 6px + scales 1.03 with the race accent glow;
+   on select the other cards dim to 40%; the chosen card expands into the intro. Reduced motion: fades only. */
+#menu { background: transparent; flex-direction: row; gap: clamp(12px, 2vw, 32px); padding: clamp(10px, 2vw, 32px); align-items: safe center; }
+#menuHero { position: fixed; inset: 0; z-index: -1; background: #0b1018 url(../assets/ui/menu/menu_background.png) center / cover no-repeat; transition: opacity var(--t-slow) var(--ease-out); pointer-events: none; }
+#menuHero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,8,12,.15), rgba(5,8,12,.55)); }
+body.menu3d-live #menuHero { background-image: none; background-color: transparent; }
+#menu .menu-card { margin: auto 0; flex: 0 0 auto; background: rgba(10,14,20,.82); backdrop-filter: blur(6px); }
+.menu-card h1 { font-family: Orbitron, sans-serif; font-weight: 800; }
+.menu-race .race-sel-l { display: none; }
+#raceInfo { font-family: "Exo 2", sans-serif; font-size: 14px; min-height: 3.6em; }
+#raceCards { --cw: min(calc((100vw - 560px) / 4 - 14px), calc(56vh * 2 / 3), 270px); display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; justify-content: center; max-width: calc(var(--cw) * 4 + 60px); margin: auto 0; }
+.race-card { --acc: #2fb8ff; position: relative; width: var(--cw); aspect-ratio: 2 / 3; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 10px;
+  opacity: 0; transform: translateY(12px);
+  transition: transform var(--t-base) var(--ease-out), opacity var(--t-base) var(--ease-out), filter var(--t-base) var(--ease-out); }
+.race-card img { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; }
+.race-card .rc-glow { position: absolute; inset: 4%; border-radius: 10px; box-shadow: 0 0 28px 4px var(--acc), inset 0 0 0 2px var(--acc); opacity: 0; transition: opacity var(--t-base) var(--ease-out); pointer-events: none; }
+.race-card[data-kit=avian] { --acc: #2fb8ff; } .race-card[data-kit=reptilian] { --acc: #c6ff00; } .race-card[data-kit=nordic] { --acc: #e8e2d8; } .race-card[data-kit=mantis] { --acc: #FF8A2A; }
+.race-card[data-kit=mantis] .rc-glow { box-shadow: 0 0 28px 4px #FF8A2A, inset 0 0 0 2px #FF8A2A, inset 0 0 0 3px #FFC890; }
+#raceCards.is-in .race-card { opacity: 1; transform: none; transition-delay: calc(var(--i) * 60ms); }
+#raceCards.is-in .race-card:hover, #raceCards.is-in .race-card:focus-visible { transform: translateY(-6px) scale(1.03); transition-delay: 0ms; outline: none; }
+.race-card:hover .rc-glow, .race-card:focus-visible .rc-glow, .race-card.is-selected .rc-glow { opacity: 1; }
+#raceCards.is-in.has-pick .race-card:not(.is-selected) { opacity: .4; transition-delay: 0ms; }
+#raceCards.is-in.has-pick .race-card:not(.is-selected):hover { opacity: .8; }
+.rc-random { width: auto; aspect-ratio: auto; align-self: center; padding: 10px 18px; border: 1px solid #3a5070; background: rgba(10,14,20,.8); color: #cfe0ef; font: 700 14px Orbitron, sans-serif; letter-spacing: .15em; flex-basis: 100%; max-width: 220px; margin: 0 auto; }
+.rc-random.is-selected { border-color: #9fd; color: #fff; box-shadow: 0 0 16px #9fd6; }
+/* launch: the chosen card expands into the intro, everything else fades */
+#menu.is-launching > .menu-card, #menu.is-launching .race-card:not(.is-launch) { opacity: 0 !important; transition: opacity calc(var(--t-base) * .7) var(--ease-in); }
+#menu.is-launching .race-card.is-launch { transform: scale(1.6) !important; opacity: 0 !important; z-index: 2; transition: transform var(--t-slow) var(--ease-out), opacity var(--t-slow) var(--ease-in) !important; }
+/* screen transition: 320ms crossfade + 8px slide */
+#menu { transition: opacity var(--t-base) var(--ease-out), transform var(--t-base) var(--ease-out); }
+#menu.hidden { display: flex !important; opacity: 0; transform: translateY(8px); pointer-events: none; visibility: hidden; transition: opacity calc(var(--t-base) * .7) var(--ease-in), transform calc(var(--t-base) * .7) var(--ease-in), visibility 0s linear calc(var(--t-base) * .7); }
+@media (max-width: 900px), (orientation: portrait) {
+  #menu { flex-direction: column; align-items: center; justify-content: flex-start; }
+  #raceCards { --cw: min(calc((100vw - 64px) / 4), 160px); gap: 8px; margin: 0; }
+  .rc-random { padding: 6px 14px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .race-card, #raceCards.is-in .race-card { transform: none !important; transition: opacity var(--t-base) linear, filter var(--t-base) linear !important; transition-delay: 0ms !important; }
+  #menu.is-launching .race-card.is-launch { transform: none !important; }
+  #menu, #menu.hidden { transform: none !important; }
+}
