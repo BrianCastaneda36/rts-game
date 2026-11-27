@@ -79,7 +79,13 @@ function loadAnimated(key, d, scene, clips) {
   const byName = Object.fromEntries(clips.map(cl => [cl.name, cl]));
   const events = {}; for (const cl of clips) { const ev = (cl.userData && cl.userData.events) || (EVENTS[d.f] && EVENTS[d.f].clips[cl.name] && EVENTS[d.f].clips[cl.name].events) || []; events[cl.name] = ev.slice().sort((a, b) => a.time - b.time); }
   const walkSpeed = measureStride(scene, byName.Walk, events.Walk, k);
-  GLB.models[key] = { anim: true, scene, clips, k, offset, events, walkSpeed, height: sz.y * k };
+  // optional Run clip (strides sized to game speed): ground distance per cycle from the clip's userData or anim_events.json, else measured like Walk
+  let runSpeed = 0; const run = byName.Run;
+  if (run) {
+    const meta = Object.assign({}, EVENTS[d.f] && EVENTS[d.f].clips.Run, run.userData), dist = +(meta.distance_per_cycle ?? meta.distancePerCycle ?? meta.cycle_distance ?? meta.stride ?? meta.distance ?? 0);
+    runSpeed = dist > 0 ? dist / run.duration : measureStride(scene, run, events.Run, k);
+  }
+  GLB.models[key] = { anim: true, scene, clips, k, offset, events, walkSpeed, runSpeed, height: sz.y * k };
   GLB.tris[key] = Math.round(tris); GLB.animated = (GLB.animated || 0) + 1;
 }
 // native ground speed of the Walk clip (world units/s at timeScale 1): how fast a planted foot slides backwards in the

@@ -1,6 +1,7 @@
 // Skeletal animation for the wave 1 race units (step 6d add-on).
 // Clips: Idle (2 s loop), Walk (1 s in place), Attack (0.8 s, hit frame at 0.3 s), Death (1.2 s, once + clamp).
 //  - Walk timeScale = actual ground speed / the clip's measured native speed (glb.js measureStride): no foot sliding.
+//  - A Run clip, when the GLB has one, replaces Walk while moving: timeScale = speed / (distance per cycle / duration); its foot events fire the same footsteps.
 //  - Attack always plays at timeScale 1 and is cued 0.3 s before the damage tick (game.js), so the hit frame lands on it;
 //    units firing faster than the clip (Swarmling 0.6 s) alternate two Attack actions with a 0.1 s crossfade.
 //  - Event dispatcher fires named hooks as clip time crosses each event: foot, attack_hit, death_impact (+ raw types).
@@ -43,8 +44,9 @@ export class UnitAnim {
   // locomotion state; speed = smoothed world speed of the entity
   locomote(speed) {
     if (this.dead || this.t < this.atkEnd) return;
-    const ws = this.model.walkSpeed;
-    if (speed > 0.35 && this.a.Walk) { const x = this.play('Walk', 0.2); x.setEffectiveTimeScale(ws > 0 ? Math.max(0.4, Math.min(4, speed / ws)) : 1); }
+    const ws = this.model.walkSpeed, rs = this.model.runSpeed;
+    if (speed > 0.35 && this.a.Run && rs > 0) { const x = this.play('Run', 0.2); x.setEffectiveTimeScale(Math.max(0.4, Math.min(4, speed / rs))); } // Run clip when present: timeScale = speed / (distance per cycle / duration)
+    else if (speed > 0.35 && this.a.Walk) { const x = this.play('Walk', 0.2); x.setEffectiveTimeScale(ws > 0 ? Math.max(0.4, Math.min(4, speed / ws)) : 1); }
     else this.play('Idle', 0.25);
   }
   update(dt, pos, events) {
