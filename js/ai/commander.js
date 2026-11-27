@@ -146,6 +146,12 @@ export class Commander {
   disband(w) { for (const u of w.units) { u.wave = null; } w.units = []; }
   waveTick() {
     const g = this.g;
+    // enemy Wonder standing: everything goes after it
+    if (g.time > (this.wonderT || 0)) {
+      this.wonderT = g.time + 5;
+      const w = g.entities.find(e => !e.dead && e.type === 'wonder' && e.team !== this.team && !e.constructing);
+      if (w) { for (const wv of this.waves) wv.target = w; const army = this.idleArmy(); if (army.length >= 2) this.startWave(army, w, false, 'wonder'); }
+    }
     if (g.time >= this.nextWave) { const army = this.idleArmy(); if (army.length >= 3) this.launchWave(army, Math.min(14, 3 + Math.floor(g.time / 90))); else this.nextWave = g.time + 15; }
     for (const w of this.waves) {
       w.units = w.units.filter(u => !u.dead); for (const grp of w.groups) grp.units = grp.units.filter(u => !u.dead);
@@ -191,6 +197,7 @@ export class Commander {
       const due = g.time > 150 + age * 160 + (this.ageDelay ??= Math.random() * 60); // personality-ish jitter
       if (locked || (due && pw.prod - pw.use >= -BUILD[lm].power) || (!type && Math.random() < 0.35)) type = lm;
     }
+    if (age >= 3 && !g.reqWhy(t, 'wonder') && g.teams[t].credits >= BUILD.wonder.cost * 0.8) type = 'wonder'; // race for the Wonder
     if (type && BUILD[type].age && age < BUILD[type].age) return; // wait until the age is reached
     if (!type) {
       if (pw.prod - pw.use < 30) type = 'power';

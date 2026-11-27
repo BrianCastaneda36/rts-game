@@ -1,6 +1,6 @@
 // Service worker: network-first for the app (so deploys show up immediately), cache fallback offline;
 // cache-first for versioned CDN libraries (three.js, PeerJS).
-const CACHE = 'irondom-v8';
+const CACHE = 'irondom-v9';
 const SHELL = ['./', './index.html', './style.css', './manifest.json', './icons/icon-192.png', './icons/icon-512.png',
   './js/main.js', './js/T.js', './js/game.js', './js/terrain.js', './js/models.js', './js/defs.js', './js/ui.js', './js/fx.js', './js/geom.js',
   './js/textures.js', './js/profile.js', './js/menu.js', './js/cutscene.js', './js/audio.js', './js/races.js', './js/net.js', './js/touch.js', './js/disasters.js', './js/portraits.js',

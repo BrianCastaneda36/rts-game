@@ -8,6 +8,7 @@ export const BUILD = {
   barracks: { name: 'Barracks',          cost: 300,  hp: 700,  r: 2.7, power: -20, time: 7,  req: 'power' },
   factory:  { name: 'War Factory',       cost: 1000, hp: 1100, r: 3.6, power: -40, time: 12, req: 'refinery', age: 1 },
   vault:    { name: 'Vault',             cost: 600,  hp: 1200, r: 2.4, power: -10, time: 8,  req: 'refinery', max: 2 }, // anti-raid stockpile, every race
+  wonder:   { name: 'Galactic Wonder',   cost: 8000, hp: 6000, r: 4.6, power: -60, time: 60, age: 3, max: 1, wonder: true }, // hold 7:00 to win
   // landmarks: building one advances its owner to the age in `landmark` (cost = age-up price)
   lm_colony:       { name: 'Colony Beacon',     cost: 1500, hp: 1400, r: 3.0, power: 0,   time: 25, req: 'refinery', landmark: 1 },
   lm_interstellar: { name: 'Stargate Spire',    cost: 3000, hp: 1800, r: 3.4, power: -30, time: 35, req: 'factory',  landmark: 2 },
@@ -38,3 +39,4 @@ export const AGES = [
   { name: 'Galactic Dominion', clip: 'CUT_AgeTransition_GalacticDominion_01.mp4', hp: 1.20, dmg: 1.20, range: 1.10, harvest: 1.30, tankTierCap: 2 },
 ];
 export const LANDMARKS = ['lm_colony', 'lm_interstellar', 'lm_dominion'];
+export const WONDER_HOLD = 420; // seconds a completed Wonder must survive

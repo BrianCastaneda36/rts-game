@@ -361,6 +361,18 @@ function building(type, g, root, T) {
       part(g.box, D, 0.9, 1.3, 1.2, 3.5, 0.95, -1.5, root);
       ud.blink.push(part(g.sph, pbr('red'), 0.12, 0.12, 0.12, 3.1, 3.4, 2.2, root));
       break; }
+    case 'wonder': { // Galactic Wonder: tiered round plinth, golden spire, counter-rotating rings, floating star
+      const Gd = pbr('gold');
+      pad(g, root, 8.6, 8.6);
+      for (let i = 0; i < 3; i++) { part(g.cyl, i === 1 ? T : C, 8 - i * 2, 0.8, 8 - i * 2, 0, 0.8 + i * 0.8, 0, root); part(g.torus, Gd, (8 - i * 2) * 1.0, (8 - i * 2) * 1.0, 1.2, 0, 1.2 + i * 0.8, 0, root, Math.PI / 2); }
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; part(g.cyl8, C, 0.35, 3.0, 0.35, Math.cos(a) * 3.4, 2.4, Math.sin(a) * 3.4, root); part(g.sph, glowMat(0xffe08a), 0.35, 0.35, 0.35, Math.cos(a) * 3.4, 4.05, Math.sin(a) * 3.4, root); }
+      part(g.cyl8, Gd, 1.2, 7.0, 1.2, 0, 6.0, 0, root); part(g.cone, Gd, 1.0, 2.2, 1.0, 0, 10.6, 0, root, 0, Math.PI / 4);
+      const r1 = grp(root, 0, 8.0, 0), r2 = grp(root, 0, 8.0, 0);
+      part(g.torus, Gd, 5.0, 5.0, 3.0, 0, 0, 0, r1, Math.PI / 2 - 0.3); part(g.torus, glowMat(0x9fe8ff), 4.0, 4.0, 2.4, 0, 0, 0, r2, Math.PI / 2 + 0.4);
+      ud.spin.push({ o: r1, ax: 'y', s: 0.5 }, { o: r2, ax: 'y', s: -0.8 });
+      const star = grp(root, 0, 12.6, 0); part(g.oct, glowMat(0xfff2b0), 1.4, 1.8, 1.4, 0, 0, 0, star); ud.spin.push({ o: star, ax: 'y', s: 1.5 });
+      ud.blink.push(part(g.sph, pbr('red'), 0.16, 0.16, 0.16, 0, 11.8, 0.8, root));
+      break; }
     case 'vault': { // armoured stockpile bunker with a round vault door
       pad(g, root, 4.2, 4.2);
       part(g.box, C, 3.6, 1.6, 3.4, 0, 1.25, 0, root); part(g.box, T, 3.7, 0.25, 3.5, 0, 2.15, 0, root); part(g.box, RF, 3.0, 0.3, 2.8, 0, 2.4, 0, root);

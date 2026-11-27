@@ -34,7 +34,7 @@ export class UI {
       if (UNIT[type] && UNIT[type].race) b.classList.add('race');
       $(parent).appendChild(b); this.btns[type] = b;
     };
-    for (const t of LANDMARKS) mk('ageBtns', t, BUILD[t], () => this.g.startPlacing(t));
+    for (const t of [...LANDMARKS, 'wonder']) mk('ageBtns', t, BUILD[t], () => this.g.startPlacing(t));
     for (const t of this.bldTypes) mk('buildBtns', t, BUILD[t], () => this.g.startPlacing(t));
     for (const t of this.unitTypes) mk('unitBtns', t, { ...UNIT[t], name: this.g.tdefs[this.g.me].unit[t].name }, () => this.g.command({ c: 'queue', type: t }), () => this.g.command({ c: 'cancel', type: t }));
   }
@@ -61,7 +61,7 @@ export class UI {
     $('power').textContent = `${pw.prod - pw.use} (${pw.prod}/${pw.use})`; $('power').style.color = pw.prod >= pw.use ? '#7f7' : '#f66';
     const s = Math.floor(g.time); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     const cy = !!g.getCY(me);
-    for (const t of [...this.bldTypes, ...LANDMARKS]) {
+    for (const t of [...this.bldTypes, ...LANDMARKS, 'wonder']) {
       const b = this.btns[t], why = g.reqWhy(me, t), ok = cy && tm.credits >= BUILD[t].cost && !why;
       b.classList.toggle('dis', !ok); b.classList.toggle('active', g.placing === t);
       b.title = why || (tm.credits < BUILD[t].cost ? `Needs $${BUILD[t].cost}` : '');
@@ -71,11 +71,12 @@ export class UI {
     const age = tm.age || 0, next = LANDMARKS[age], lm = next && g.entities.find(e => !e.dead && e.team === me && e.type === next);
     $('ageName').textContent = AGES[age].name;
     for (const t of LANDMARKS) this.btns[t].style.display = t === next ? '' : 'none';
+    this.btns.wonder.style.display = age >= 3 ? '' : 'none';
     let prog = '';
     if (lm) { const f = Math.min(1, lm.progress); prog = `→ ${Math.floor(f * 100)}%`; this.btns[next].querySelector('.prog').style.width = f * 100 + '%'; this.btns[next].classList.toggle('building', true); }
     else if (next) { this.btns[next].querySelector('.prog').style.width = '0'; this.btns[next].classList.toggle('building', false); }
     $('ageProg').textContent = prog;
-    $('ageHint').textContent = next ? `${age + 1}/4 · build ${BUILD[next].name} to reach ${AGES[age + 1].name}` : '4/4 · max age';
+    $('ageHint').textContent = next ? `${age + 1}/4 · build ${BUILD[next].name} to reach ${AGES[age + 1].name}` : '4/4 · build the Wonder and hold it 7:00 to win';
     for (const t of this.unitTypes) {
       const def = g.tdefs[me].unit[t], b = this.btns[t], q = tm.queues[def.from];
       const why = g.unitWhy(me, t); b.classList.toggle('dis', !!why || tm.credits < def.cost); b.classList.toggle('locked', why.endsWith('Age'));

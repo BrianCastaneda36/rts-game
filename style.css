@@ -159,3 +159,11 @@ div.sel-portrait{display:flex;align-items:center;justify-content:center;font-siz
 
 #menu{align-items:safe center}
 #menu .menu-card{margin:auto}
+
+/* ---------- wonder countdown ---------- */
+#wonderBar{display:none;position:fixed;left:50%;top:34px;transform:translateX(-50%);z-index:22;pointer-events:none;text-align:center}
+#wonderBar .wrow{margin:3px 0;padding:4px 14px;border-radius:16px;background:rgba(20,16,4,.85);border:1px solid #ffd76a;color:#ffe9a8;font-weight:700;font-size:15px}
+#wonderBar .wrow.enemy{border-color:#ff6a4a;color:#ffc2b0}
+#wonderBar .wrow b{font-size:18px;margin-left:6px;font-variant-numeric:tabular-nums}
+#wonderBar .wrow.urgent{animation:wpulse 1s infinite}
+@keyframes wpulse{50%{box-shadow:0 0 16px #ffb030}}

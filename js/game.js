@@ -1,6 +1,6 @@
 import { THREE } from './T.js';
 import { Terrain, heightAt, rayGround, BASES, ORE_FIELDS } from './terrain.js';
-import { BUILD, UNIT, MULT, AGES, LANDMARKS } from './defs.js';
+import { BUILD, UNIT, MULT, AGES, LANDMARKS, WONDER_HOLD } from './defs.js';
 import { playCutscene, cutscenePlaying, CLIPS } from './cutscene.js';
 import { toast } from './menu.js';
 import { RACES, VAULT_CUT, randomRace } from './races.js';
@@ -245,7 +245,7 @@ export class Game {
     if (!b.constructing) return;
     b.progress += dt / b.def.time; b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.8 * dt / b.def.time);
     b.mesh.scale.y = 0.1 + 0.9 * Math.min(1, b.progress);
-    if (b.progress >= 1) { b.constructing = false; b.mesh.scale.y = 1; if (b.team === this.me) audio.play('built'); if (b.type === 'refinery') this.spawnFrom(b, 'harvester'); if (b.def.landmark && this.authority) this.ageUp(b.team, false, b.def.landmark); }
+    if (b.progress >= 1) { b.constructing = false; b.mesh.scale.y = 1; if (b.team === this.me) audio.play('built'); if (b.type === 'refinery') this.spawnFrom(b, 'harvester'); if (b.def.landmark && this.authority) this.ageUp(b.team, false, b.def.landmark); if (b.def.wonder) b.doneT = this.time; }
   }
   moveToward(u, p, dt, ignore) {
     let dx = p.x - u.pos.x, dz = p.z - u.pos.z; let L = Math.hypot(dx, dz); if (L < 0.01) return; dx /= L; dz /= L;
@@ -436,6 +436,30 @@ export class Game {
     for (const f of this.effects) { f.t += dt; const k = f.t / f.life; f.mesh.scale.setScalar(Math.max(0.01, f.size * (0.3 + 0.7 * k))); if (k >= 1) { f.done = true; this.scene.remove(f.mesh); } }
     this.effects = this.effects.filter(f => !f.done);
   }
+  // ---------- Wonder victory: hold a completed Wonder for WONDER_HOLD seconds ----------
+  hostWonders() {
+    const left = this.teams.map(() => -1);
+    for (const e of this.entities) if (!e.dead && e.type === 'wonder' && !e.constructing) { const r = Math.max(0, WONDER_HOLD - (this.time - (e.doneT ?? this.time))); left[e.team] = left[e.team] < 0 ? r : Math.min(left[e.team], r); }
+    this.wonderLeft = left;
+    const win = left.findIndex(r => r === 0);
+    if (win >= 0 && !this.over) { if (this.net) this.netEvents.push(['end', win]); for (let t = 0; t < this.teams.length; t++) if (t !== win) this.teams[t].alive = false; this.endMatch(win === this.me); }
+  }
+  // runs on every peer (clients get wonderLeft from snapshots): announcements, ticks, countdown HUD
+  wonderFx() {
+    const left = this.wonderLeft || [], prev = this.wonderPrev || [], el = document.getElementById('wonderBar');
+    let html = '';
+    left.forEach((r, t) => {
+      if (r < 0) { if (prev[t] >= 0 && !this.over) { toast(`🏛 ${t === this.me ? 'Your' : this.teamName(t) + "'s"} Wonder has fallen. Its clock resets.`); } return; }
+      if (!(prev[t] >= 0)) { audio.play('wonderbuilt', null, { force: true }); toast(t === this.me ? '🏛 Your Wonder is complete! Hold it for 7:00 to win.' : `🏛 ${this.teamName(t)} completed a Wonder! Destroy it within 7:00.`); }
+      const bucket = r > 60 ? Math.ceil(r / 60) : 100 + Math.ceil(r / 10), pb = prev[t] > 60 ? Math.ceil(prev[t] / 60) : 100 + Math.ceil(prev[t] / 10);
+      if (prev[t] >= 0 && bucket !== pb && r > 0) audio.play('wondertick', null, { force: true });
+      const s = Math.ceil(r), mm = Math.floor(s / 60), ss = String(s % 60).padStart(2, '0');
+      html += `<div class="wrow ${t === this.me ? 'mine' : 'enemy'} ${r <= 60 ? 'urgent' : ''}">🏛 ${t === this.me ? 'Your Wonder' : this.teamName(t) + ' Wonder'} <b>${mm}:${ss}</b></div>`;
+    });
+    this.wonderPrev = left.slice();
+    if (el) { el.innerHTML = html; el.style.display = html ? 'block' : 'none'; }
+  }
+  teamName(t) { return (this.slots[t] && this.slots[t].name) || 'Team ' + t; }
   checkWin() {
     for (let t = 0; t < this.teams.length; t++) {
       if (this.teams[t].alive && !this.getCY(t) && !this.entities.some(e => !e.dead && !e.isBuilding && e.team === t)) { this.teams[t].alive = false; if (this.net) this.netEvents.push(['x', t]); }
@@ -477,6 +501,7 @@ export class Game {
     this.disasters.update(dt);
     const ern = this.teams[this.me].earned, k = Math.floor(ern / 100); if (k > (this.harvPts || 0)) { this.awardPoints((k - (this.harvPts || 0)) * 2, 'harvest'); this.harvPts = k; }
     this.entities = this.entities.filter(e => !e.dead);
+    this.hostWonders();
     if ((this.winT += dt) > 1) { this.winT = 0; this.checkWin(); }
   }
   frame() {
@@ -485,6 +510,7 @@ export class Game {
     if (this.isClient) this.clientUpdate(dt); else if (!this.over && !paused) this.update(dt); else if (!paused) this.updateEffects(dt);
     if (this.net && this.authority) this.net.tick(dt);
     if (!paused) this.updateRaces(dt);
+    this.wonderFx();
     this.updateCamera(dt); this.updateGhost(); this.updateVisuals(dt);
     this.renderer.render(this.scene, this.camera);
     this.ui.update(dt); this.ui.drawOverlay(); if (this.showDmg) this.drawDamageNumbers(dt); else this.dmgNums.length = 0;
@@ -541,6 +567,7 @@ export class Game {
       else if (k === 'end') this.endMatch(ev[1] === this.me);
     }
     for (const e of this.entities) if (!seen.has(e.id) && !e.dead) { e.dead = true; this.scene.remove(e.mesh); this.selected.delete(e); }
+    this.wonderLeft = m.teams.map(x => x[5] ?? -1);
     m.teams.forEach(([cr, alive, earned, qs, age], i) => { const t = this.teams[i]; if (!t) return; if ((age || 0) > (t.age || 0)) this.ageUp(i, true, age); t.credits = cr; t.alive = !!alive; t.earned = earned; t.queues.barracks = qs[0].map(([type, tt]) => ({ type, t: tt })); t.queues.factory = qs[1].map(([type, tt]) => ({ type, t: tt })); });
     m.ore.forEach((amt, i) => { const o = this.ore[i]; if (!o) return; o.amount = amt; if (amt <= 0) { if (o.mesh.parent) this.scene.remove(o.mesh); } else o.mesh.scale.setScalar(0.4 + 0.6 * amt / o.max); });
     this.time = m.time;
