@@ -426,10 +426,22 @@ function building(type, g, root, T) {
 
 const GM = {};
 function glowMat(c, op = 1) { const k = c + ':' + op; return GM[k] || (GM[k] = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.6, roughness: 0.3, transparent: op < 1, opacity: op, depthWrite: op >= 1 })); }
-let HOOK = null; export function setMeshHook(f) { HOOK = f; } // game-provided builder for race-specific pieces (defenses)
+let HOOK = null; export function setMeshHook(f) { HOOK = f; }
+// selection ring + a small race emblem marker on it (circle/diamond/shield/hexagon, white PNG tinted by material.color)
+let RACE_OF = () => 'avian'; export function setRaceOf(f) { RACE_OF = f; }
+const EMB_TEX = {}, EMB_MAT = {};
+function embMat(kit, col) { const k = kit + col; if (EMB_MAT[k]) return EMB_MAT[k]; const tex = EMB_TEX[kit] || (EMB_TEX[kit] = new THREE.TextureLoader().load(`assets/ui/emblems/${kit}_white_32.png`, t => { t.colorSpace = THREE.SRGBColorSpace; }));
+  return (EMB_MAT[k] = new THREE.MeshBasicMaterial({ map: tex, color: col, transparent: true, depthWrite: false, toneMapped: false })); }
+let EMB_GEO = null;
+function makeRing(team, r) {
+  const g = geo(), col = TEAM_COLORS[team % TEAM_COLORS.length], ring = new THREE.Mesh(g.ring, mat(col, true));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; ring.scale.setScalar(r * 1.3); ring.visible = false;
+  const m = new THREE.Mesh(EMB_GEO || (EMB_GEO = new THREE.PlaneGeometry(0.34, 0.34)), embMat(RACE_OF(team), col)); m.position.set(0, -0.93, 0.01); m.renderOrder = 2; ring.add(m);
+  return ring;
+} // game-provided builder for race-specific pieces (defenses)
 export function makeMesh(type, team, r = 1, tier = 0) {
   const g = geo(); let root = HOOK && HOOK(type, team);
-  if (root) { const ring = new THREE.Mesh(g.ring, mat(TEAM_COLORS[team % TEAM_COLORS.length], true)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; ring.scale.setScalar(r * 1.3); ring.visible = false; root.add(ring); root.userData.ring = ring; return root; }
+  if (root) { const ring = makeRing(team, r); root.add(ring); root.userData.ring = ring; return root; }
   root = new THREE.Group();
   const T = pbr('team' + team + (type === 'tank' || type === 'cy' || type === 'factory' || type.startsWith('lm_') ? 'c' : ''));
   switch (type) {
@@ -443,8 +455,7 @@ export function makeMesh(type, team, r = 1, tier = 0) {
     case 'orb': orb(g, root, pbr('team' + team)); break;
     default: building(type, g, root, T);
   }
-  const ring = new THREE.Mesh(g.ring, mat(TEAM_COLORS[team % TEAM_COLORS.length], true)); // team-coloured selection ring
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; ring.scale.setScalar(r * 1.3); ring.visible = false;
+  const ring = makeRing(team, r); // team-coloured selection ring + race emblem marker
   root.add(ring); root.userData.ring = ring;
   return root;
 }

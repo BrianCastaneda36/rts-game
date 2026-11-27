@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="48" viewBox="0 0 256 48"><path d="M16.0,10 H240.0 L246,16.0 V32.0 L240.0,38 H16.0 L10,32.0 V16.0 Z" fill="none" stroke="#5C6F80" stroke-opacity=".55" stroke-width="1"/><path d="M14.0,6 H242.0 L250,14.0 V34.0 L242.0,42 H14.0 L6,34.0 V14.0 Z" fill="none" stroke="#C6FF00" stroke-opacity="0.75" stroke-width="2" stroke-linejoin="round"/><polygon points="12.2,11.3 10.0,12.5 7.8,11.3 7.8,8.7 10.0,7.5 12.2,8.7" fill="#C6FF00" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="16.2,11.0 14.4,12.0 12.7,11.0 12.7,9.0 14.4,8.0 16.2,9.0" fill="none" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="11.7,15.4 10.0,16.4 8.3,15.4 8.3,13.4 10.0,12.4 11.7,13.4" fill="none" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="15.7,14.5 14.5,15.2 13.3,14.5 13.3,13.1 14.5,12.4 15.7,13.1" fill="none" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="248.2,11.3 246.0,12.5 243.8,11.3 243.8,8.7 246.0,7.5 248.2,8.7" fill="#C6FF00" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="243.3,11.0 241.6,12.0 239.8,11.0 239.8,9.0 241.6,8.0 243.3,9.0" fill="none" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="247.7,15.4 246.0,16.4 244.3,15.4 244.3,13.4 246.0,12.4 247.7,13.4" fill="none" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="242.7,14.5 241.5,15.2 240.3,14.5 240.3,13.1 241.5,12.4 242.7,13.1" fill="none" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="248.2,39.3 246.0,40.5 243.8,39.3 243.8,36.7 246.0,35.5 248.2,36.7" fill="#C6FF00" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="243.3,39.0 241.6,40.0 239.8,39.0 239.8,37.0 241.6,36.0 243.3,37.0" fill="none" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="247.7,34.6 246.0,35.6 244.3,34.6 244.3,32.6 246.0,31.6 247.7,32.6" fill="none" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="242.7,34.9 241.5,35.6 240.3,34.9 240.3,33.5 241.5,32.8 242.7,33.5" fill="none" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="12.2,39.3 10.0,40.5 7.8,39.3 7.8,36.7 10.0,35.5 12.2,36.7" fill="#C6FF00" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="16.2,39.0 14.4,40.0 12.7,39.0 12.7,37.0 14.4,36.0 16.2,37.0" fill="none" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="11.7,34.6 10.0,35.6 8.3,34.6 8.3,32.6 10.0,31.6 11.7,32.6" fill="none" stroke="#C6FF00" stroke-width="0.72"/>
+<polygon points="15.7,34.9 14.5,35.6 13.3,34.9 13.3,33.5 14.5,32.8 15.7,33.5" fill="none" stroke="#C6FF00" stroke-width="0.72"/></svg>

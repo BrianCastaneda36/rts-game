@@ -4,6 +4,20 @@ import { profile } from './profile.js';
 import { renderPortraits, BIO } from './portraits.js';
 import { RACES } from './races.js';
 import { MAP, heightAt, colorAt } from './terrain.js';
+import { HM } from './hud-motion.js';
+// 6e HUD: race kit (assets/ui), emblem per race (circle/diamond/shield/hexagon) on frames, minimap markers and rings
+export const KIT = { BlueAvian: 'avian', Reptilian: 'reptilian', Nordic: 'nordic', Mantis: 'mantis' };
+const KIT_ICON = { turret: r => ({ avian: '05_avian_turret_v2', reptilian: '07_reptilian_turret_v2', nordic: '09_nordic_turret_v2', mantis: '11_mantis_turret_v2' })[r],
+  gate: r => ({ avian: '05b_avian_gate', reptilian: '07b_reptilian_gate', nordic: '09b_nordic_gate', mantis: '11b_mantis_gate' })[r],
+  wall: r => ({ avian: '06_avian_wall', reptilian: '08_reptilian_wall', nordic: '10_nordic_wall', mantis: '12_mantis_wall' })[r],
+  lm_planetfall: () => 'L1_planetfall_drop_beacon', lm_colony: () => 'L2_colony_dome_hub', lm_interstellar: () => 'L3_interstellar_orbital_spire', lm_dominion: () => 'L4_galactic_dominion_wonder_citadel', wonder: () => 'L4_galactic_dominion_wonder_citadel' };
+const EMB = {}; // tinted minimap emblem sprites per team
+function emblemSprite(kit, css, px) {
+  const k = kit + css + px; if (EMB[k] !== undefined) return EMB[k]; EMB[k] = null;
+  const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d');
+    x.drawImage(img, 0, 0, px, px); x.globalCompositeOperation = 'multiply'; x.fillStyle = css; x.fillRect(0, 0, px, px); x.globalCompositeOperation = 'destination-in'; x.drawImage(img, 0, 0, px, px); EMB[k] = c; };
+  img.src = `assets/ui/emblems/${kit}_white_32.png`; return null;
+}
 const $ = id => document.getElementById(id);
 
 export class UI {
@@ -11,11 +25,37 @@ export class UI {
     this.g = g; this.ov = $('overlay'); this.octx = this.ov.getContext('2d');
     this.mm = $('minimap'); this.mctx = this.mm.getContext('2d'); this.t = 0; this.mmT = 0;
     $('renderer').textContent = g.rendererName;
-    { const R = g.raceOf(g.me); $('raceName').textContent = `${R.icon} ${R.name}`; }
+    this.race = (g.slots[g.me] && g.slots[g.me].race) || 'BlueAvian'; this.kit = KIT[this.race] || 'avian';
+    document.body.dataset.race = this.race;
+    { const R = g.raceOf(g.me); $('raceName').textContent = R.name; $('emblem').src = `assets/ui/emblems/${this.kit}_64.png`; }
+    this.scale(); addEventListener('resize', () => this.scale());
+    this.bindTips(); this.hpSeen = new WeakMap(); this.atkT = -99; this.selKey = '';
     this.portraits = renderPortraits(g.renderer, g.me, t => t === 'tank' ? (g.tdefs[g.me].unit.tank.tier || 0) : 0);
     this.makeBase(); this.makeButtons(); this.bindMinimap(); this.drawMinimap(); // draw once now: slow first frames (WebGL2 backend warm-up) left it blank
   }
   resize() { this.ov.width = innerWidth; this.ov.height = innerHeight; }
+  scale() { if (matchMedia('(max-width: 900px), (pointer: coarse)').matches) { document.documentElement.style.removeProperty('--s'); return; } document.documentElement.style.setProperty('--s', Math.max(0.62, Math.min(1.4, Math.min(innerHeight / 1080, innerWidth / 1920 * 1.12))).toFixed(3)); }
+  alert(text, kind = '', pos = null) { // HUD alert (slides in from the right) + alert_in sound; attack alerts ping the minimap
+    HM.alert($('alerts'), `<i class="ai"></i><span>${text}</span>`, kind); audio.play('alert_in');
+    if (pos) HM.ping($('mmPings'), (pos.x + MAP / 2) / MAP * 100, (pos.z + MAP / 2) / MAP * 100);
+  }
+  tipHTML(type) {
+    const g = this.g, me = g.me, isU = !!UNIT[type], d = isU ? g.tdefs[me].unit[type] : g.bdef(me, type), bio = BIO[type] || {};
+    const why = isU ? g.unitWhy(me, type) : g.reqWhy(me, type), short = g.teams[me].credits < d.cost;
+    const st = isU ? [d.hp && `HP ${d.hp}`, d.dmg && `DMG ${Math.round(d.dmg)}`, d.range && `RNG ${d.range}`, d.speed && `SPD ${d.speed.toFixed(1)}`] : [d.hp && `HP ${d.hp}`, d.power && `Power ${d.power > 0 ? '+' : ''}${d.power}`, d.dmg && `DMG ${d.dmg}`];
+    return `<h3><span>${d.name}</span><span class="c">$${d.cost}</span></h3><div class="r">${bio.role || (isU ? 'Unit' : 'Structure')}${d.time ? ` · ${d.time}s` : ''}</div><p>${st.filter(Boolean).join(' · ')}</p>${bio.text ? `<p>${bio.text}</p>` : ''}${why ? `<div class="why">${why}</div>` : short ? `<div class="why">Needs $${d.cost}</div>` : ''}`;
+  }
+  bindTips() { // 250 ms hover delay (motion token), tooltip sound, credits only
+    const tip = $('tip'); let tmr = 0, cur = null;
+    const hide = () => { clearTimeout(tmr); cur = null; HM.showTip(tip, false); };
+    document.addEventListener('pointerover', e => {
+      const b = e.target.closest && e.target.closest('.pbtn'); if (e.pointerType === 'touch') return;
+      if (!b) { if (cur) hide(); return; } if (b === cur) return; hide(); cur = b;
+      tmr = setTimeout(() => { if (cur !== b || !b.dataset.type) return; tip.innerHTML = this.tipHTML(b.dataset.type); const r = b.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+        tip.style.left = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)) + 'px'; tip.style.top = Math.max(8, r.top - th - 8) + 'px'; HM.showTip(tip, true); audio.play('tooltip'); }, HM.tipDelay());
+    });
+    document.addEventListener('pointerdown', hide, true);
+  }
   makeBase() {
     const c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d'), img = x.createImageData(200, 200);
     for (let j = 0; j < 200; j++) for (let i = 0; i < 200; i++) {
@@ -29,17 +69,19 @@ export class UI {
     const R = this.g.raceOf(this.g.me); this.unitTypes = ['rifle', 'rocket', 'tank', 'harvester', ...R.units]; this.bldTypes = ['power', 'refinery', 'barracks', 'factory', 'vault', 'turret', 'aaturret', 'wall', 'gate'];
     const mk = (parent, type, def, onClick, onRight) => {
       const b = document.createElement('div'); b.className = 'btn pbtn order';
-      const img = this.portraits[type] ? `<img src="${this.portraits[type]}" alt="">` : '';
+      const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = ki ? `assets/ui/icons/${ki}.png` : this.portraits[type];
+      const img = src ? `<img src="${src}" alt="" draggable="false">` : ''; b.dataset.type = type; b.classList.add('hm-btn');
       b.innerHTML = `${img}<div class="clock"></div><span class="name">${def.name}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
-      b.onclick = onClick; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
+      b.onclick = () => { const cost = (UNIT[type] ? this.g.tdefs[this.g.me].unit[type] : this.g.bdef(this.g.me, type)).cost; if (this.g.teams[this.g.me].credits < cost) HM.shake(b.querySelector('.cost')); onClick(); }; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
       if (UNIT[type] && UNIT[type].race) b.classList.add('race');
       $(parent).appendChild(b); this.btns[type] = b;
     };
     for (const t of [...LANDMARKS, 'wonder']) mk('ageBtns', t, BUILD[t], () => this.g.startPlacing(t));
     for (const t of this.bldTypes) mk('buildBtns', t, this.g.bdef(this.g.me, t), () => this.g.startPlacing(t));
     for (const t of this.unitTypes) mk('unitBtns', t, { ...UNIT[t], name: this.g.tdefs[this.g.me].unit[t].name }, () => this.g.command({ c: 'queue', type: t }), () => this.g.command({ c: 'cancel', type: t }));
+    for (const id of ['ageBtns', 'buildBtns', 'unitBtns']) HM.stagger($(id));
   }
-  onAge() { const n = this.btns.tank && this.btns.tank.querySelector('.name'); if (n) n.textContent = this.g.tdefs[this.g.me].unit.tank.name; }
+  onAge() { const a = AGES[this.g.teams[this.g.me].age || 0]; HM.banner($('ageBanner'), `<b>${a.name} Age</b><small>New units and structures unlocked</small>`); this.alert(`${a.name} Age reached`, 'good'); const n = this.btns.tank && this.btns.tank.querySelector('.name'); if (n) n.textContent = this.g.tdefs[this.g.me].unit.tank.name; }
   bindMinimap() {
     const toWorld = e => { const r = this.mm.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * MAP - MAP / 2, z: (e.clientY - r.top) / r.height * MAP - MAP / 2 }; };
     let down = false;
@@ -58,14 +100,15 @@ export class UI {
     if (this.t < 0.15) return; this.t = 0;
     const me = g.me, tm = g.teams[me], pw = g.power(me);
     $('points').textContent = profile.data.points; $('mpts').textContent = g.matchPoints ? `(+${g.matchPoints})` : '';
-    $('credits').textContent = Math.floor(tm.credits);
+    { const cr = Math.floor(tm.credits), el = $('credits'); if (this.crLast === undefined) { this.crLast = cr; el.textContent = cr; el.dataset.v = cr; } else if (cr !== this.crLast) { const d = cr - this.crLast; this.crAcc = (this.crAcc || 0) + d; this.crLast = cr; HM.countUp(el, cr); }
+      this.crT = (this.crT || 0) + 0.15; if (this.crT > 0.6) { this.crT = 0; if (Math.abs(this.crAcc || 0) >= 25) HM.delta($('crDelta'), this.crAcc); this.crAcc = 0; } }
     $('power').textContent = `${pw.prod - pw.use} (${pw.prod}/${pw.use})`; $('power').style.color = pw.prod >= pw.use ? '#7f7' : '#f66';
     const s = Math.floor(g.time); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     const cy = !!g.getCY(me);
     for (const t of [...this.bldTypes, ...LANDMARKS, 'wonder']) {
       const b = this.btns[t], why = g.reqWhy(me, t), ok = cy && tm.credits >= BUILD[t].cost && !why;
       b.classList.toggle('dis', !ok); b.classList.toggle('active', g.placing === t);
-      b.title = why || (tm.credits < BUILD[t].cost ? `Needs $${BUILD[t].cost}` : '');
+
       b.classList.toggle('locked', why.startsWith('Requires') && why.endsWith('Age'));
     }
     // age HUD: current age, next landmark button, construction progress
@@ -83,34 +126,43 @@ export class UI {
       const why = g.unitWhy(me, t); b.classList.toggle('dis', !!why || tm.credits < def.cost); b.classList.toggle('locked', why.endsWith('Age'));
       const n = q.filter(i => i.type === t).length; b.querySelector('.q').textContent = n ? n : '';
       const f = q.length && q[0].type === t ? Math.min(1, q[0].t / def.time) : 0; b.querySelector('.prog').style.width = f * 100 + '%'; b.querySelector('.clock').style.height = f ? (100 - f * 100) + '%' : '0'; b.classList.toggle('building', !!f);
-      b.title = why;
     }
-    const sel = [...g.selected].filter(e => !e.dead);
-    let html = 'Nothing selected';
+    // base under attack: any of my buildings lost HP (works on guests too: HP arrives in snapshots)
+    for (const b of g.entities) { if (b.dead || b.team !== me || !b.isBuilding) continue; const was = this.hpSeen.get(b); this.hpSeen.set(b, b.hp);
+      if (was !== undefined && b.hp < was - 0.5 && g.time - this.atkT > 20 && !b.constructing) { this.atkT = g.time; this.alert('Base under attack', 'bad', b.pos); } }
+    const sel = [...g.selected].filter(e => !e.dead), sp = $('selPanel');
+    const portrait = e => { const ki = e.isBuilding && KIT_ICON[e.type] && KIT_ICON[e.type](KIT[(g.slots[e.team] && g.slots[e.team].race)] || this.kit); return ki ? `assets/ui/portraits/${ki}.png` : (e.team === g.me ? this.portraits[e.type] : null); };
+    let html = '';
     if (sel.length === 1) {
       const e = sel[0];
-      const bio = BIO[e.type] || {}, d = e.def, pimg = e.team === g.me && this.portraits[e.type] ? `<img class="sel-portrait" src="${this.portraits[e.type]}" alt="">` : `<div class="sel-portrait enemy" style="border-color:${TEAM_CSS[e.team]}">?</div>`;
-      const hpF = Math.max(0, e.hp / e.maxHp);
-      const stats = e.isBuilding ? `HP ${Math.ceil(e.hp)}/${e.maxHp} · ${d.turret ? `DMG ${d.dmg} · RNG ${d.range} · ${d.aa ? 'air only' : 'ground only'} · ${e.powered === false ? '<b style="color:#f66">NO POWER</b> · ' : ''}` : ''}Power ${d.power > 0 ? '+' : ''}${d.power} · $${d.cost}` : `HP ${Math.ceil(e.hp)}/${e.maxHp}${e.shieldMax ? ` · Shield ${Math.ceil(e.shield)}/${e.shieldMax}` : ''} · ${d.dmg ? `DMG ${Math.round(d.dmg)} · RNG ${d.range} · ` : ''}SPD ${d.speed.toFixed(1)} · $${d.cost}`;
-      html = `<div class="selcard">${pimg}<div><b style="color:${TEAM_CSS[e.team]}">${d.name}</b><div class="role">${bio.role || ''}</div><div class="hpbar"><i style="width:${hpF * 100}%;background:${hpF > 0.6 ? '#3e3' : hpF > 0.3 ? '#ec3' : '#e33'}"></i></div></div></div><div class="stats">${stats}</div><div class="flavor">${bio.text || ''}</div>`;
-      if (e.isBuilding) html += e.constructing ? `Building ${Math.floor(e.progress * 100)}%` : 'Operational';
-      else html += `Mood: ${e.mood}<br>Traits: agg ${e.traits.aggression.toFixed(2)} / cau ${e.traits.caution.toFixed(2)} / greed ${e.traits.greed.toFixed(2)}` + (e.type === 'harvester' ? `<br>Cargo ${Math.floor(e.cargo)}/${e.def.cap}` : '');
+      const bio = BIO[e.type] || {}, d = e.def, src = portrait(e), pimg = src ? `<img src="${src}" alt="" class="hm-xfade">` : `<div class="enemy" style="color:${TEAM_CSS[e.team]}">?</div>`;
+      const hpF = Math.max(0, e.hp / e.maxHp), S = (k, v) => `<span>${k} <b>${v}</b></span>`;
+      const stats = [S('HP', `${Math.ceil(e.hp)}/${e.maxHp}`)];
+      if (e.isBuilding) { if (d.turret) stats.push(S('DMG', d.dmg), S('RNG', d.range), `<span>${d.aa ? 'air only' : 'ground only'}</span>`); if (e.powered === false) stats.push('<span style="color:var(--bad)">NO POWER</span>'); stats.push(S('Power', (d.power > 0 ? '+' : '') + d.power), S('$', d.cost)); }
+      else { if (e.shieldMax) stats.push(S('Shield', `${Math.ceil(e.shield)}/${e.shieldMax}`)); if (d.dmg) stats.push(S('DMG', Math.round(d.dmg)), S('RNG', d.range)); stats.push(S('SPD', d.speed.toFixed(1)), S('$', d.cost)); }
+      const meta = e.isBuilding ? (e.constructing ? `Building ${Math.floor(e.progress * 100)}%` : 'Operational') : `Mood: ${e.mood} · agg ${e.traits.aggression.toFixed(2)} / cau ${e.traits.caution.toFixed(2)} / greed ${e.traits.greed.toFixed(2)}` + (e.type === 'harvester' ? ` · Cargo ${Math.floor(e.cargo)}/${e.def.cap}` : '');
+      html = `<div class="selcard"><div class="pf">${pimg}</div><div class="selmain"><h2 style="color:${e.team === g.me ? 'var(--text)' : TEAM_CSS[e.team]}">${d.name}</h2><div class="role">${bio.role || ''}</div><div class="hpbar"><i style="width:${hpF * 100}%;background:${hpF > 0.6 ? 'var(--good)' : hpF > 0.3 ? 'var(--warn)' : 'var(--bad)'}"></i></div>${e.shieldMax ? `<div class="hpbar sh"><i style="width:${(e.shield || 0) / e.shieldMax * 100}%"></i></div>` : ''}<div class="stats">${stats.join('')}</div><div class="selmeta">${meta}</div><div class="flavor">${bio.text || ''}</div></div></div>`;
     } else if (sel.length > 1) {
-      const c = {}; sel.forEach(e => c[e.def.name] = (c[e.def.name] || 0) + 1);
-      html = `${sel.length} selected<br>` + Object.entries(c).map(([k, v]) => `${v}× ${k}`).join('<br>');
+      const c = {}; sel.forEach(e => { const k = e.type; (c[k] = c[k] || { n: 0, e }).n++; });
+      html = `<div class="selmain"><h2>${sel.length} selected</h2><div class="multi">` + Object.values(c).map(({ n, e }) => { const src = portrait(e); return `<div class="mu" title="${e.def.name}">${src ? `<img src="${src}" alt="">` : ''}<b>${n}</b></div>`; }).join('') + '</div></div>';
     }
-    if (sel.length && !this.hadSel) audio.play('card'); this.hadSel = sel.length > 0; // selection panel slides up
-    $('selinfo').innerHTML = html;
+    const key = sel.map(e => e.id).join(',');
+    if (key !== this.selKey) { // selection change: card sound + slide up 12px / fade (hud-motion)
+      if (sel.length) { audio.play('card'); if (!this.selKey) sp.classList.remove('hm-out'); else HM.replay(sp); } else sp.classList.add('hm-out');
+      this.selKey = key;
+    }
+    sp.classList.toggle('empty', !sel.length);
+    if (html) $('selinfo').innerHTML = html;
     $('thoughtBody').innerHTML = (g.slots.length > 2 ? g.slots.map((s, i) => `<span style="color:${TEAM_CSS[i]}">■ ${s.name}${g.teams[i].alive ? '' : ' ✖'}</span>`).join(' ') + '<br>' : '') + (g.commander.thoughtHTML || '');
   }
   drawMinimap() {
     const g = this.g, c = this.mctx, W = 200, s = W / MAP, P = v => [(v.x + MAP / 2) * s, (v.z + MAP / 2) * s];
     c.drawImage(this.base, 0, 0);
     c.fillStyle = '#ffd23a'; for (const o of g.ore) { if (o.amount <= 0) continue; const [x, y] = P(o.pos); c.fillRect(x - 1, y - 1, 2, 2); }
-    for (const e of g.entities) {
-      if (e.dead) continue; const [x, y] = P(e.pos);
-      c.fillStyle = g.selected.has(e) ? '#fff' : TEAM_CSS[e.team];
-      const r = e.isBuilding ? e.r * s : 1.5; c.fillRect(x - r, y - r, r * 2, r * 2);
+    for (const e of g.entities) { // race emblem shapes (circle/diamond/shield/hexagon) in the team colour, not plain dots
+      if (e.dead) continue; const [x, y] = P(e.pos), col = g.selected.has(e) ? '#ffffff' : TEAM_CSS[e.team], kit = KIT[g.slots[e.team] && g.slots[e.team].race] || 'avian';
+      if (e.isBuilding) { const r = Math.max(2.5, e.r * s); c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(x - r - 1, y - r - 1, r * 2 + 2, r * 2 + 2); c.fillStyle = col; c.fillRect(x - r, y - r, r * 2, r * 2); const sp = r >= 4 && emblemSprite(kit, '#000000', 16); if (sp) c.drawImage(sp, x - r * .7, y - r * .7, r * 1.4, r * 1.4); continue; }
+      const sp = emblemSprite(kit, col, 16); if (sp) c.drawImage(sp, x - 4, y - 4, 8, 8); else { c.fillStyle = col; c.fillRect(x - 1.5, y - 1.5, 3, 3); }
     }
     const t = g.camTarget, hw = g.camDist * 0.75 * s, hh = g.camDist * 0.45 * s, [cx, cy] = P(t);
     c.strokeStyle = '#fff'; c.strokeRect(cx - hw, cy - hh * 1.4, hw * 2, hh * 2);

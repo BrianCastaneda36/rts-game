@@ -38,7 +38,7 @@ export function defenseMesh(type, team, race) {
 }
 
 // GLB visuals for other pieces: landmarks (neutral grey, tinted per race), Orb Glider and Hive Queen. null -> procedural.
-const LM_TINT = { BlueAvian: 0x4f9dff, Reptilian: 0x4fbf5a, Nordic: 0xd9b26a, Mantis: 0x9ad04a };
+const LM_TINT = { BlueAvian: 0x4f9dff, Reptilian: 0x4fbf5a, Nordic: 0xd9b26a, Mantis: 0xff8a2a };
 const UNIT_GLB = { orb: { key: 'orb', yaw: 0, ring: 1.2 }, queen: { key: 'queen', yaw: 0, ring: 1.6 }, shifter: { key: 'shifter', yaw: 0, ring: 0.6 }, berserker: { key: 'berserker', yaw: 0, ring: 0.65 }, swarmling: { key: 'swarmling', yaw: 0, ring: 0.55 } }; // data-driven: key -> glb.js DEFS entry
 export function raceMesh(type, team, race) {
   if (BUILD[type] && BUILD[type].defense) return defenseMesh(type, team, race);

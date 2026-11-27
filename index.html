@@ -13,6 +13,8 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Iron Dominion - three.js RTS</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/hud-motion.css">
 <script>
 // Pick ONE three.js build before any module loads, so "three", "three/webgpu" and "three/addons/*" (GLTFLoader etc.)
 // all resolve to the same instance: three.webgpu.js when a WebGPU adapter exists (as in the official three.js WebGPU
@@ -36,30 +38,28 @@
 <canvas id="overlay"></canvas>
 <div id="hud">
   <div id="topbar">
-    <span>💲 <b id="credits">0</b></span>
-    <span>⚡ <b id="power">0</b></span>
-    <span>⏱ <b id="clock">0:00</b></span>
-    <span class="race">🧬 <b id="raceName">-</b></span>
-    <span class="age">🚀 <b id="ageName">Planetfall</b> <small id="ageProg"></small></span>
-    <span class="pts">★ <b id="points">0</b> <small id="mpts"></small></span>
-    <span class="desk">Renderer: <b id="renderer">...</b></span>
-    <span class="desk" title="Q quality, N damage numbers, X random disaster (debug), C cutscenes, Shift+A instant age-up (debug)">[Q] gfx <b id="qName"></b> · [N] dmg <b id="dmgToggle">on</b> · [X] · [C] · [⇧A]</span>
+    <div id="crest" class="kp kp-panel"><img id="emblem" class="emblem" alt=""><div><div id="raceName" class="title">-</div><div class="sub"><span class="pts">&#9733; <b id="points">0</b> <small id="mpts"></small></span></div></div></div>
+    <div id="ageBox" class="kp kp-bar"><span class="lbl">&#9201; <b id="clock">0:00</b></span><b id="ageName" class="accent">Planetfall</b><small id="ageProg"></small></div>
+    <div id="res" class="kp kp-bar"><span class="cr" title="Credits">$ <b id="credits">0</b><i id="crDelta"></i></span><span class="pw" title="Power: surplus (produced/used)">&#9889; <b id="power">0</b></span></div>
+    <div id="dbgline" class="desk">Renderer: <b id="renderer">...</b> &middot; <span title="Q quality, N damage numbers, X random disaster (debug), C cutscenes, Shift+A instant age-up (debug)">[Q] gfx <b id="qName"></b> &middot; [N] dmg <b id="dmgToggle">on</b> &middot; [X] &middot; [C] &middot; [&#8679;A]</span></div>
   </div>
-  <button id="sideToggle" class="fab" aria-label="Toggle build menu">🛠</button>
-  <button id="thoughtToggle" class="fab" aria-label="Toggle AI panel">🧠</button>
-  <button id="deselect" class="fab" aria-label="Deselect">✖</button>
-  <div id="sidebar">
-    <canvas id="minimap" width="200" height="200"></canvas>
+  <button id="sideToggle" class="fab" aria-label="Toggle build menu">&#128736;</button>
+  <button id="thoughtToggle" class="fab" aria-label="Toggle AI panel">&#129504;</button>
+  <button id="deselect" class="fab" aria-label="Deselect">&#10006;</button>
+  <div id="mmPanel" class="kp kp-mm"><canvas id="minimap" width="200" height="200"></canvas><div id="mmPings"></div></div>
+  <div id="selPanel" class="kp kp-panel hm-panel hm-out"><div id="selinfo">Nothing selected</div></div>
+  <div id="sidebar" class="kp kp-cmd">
     <div class="hdr">Age <small id="ageHint"></small></div>
     <div id="ageBtns" class="grid"></div>
     <div class="hdr">Structures</div>
     <div id="buildBtns" class="grid"></div>
-    <div class="hdr">Units <small>(right-click / long-press = cancel)</small></div>
+    <div class="hdr">Units <small class="desk">(right-click = cancel)</small><small class="touchonly">(long-press = cancel)</small></div>
     <div id="unitBtns" class="grid"></div>
-    <div class="hdr">Selection</div>
-    <div id="selinfo">Nothing selected</div>
   </div>
+  <div id="alerts"></div>
+  <div id="tip" class="kp kp-tip hm-tip"></div>
   <div id="thought"><div class="hdr">Enemy AI brain</div><div id="thoughtBody">booting...</div></div>
+  <div id="ageBanner"></div>
 </div>
 <div id="alert"></div>
 <div id="wonderBar"></div>

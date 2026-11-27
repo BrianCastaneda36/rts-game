@@ -8,13 +8,13 @@ import { RACES, VAULT_CUT, randomRace } from './races.js';
 import { modsFrom, profile } from './profile.js';
 import { Disasters } from './disasters.js';
 import { TYPES, HST } from './net.js';
-import { makeMesh, makeGhost, setGhostValid, makeOre, geo, mat, setMeshHook } from './models.js';
+import { makeMesh, makeGhost, setGhostValid, makeOre, geo, mat, setMeshHook, setRaceOf } from './models.js';
 import { raceMesh, decorMesh, segEnds, distToSeg, lineSegments, SEG } from './defense.js';
 import { FX } from './fx.js';
 import { skyEnv } from './textures.js';
 import { Commander } from './ai/commander.js';
 import { makeTraits, decideUnit } from './ai/personality.js';
-import { UI } from './ui.js';
+import { UI, KIT } from './ui.js';
 import { UnitAnim, AnimSystem, SND_UNIT } from './anim.js';
 import { loadLayers, makeSplatMaterial, PlacementGrid } from './splat.js';
 import { makePipeline, defaultTier, FpsMeter, TIERS } from './post.js';
@@ -36,6 +36,7 @@ export class Game {
     this.fast = FAST && this.mode === 'sp';
     this.isClient = this.mode === 'client'; this.authority = !this.isClient; this.netEvents = [];
     for (const sl of this.slots) if (!RACES[sl.race]) sl.race = randomRace(); // 'random' / missing -> concrete race (host decides, clients receive it)
+    setRaceOf(team => KIT[this.slots[team] && this.slots[team].race] || 'avian');
     setMeshHook((type, team) => raceMesh(type, team, (this.slots[team] && this.slots[team].race) || 'BlueAvian')); // GLB models (procedural fallback)
     this.mods = this.slots.map(sl => modsFrom(sl.human ? sl.ups : {}));
     this.tdefs = this.mods.map((m, i) => this.makeDefs(m, 0, i));
