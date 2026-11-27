@@ -39,15 +39,19 @@ export class UnitAnim {
   }
   death(pos) {
     this.dead = true; playSnd('udeath_' + SND_UNIT[this.type], pos);
-    return this.has('Death') ? (this.play('Death', 0.12), this.a.Death.getClip().duration) : 0;
+    this.running = false; if (this.cur && this.cur !== this.a.Death && (this.cur === this.a.Run || this.cur === this.a.Walk)) { this.cur.stop(); this.cur = null; } // dying mid-run: drop the locomotion clip at once
+    return this.has('Death') ? (this.play('Death', 0), this.a.Death.getClip().duration) : 0;
   }
   // locomotion state; speed = smoothed world speed of the entity
-  locomote(speed) {
+  locomote(speed, max = 0) {
     if (this.dead || this.t < this.atkEnd) return;
     const ws = this.model.walkSpeed, rs = this.model.runSpeed;
-    if (speed > 0.35 && this.a.Run && rs > 0) { const x = this.play('Run', 0.2); x.setEffectiveTimeScale(Math.max(0.4, Math.min(4, speed / rs))); } // Run clip when present: timeScale = speed / (distance per cycle / duration)
-    else if (speed > 0.35 && this.a.Walk) { const x = this.play('Walk', 0.2); x.setEffectiveTimeScale(ws > 0 ? Math.max(0.4, Math.min(4, speed / ws)) : 1); }
-    else this.play('Idle', 0.25);
+    // Run (when the GLB has it) above 65% of max speed, back to Walk below 50% (hysteresis), 0.18 s crossfade.
+    // Run timeScale = speed / unitsPerCycle * cycleDuration (= speed / runSpeed): Shapeshifter ~0.95 at 4.0 u/s, Swarmling ~1.20 at 5.46 u/s
+    if (this.a.Run && rs > 0 && max > 0) { if (!this.running && speed > max * 0.65) this.running = true; else if (this.running && speed < max * 0.5) this.running = false; } else this.running = false;
+    if (speed > 0.35 && this.running) { const x = this.play('Run', 0.18); x.setEffectiveTimeScale(Math.max(0.4, Math.min(4, speed / rs))); this.runTS = x.getEffectiveTimeScale(); }
+    else if (speed > 0.35 && this.a.Walk) { const x = this.play('Walk', 0.18); x.setEffectiveTimeScale(ws > 0 ? Math.max(0.4, Math.min(4, speed / ws)) : 1); }
+    else { this.running = false; this.play('Idle', 0.25); }
   }
   update(dt, pos, events) {
     this.t += dt; this.mixer.update(dt);
@@ -106,7 +110,7 @@ export class AnimSystem {
     for (const e of g.entities) {
       if (e.dead) continue; const an = e.mesh.userData.anim; if (!an) continue;
       an.footOK = near.has(e); an.footGain = 1 - (e.type === 'swarmling' ? this.duckSw || 0 : this.duckInf || 0);
-      an.locomote(e.mesh.userData.spd || 0);
+      an.locomote(e.mesh.userData.spd || 0, e.def.speed || 0);
       if (step(e, an) && e.type === 'orb') orbs.push(e);
     }
     for (let i = this.dying.length - 1; i >= 0; i--) { // death clip, hold, then sink and remove

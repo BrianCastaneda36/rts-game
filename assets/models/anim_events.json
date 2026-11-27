@@ -1,6 +1,6 @@
 {
   "fps": 30,
-  "notes": "Times are in seconds from the start of each clip. Frames are at 30 fps (frame = time * 30; mid-frame contacts may be *.5). Idle/Walk/Attack are authored as loops (first and last poses match). Death plays once and holds its last frame (clampWhenFinished). The Orb has no legs; Walk lists hover bob extrema instead of footsteps. Attack hit is at 0.3s on every unit. Wind-up motion starts at 0.0s, with the pull-back pose at 5/30s. Biped Walk plants the left foot at 0.25s and the right foot at 0.75s. Insect Walk uses an alternating tripod; raptor arms do not contact the ground.",
+  "notes": "Times are in seconds from the start of each clip. Frames are at 30 fps (frame = time * 30; mid-frame contacts may be *.5). Idle/Walk/Attack/Run are authored as loops (first and last poses match). Death plays once and holds its last frame (clampWhenFinished). The Orb has no legs; Walk lists hover bob extrema instead of footsteps. Attack hit is at 0.3s on every unit. Wind-up motion starts at 0.0s, with the pull-back pose at 5/30s. Biped Walk plants the left foot at 0.25s and the right foot at 0.75s. Insect Walk uses an alternating tripod; raptor arms do not contact the ground. Run is an in-place locomotion clip for units whose Walk would need more than the 4x playback cap: the Shapeshifter sprint is 0.6 s with a flight phase (plants at 0.0s / 0.3s); the Swarmling scuttle is 10 frames (1/3 s) with a tripod gait (plants at 0.0s / 5/30s). Playback: timeScale = speed / unitsPerCycle * cycleDuration, where unitsPerCycle is the measured stance speed at game scale times the clip duration.",
   "units": {
     "13_avian_orb_glider": {
       "displayName": "Blue Avian Orb Glider",
@@ -145,6 +145,25 @@
               "type": "final_rest",
               "time": 1.2,
               "frame": 36
+            }
+          ]
+        },
+        "Run": {
+          "duration": 0.6,
+          "loop": true,
+          "unitsPerCycle": 2.526,
+          "events": [
+            {
+              "type": "footstep",
+              "time": 0.0,
+              "frame": 0,
+              "foot": "Foot.L"
+            },
+            {
+              "type": "footstep",
+              "time": 0.3,
+              "frame": 9,
+              "foot": "Foot.R"
             }
           ]
         }
@@ -299,6 +318,45 @@
               "type": "final_rest",
               "time": 1.2,
               "frame": 36
+            }
+          ]
+        },
+        "Run": {
+          "duration": 0.3333333333333333,
+          "loop": true,
+          "unitsPerCycle": 1.5117,
+          "events": [
+            {
+              "type": "footstep",
+              "time": 0.0,
+              "frame": 0,
+              "foot": "LegF_F.R",
+              "leg": "front_right",
+              "tripod": "A"
+            },
+            {
+              "type": "footstep",
+              "time": 0.0,
+              "frame": 0,
+              "foot": "LegB_F.L",
+              "leg": "back_left",
+              "tripod": "A"
+            },
+            {
+              "type": "footstep",
+              "time": 0.16666666666666666,
+              "frame": 5,
+              "foot": "LegF_F.L",
+              "leg": "front_left",
+              "tripod": "B"
+            },
+            {
+              "type": "footstep",
+              "time": 0.16666666666666666,
+              "frame": 5,
+              "foot": "LegB_F.R",
+              "leg": "back_right",
+              "tripod": "B"
             }
           ]
         }

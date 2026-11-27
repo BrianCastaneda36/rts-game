@@ -82,7 +82,7 @@ function loadAnimated(key, d, scene, clips) {
   // optional Run clip (strides sized to game speed): ground distance per cycle from the clip's userData or anim_events.json, else measured like Walk
   let runSpeed = 0; const run = byName.Run;
   if (run) {
-    const meta = Object.assign({}, EVENTS[d.f] && EVENTS[d.f].clips.Run, run.userData), dist = +(meta.distance_per_cycle ?? meta.distancePerCycle ?? meta.cycle_distance ?? meta.stride ?? meta.distance ?? 0);
+    const meta = Object.assign({}, EVENTS[d.f] && EVENTS[d.f].clips.Run, run.userData), dist = +(meta.unitsPerCycle ?? meta.distance_per_cycle ?? meta.distancePerCycle ?? meta.cycle_distance ?? meta.stride ?? meta.distance ?? 0); // unitsPerCycle: game-scale ground distance per Run cycle (RUN_REPORT.md)
     runSpeed = dist > 0 ? dist / run.duration : measureStride(scene, run, events.Run, k);
   }
   GLB.models[key] = { anim: true, scene, clips, k, offset, events, walkSpeed, runSpeed, height: sz.y * k };
