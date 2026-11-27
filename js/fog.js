@@ -16,6 +16,13 @@ export class Fog {
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false, fog: false });
     this.mesh = new THREE.Mesh(g.terrain.mesh.geometry, this.mat); this.mesh.renderOrder = 1; this.mesh.position.y = 0.06; this.mesh.visible = this.on; g.scene.add(this.mesh); // small lift: WebGPU ignores polygonOffset on equal depth
     if (g.terrain.water) { this.wmesh = new THREE.Mesh(new THREE.PlaneGeometry(MAP, MAP), this.mat); this.wmesh.position.z = 0.04; this.wmesh.renderOrder = 2; this.wmesh.visible = this.on; g.terrain.water.add(this.wmesh); } // lakes: same fog on the water surface (follows floods)
+    this.props = []; // trees, rocks, bushes, grass (instanced): tinted by the same smoothed fog value through instanceColor
+    for (const im of (g.terrain.instanced || [])) {
+      if (!im.instanceColor) continue; const n = im.count, cells = new Int32Array(n), m4 = new THREE.Matrix4(), v = new THREE.Vector3();
+      for (let i = 0; i < n; i++) { im.getMatrixAt(i, m4); v.setFromMatrixPosition(m4); cells[i] = this.cellOf(v.x, v.z); }
+      this.props.push({ im, cells, base: im.instanceColor.array.slice(), last: new Uint8Array(n).fill(255) });
+    }
+    this.propT = 0;
     this.mm = document.createElement('canvas'); this.mm.width = this.mm.height = N; this.mmx = this.mm.getContext('2d'); this.mmImg = this.mmx.createImageData(N, N);
   }
   sight(e) { const d = e.def; if (e.isBuilding) return d.turret || d.range ? (d.range || 10) + 4 : Math.max(10, e.r * 3 + 6); return Math.max(10, (d.range || 0) + 5) + (d.fly ? 4 : 0); }
@@ -41,7 +48,7 @@ export class Fog {
   update(dt) {
     if (!this.on) return; const g = this.g;
     if (!this.mesh.parent) g.scene.add(this.mesh); // the WebGPU boot path drops it once; re-attach
-    if (g.over) { this.mesh.visible = false; if (this.wmesh) this.wmesh.visible = false; return; }
+    if (g.over) { this.mesh.visible = false; if (this.wmesh) this.wmesh.visible = false; if (!this.propsReset) { this.propsReset = true; this.tintProps(true); } return; }
     this.t += dt; if (this.t >= 0.2) { this.t = 0; this.recompute(); }
     const k = Math.min(1, dt * 6), d = this.disp, data = this.data, vis = this.vis, exp = this.exp; let ch = false;
     for (let c = 0; c < N * N; c++) {
@@ -49,6 +56,19 @@ export class Fog {
       const i = c % N, kk = (c / N) | 0, o = ((N - 1 - kk) * N + i) * 4; data[o + 3] = v * 255; // map alpha; texture rows run opposite to world z
     }
     if (ch) this.tex.needsUpdate = true;
+    if ((this.propT -= dt) <= 0) { this.propT = 0.1; this.tintProps(false); }
+  }
+  // props darken with the overlay: visible 1.0, explored ~0.5, unexplored ~0.14 (1 - overlay alpha)
+  tintProps(reset) {
+    const d = this.disp;
+    for (const P of this.props) {
+      const a = P.im.instanceColor.array, b = P.base, cells = P.cells, last = P.last; let ch = false;
+      for (let i = 0; i < cells.length; i++) {
+        const c = cells[i], f = reset || c < 0 ? 1 : 1 - d[c], q = Math.round(f * 255); if (Math.abs(q - last[i]) < 4 && !(reset && q !== last[i])) continue;
+        last[i] = q; const o = i * 3; a[o] = b[o] * f; a[o + 1] = b[o + 1] * f; a[o + 2] = b[o + 2] * f; ch = true;
+      }
+      if (ch) P.im.instanceColor.needsUpdate = true;
+    }
   }
   drawMinimap(ctx, W) { // dims explored, blacks out unexplored
     if (!this.on || this.g.over) return; const px = this.mmImg.data, vis = this.vis, exp = this.exp;
