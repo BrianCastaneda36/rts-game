@@ -682,10 +682,10 @@ export class Game {
     const ern = this.teams[this.me].earned, kk = Math.floor(ern / 100); if (kk > (this.harvPts ?? kk)) this.awardPoints((kk - this.harvPts) * 2, 'harvest'); this.harvPts = kk;
   }
   applySnapshot(m) {
-    const byId = new Map(this.entities.map(e => [e.id, e])), seen = new Set();
+    const byId = new Map(this.entities.map(e => [e.id, e])), seen = new Set(); this.snapN = (this.snapN || 0) + 1;
     for (const [id, ti, team, x, z, ry, hp, a, b, s9] of m.e) {
       const type = TYPES[ti]; let e = byId.get(id); seen.add(id);
-      if (!e) { e = BUILD[type] ? this.createBuilding(team, type, x, z, a >= 0, id) : this.createUnit(team, type, x, z, id); e.mesh.rotation.y = ry; byId.set(id, e); }
+      if (!e) { e = BUILD[type] ? this.createBuilding(team, type, x, z, a >= 0, id) : this.createUnit(team, type, x, z, id); e.mesh.rotation.y = ry; byId.set(id, e); if (e.isBuilding && a >= 0 && a < 0.2 && this.snapN > 1) audio.play('dustring', e.pos); } // guests hear the dust ring for every new placement (anyone's)
       e.net = { x, z, ry }; e.hp = hp; if (e.isBuilding) { e.yaw = ry; if (e.def.gate) this.setGate(e, !!s9); } else e.shield = s9 || 0;
       if (e.isBuilding) { const c = a >= 0; if (c) { e.progress = a; e.mesh.scale.y = 0.1 + 0.9 * Math.min(1, a); } else if (e.constructing) e.mesh.scale.y = 1; e.constructing = c; }
       else { e.cargo = a; e.hstate = HST[b]; }
