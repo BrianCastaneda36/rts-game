@@ -194,7 +194,7 @@ export class Commander {
     const lm = g.nextLandmark(t), age = g.teams[t].age || 0;
     if (lm && !g.reqWhy(t, lm)) {
       const locked = type && BUILD[type].age && age < BUILD[type].age;
-      const due = g.time > 150 + age * 160 + (this.ageDelay ??= Math.random() * 60); // personality-ish jitter
+      const due = g.time > (g.fast ? 25 + age * 45 : 150 + age * 160) + (this.ageDelay ??= Math.random() * (g.fast ? 10 : 60)); // personality-ish jitter; ?fast=1 ages early
       if (locked || (due && pw.prod - pw.use >= -BUILD[lm].power) || (!type && Math.random() < 0.35)) type = lm;
     }
     if (age >= 3 && !g.reqWhy(t, 'wonder') && g.teams[t].credits >= BUILD.wonder.cost * 0.8) type = 'wonder'; // race for the Wonder

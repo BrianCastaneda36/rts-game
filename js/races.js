@@ -16,7 +16,7 @@ export const RACES = {
   Nordic: {
     name: 'Nordics', icon: '🪓', clip: 'CUT_RaceIntro_Nordic_01.mp4',
     lore: 'Tall, fair "Nordic aliens" of 1950s contactee accounts, cast here as star-faring raiders in Viking style.',
-    perk: 'Raiders: hits on enemy refineries / harvesters steal credits (max 15% of the victim\'s bank per raid). +15% infantry HP.',
+    perk: 'Raiders: hits on enemy refineries / harvesters steal credits (max 15% of the victim\'s bank per raid, one raid per victim per minute). +15% infantry HP.',
     speed: 1.0, range: 1.0, sight: 0, hp: 1.0, infHp: 1.15, dmg: 1.0, raid: true, units: ['berserker'],
   },
   Mantis: {

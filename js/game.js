@@ -16,6 +16,7 @@ import { UI } from './ui.js';
 import { audio } from './audio.js';
 
 let NEXT_ID = 1;
+export const FAST = /[?&]fast=1\b/.test(location.search);
 const tmp = new THREE.Vector3();
 const PROJ = { bullet: { speed: 70, size: 0.15, color: 0xffee88, boom: 0.6 }, rocket: { speed: 28, size: 0.3, color: 0xff8833, boom: 1.6 }, shell: { speed: 45, size: 0.3, color: 0xffcc55, boom: 1.4 } };
 export function setNextId(n) { NEXT_ID = Math.max(NEXT_ID, n); }
@@ -26,6 +27,7 @@ export class Game {
     this.renderer = renderer; this.rendererName = rendererName;
     this.mode = opts.mode || 'sp'; this.me = opts.me || 0; this.net = opts.net || null;
     this.slots = opts.slots || [{ team: 0, human: true, name: 'You', ups: profile.data.upgrades }, { team: 1, human: false, name: 'AI' }];
+    this.fast = FAST && this.mode === 'sp';
     this.isClient = this.mode === 'client'; this.authority = !this.isClient; this.netEvents = [];
     for (const sl of this.slots) if (!RACES[sl.race]) sl.race = randomRace(); // 'random' / missing -> concrete race (host decides, clients receive it)
     this.mods = this.slots.map(sl => modsFrom(sl.human ? sl.ups : {}));
@@ -148,6 +150,7 @@ export class Game {
       if (e.dead || e.team === u.team) continue;
       const d = this.edist(u, e) + (e.isBuilding ? 4 : 0);
       if (e.disguised && d > 4) continue; // Reptilian shapeshifter: passes as a friendly until close
+      if (e.def.fly && !(u.def.air > 0)) continue; // can't hit air
       if (d < range + (e.isBuilding ? 4 : 0) && d < bd) { bd = d; best = e; }
     }
     return best;
@@ -270,7 +273,7 @@ export class Game {
   updateUnit(u, dt) {
     if (u.type === 'harvester') return this.updateHarvester(u, dt);
     const d = u.def; u.cd -= dt;
-    if (u.target && u.target.dead) u.target = null;
+    if (u.target && (u.target.dead || (u.target.def.fly && !(d.air > 0)))) u.target = null;
     if (!u.target && (!u.moveTo || u.attackMove)) { const e = this.nearestEnemy(u, d.range + 3 + (d.sight || 0)); if (e) { u.target = e; u.chase = false; } }
     if (u.target) {
       const ed = this.edist(u, u.target);
@@ -336,6 +339,7 @@ export class Game {
     }
   }
   fire(u, t) {
+    const ambush = u.type === 'shifter' && u.disguised; // first shot from disguise: +100% damage
     if (u.type === 'shifter') { u.revealT = this.time + 6; u.disguised = false; }
     const raceSnd = 'race_' + (this.slots[u.team] ? this.slots[u.team].race : 'Nordic');
     if (u.def.melee) { // berserker axe / swarmling bite: no projectile
@@ -353,7 +357,7 @@ export class Game {
     if (ud.muzzle) { u.mesh.updateMatrixWorld(true); ud.muzzle.getWorldPosition(m.position); }
     ud.recoil = 1; this.scene.add(m);
     if (this.net && this.authority) this.netEvents.push(['f', u.id, t.id]);
-    this.projectiles.push({ mesh: m, target: t, attacker: u, team: u.team, dmg: u.def.dmg, weapon: u.def.weapon, P, aim: t.pos.clone() });
+    this.projectiles.push({ mesh: m, target: t, attacker: u, team: u.team, dmg: u.def.dmg * (ambush ? 2 : 1) * (t.def.fly ? (u.def.air || 0) : 1), weapon: u.def.weapon, P, aim: t.pos.clone() });
     const dir = new THREE.Vector3(t.pos.x - u.pos.x, 0, t.pos.z - u.pos.z).normalize();
     this.fx.muzzle(m.position, dir, u.def.weapon !== 'bullet');
     if (u.team === this.me || t.team === this.me) audio.combat();
@@ -393,10 +397,12 @@ export class Game {
     if (!t.isBuilding && t.type !== 'harvester' && !t.target && attacker && !attacker.dead && (!this.isHuman(t.team) || this.time - t.orderTime > 3)) { t.target = attacker; t.chase = false; }
     if (t.hp <= 0) this.kill(t, team);
   }
-  // Nordic raids: steal credits from the victim, capped at 15% of their bank at the start of each 20 s raid; Vaults reduce it
+  // Nordic raids: steal credits from the victim (15% cap per raid event, 60 s cooldown per victim); Vaults reduce it
   raid(team, t, amt) {
-    const vt = this.teams[t.team], key = team + ':' + t.team; this.raids = this.raids || {};
-    let r = this.raids[key]; if (!r || this.time > r.until) r = this.raids[key] = { until: this.time + 20, cap: vt.credits * 0.15, taken: 0 };
+    // one raid event per victim per 60 s: steals for up to 10 s, capped at 15% of the victim's bank when it began
+    const vt = this.teams[t.team], key = t.team; this.raids = this.raids || {};
+    let r = this.raids[key]; if (!r || this.time > r.cooldown) r = this.raids[key] = { until: this.time + 10, cooldown: this.time + 60, cap: vt.credits * 0.15, taken: 0 };
+    if (this.time > r.until) return;
     const vaults = Math.min(2, this.entities.filter(e => !e.dead && e.team === t.team && e.type === 'vault' && !e.constructing).length);
     const want = amt * 0.8 * Math.pow(VAULT_CUT, vaults), got = Math.max(0, Math.min(want, r.cap - r.taken, vt.credits));
     if (got <= 0) return; r.taken += got; vt.credits -= got; this.teams[team].credits += got; this.teams[team].stolen = (this.teams[team].stolen || 0) + got;
@@ -507,7 +513,8 @@ export class Game {
   frame() {
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     const paused = this.mode === 'sp' && cutscenePlaying(); // single player pauses for age cutscenes; multiplayer keeps running
-    if (this.isClient) this.clientUpdate(dt); else if (!this.over && !paused) this.update(dt); else if (!paused) this.updateEffects(dt);
+    const reps = FAST && this.mode === 'sp' ? 4 : 1; // ?fast=1 test flag: 4x single-player game speed
+    for (let i = 0; i < reps; i++) { if (this.isClient) this.clientUpdate(dt); else if (!this.over && !paused) this.update(dt); else if (!paused) this.updateEffects(dt); }
     if (this.net && this.authority) this.net.tick(dt);
     if (!paused) this.updateRaces(dt);
     this.wonderFx();
