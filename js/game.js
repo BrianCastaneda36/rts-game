@@ -15,6 +15,7 @@ import { skyEnv } from './textures.js';
 import { Commander } from './ai/commander.js';
 import { makeTraits, decideUnit } from './ai/personality.js';
 import { UI } from './ui.js';
+import { UnitAnim, AnimSystem, SND_UNIT } from './anim.js';
 import { makePipeline, defaultTier, FpsMeter, TIERS } from './post.js';
 import { audio } from './audio.js';
 
@@ -59,7 +60,7 @@ export class Game {
     this.pipe = null; this.pipePending = true;
     makePipeline(THREE, renderer, scene, this.camera, sun).then(p => { this.pipe = p; }).catch(e => { console.error('[post]', e); this.pipe = null; })
       .finally(() => { this.pipePending = false; this.setQuality(this.quality, true); });
-    this.terrain = new Terrain(scene);
+    this.terrain = new Terrain(scene); this.anims = new AnimSystem(this);
     this.nav = new Nav(); // navigation grid (after the terrain, which may add craters)
     BASES.slice(0, this.slots.length).forEach(b => { // L1 Planetfall drop beacon: decor behind each start (toward the map corner)
       const m = decorMesh('lm_planetfall'); if (!m) return; const x = b.x + Math.sign(b.x) * 10, z = b.z + Math.sign(b.z) * 10;
@@ -136,6 +137,7 @@ export class Game {
     const def = this.tdefs[team].unit[type], mesh = makeMesh(type, team, def.r, def.tier || 0);
     if (id) NEXT_ID = Math.max(NEXT_ID, id + 1);
     mesh.position.set(x, heightAt(x, z) + (def.fly || 0), z); this.scene.add(mesh);
+    if (mesh.userData.animSrc) { const an = mesh.userData.anim = new UnitAnim(mesh.userData.animSrc, type); an.onEvent = (hook, ev, pos) => this.animEvent(hook, pos); }
     if (type === 'shifter' && team !== this.me) { // what *this* viewer sees while it is disguised: one of their own riflemen
       const dg = makeMesh('rifle', this.me, def.r); dg.remove(dg.userData.ring); mesh.add(dg); mesh.userData.disguise = dg;
       mesh.userData.real = mesh.children.filter(c => c !== dg && c !== mesh.userData.ring);
@@ -369,7 +371,8 @@ export class Game {
       else if (ed > d.range) this.moveToward(u, u.target.pos, dt);
       else {
         this.faceDir(u, u.target.pos.x - u.pos.x, u.target.pos.z - u.pos.z, dt);
-        if (u.cd <= 0) { this.fire(u, u.target); u.cd = d.rof * (0.85 + Math.random() * 0.3) * (u.type === 'berserker' && u.hp < u.maxHp / 2 ? 0.66 : 1); }
+        const an = u.mesh.userData.anim; if (an && !u.atkCued && u.cd <= 0.3) { if (u.cd < 0.3 - dt) u.cd = 0.3; u.atkCued = true; an.attack(u.pos); } // Attack clip at timeScale 1: hit frame (0.3 s) = damage tick
+        if (u.cd <= 0) { u.atkCued = false; this.fire(u, u.target); u.cd = d.rof * (0.85 + Math.random() * 0.3) * (u.type === 'berserker' && u.hp < u.maxHp / 2 ? 0.66 : 1); }
       }
     } else if (u.moveTo) {
       if (this.arrived(u, 1.2)) { u.moveTo = null; u.attackMove = false; u.nav = null; }
@@ -463,7 +466,8 @@ export class Game {
     if (u.team === this.me || t.team === this.me) audio.combat();
     if (u.isBuilding) { const rc = (this.slots[u.team] && this.slots[u.team].race) || 'Nordic'; audio.play(u.def.aa && audio.has('aaturret_' + rc) ? 'aaturret_' + rc : 'turret_' + rc, u.pos); return; } // per-race turret fire (AA sound when delivered)
     audio.play(u.def.weapon === 'bullet' ? 'rifle' : u.def.weapon === 'rocket' ? 'rocket' : 'cannon', u.pos);
-    if (Math.random() < (UNIT[u.type].race ? 0.9 : 0.5)) audio.play(raceSnd, u.pos); // race attack layer (signature units almost always)
+    const an = u.mesh.userData.anim; if (an && this.isClient) an.attack(u.pos); // clients only learn of the shot now
+    if (!(an && audio.has('uattack_' + SND_UNIT[u.type])) && Math.random() < (UNIT[u.type].race ? 0.9 : 0.5)) audio.play(raceSnd, u.pos); // race attack layer (signature units almost always)
     if (u.type === 'rifle') this.fx.casing(new THREE.Vector3(u.pos.x, u.pos.y + 0.9, u.pos.z), dir.x, dir.z);
     if (u.type === 'tank') { this.fx.casing(new THREE.Vector3(u.pos.x, u.pos.y + 1.4, u.pos.z), -dir.x, -dir.z); this.fx.onBoom(u.pos, 0.35); }
   }
@@ -520,6 +524,7 @@ export class Game {
     const veh = !e.isBuilding && e.def.armor === 'veh', ud = e.mesh.userData;
     if (ud.orig) { for (const [o, m] of ud.orig) o.material = m; ud.orig = null; }
     if (e.isBuilding) { this.fx.explosion(e.pos, e.r * 0.9, { debris: 30 }); this.fx.wreck(e.mesh, 'bld', e); audio.play('collapse', e.pos); audio.play('explode', e.pos, { gain: 0.7 }); }
+    else if (this.anims.kill(e)) { if (veh) this.fx.explosion(e.pos, 1.2, { debris: 6 }); } // skinned unit: Death clip, then sinks (anim.js)
     else if (veh) { this.fx.explosion(e.pos, 1.9, { debris: 14 }); this.fx.wreck(e.mesh, 'veh', e); audio.play('explode', e.pos); }
     else { audio.play('impact', e.pos, { rate: 0.7 }); for (let i = 0; i < 4; i++) this.fx.dust(e.pos, 0.4); this.fx.wreck(e.mesh, 'inf', e); }
     if (e.wave) this.commanderOf(e.team).removeFromWave(e);
@@ -623,7 +628,7 @@ export class Game {
     if (this.net && this.authority) this.net.tick(dt);
     if (!paused) this.updateRaces(dt);
     this.wonderFx();
-    this.updateCamera(dt); this.updateGhost(); this.updateVisuals(dt);
+    this.updateCamera(dt); this.updateGhost(); this.updateVisuals(dt); this.anims.update(paused ? 0 : dt * reps);
     if (this.pipe) this.pipe.render(); else if (!this.pipePending) this.renderer.render(this.scene, this.camera);
     this.fps.tick(performance.now() - now, dt);
     this.ui.update(dt); this.ui.drawOverlay(); if (this.showDmg) this.drawDamageNumbers(dt); else this.dmgNums.length = 0;
@@ -728,6 +733,10 @@ export class Game {
     if (!(this.pipe && this.pipe.info.csm) && sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.updateProjectionMatrix(); }
   }
 
+  animEvent(hook, pos) { // visual side of animation events (sounds are handled in anim.js)
+    if (hook === 'death_impact') for (let i = 0; i < 3; i++) this.fx.dust(pos, 0.5);
+    else if (hook === 'foot' && this.quality !== 'Low' && Math.random() < 0.3) this.fx.dust(pos, 0.15);
+  }
   addShake(a) { this.shakeAmt = Math.min(2.5, this.shakeAmt + a); }
   setQuality(q, silent) { // Low: no shadows/grass, half FX, DPR 1 | Med: shadows, bloom, DPR<=1.25 | High: + GTAO, SMAA, DPR<=1.5
     this.quality = q; const lo = q === 'Low', dpr = window.devicePixelRatio || 1;

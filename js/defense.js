@@ -52,7 +52,7 @@ export function raceMesh(type, team, race) {
   const u = UNIT_GLB[type];
   if (u) {
     const m = glbMesh(u.key); if (!m) return null; m.rotation.y = u.yaw;
-    const root = new THREE.Group(); root.add(m);
+    const root = new THREE.Group(); root.add(m); if (m.userData.animSrc) root.userData.animSrc = m.userData.animSrc; // skinned GLB: game.js attaches a UnitAnim
     const disc = new THREE.Mesh(new THREE.RingGeometry(u.ring, u.ring * 1.18, 24).rotateX(-Math.PI / 2), M(tc, { emissive: tc, emissiveIntensity: 0.8 })); disc.position.y = type === 'orb' ? -3.4 : 0.06; root.add(disc); // team marker (orb hovers 3.6 up)
     return root;
   }

@@ -1,0 +1,395 @@
+{
+  "fps": 30,
+  "notes": "Times are in seconds from the start of each clip. Frames are at 30 fps (frame = time * 30; mid-frame contacts may be *.5). Idle/Walk/Attack are authored as loops (first and last poses match). Death plays once and holds its last frame (clampWhenFinished). The Orb has no legs; Walk lists hover bob extrema instead of footsteps. Attack hit is at 0.3s on every unit. Wind-up motion starts at 0.0s, with the pull-back pose at 5/30s. Biped Walk plants the left foot at 0.25s and the right foot at 0.75s. Insect Walk uses an alternating tripod; raptor arms do not contact the ground.",
+  "units": {
+    "13_avian_orb_glider": {
+      "displayName": "Blue Avian Orb Glider",
+      "rig": "orb",
+      "bones": 5,
+      "clips": {
+        "Idle": {
+          "duration": 2.0,
+          "loop": true,
+          "events": [
+            {
+              "type": "hover_peak",
+              "time": 0.5,
+              "frame": 15
+            },
+            {
+              "type": "hover_down",
+              "time": 1.5,
+              "frame": 45
+            },
+            {
+              "type": "spin_loop",
+              "time": 2.0,
+              "frame": 60
+            }
+          ]
+        },
+        "Walk": {
+          "duration": 1.0,
+          "loop": true,
+          "events": [
+            {
+              "type": "hover_peak",
+              "time": 0.25,
+              "frame": 7.5
+            },
+            {
+              "type": "hover_down",
+              "time": 0.75,
+              "frame": 22.5
+            }
+          ]
+        },
+        "Attack": {
+          "duration": 0.8,
+          "loop": true,
+          "events": [
+            {
+              "type": "windup_start",
+              "time": 0.0,
+              "frame": 0
+            },
+            {
+              "type": "windup_peak",
+              "time": 0.16666666666666666,
+              "frame": 5
+            },
+            {
+              "type": "hit",
+              "time": 0.3,
+              "frame": 9
+            }
+          ]
+        },
+        "Death": {
+          "duration": 1.2,
+          "loop": false,
+          "events": [
+            {
+              "type": "body_impact",
+              "time": 0.9333333333333333,
+              "frame": 28
+            },
+            {
+              "type": "final_rest",
+              "time": 1.2,
+              "frame": 36
+            }
+          ]
+        }
+      }
+    },
+    "14_reptilian_shapeshifter": {
+      "displayName": "Reptilian Shapeshifter",
+      "rig": "biped",
+      "bones": 19,
+      "clips": {
+        "Idle": {
+          "duration": 2.0,
+          "loop": true,
+          "events": []
+        },
+        "Walk": {
+          "duration": 1.0,
+          "loop": true,
+          "events": [
+            {
+              "type": "footstep",
+              "time": 0.25,
+              "frame": 7.5,
+              "foot": "Foot.L"
+            },
+            {
+              "type": "footstep",
+              "time": 0.75,
+              "frame": 22.5,
+              "foot": "Foot.R"
+            }
+          ]
+        },
+        "Attack": {
+          "duration": 0.8,
+          "loop": true,
+          "events": [
+            {
+              "type": "windup_start",
+              "time": 0.0,
+              "frame": 0
+            },
+            {
+              "type": "windup_peak",
+              "time": 0.16666666666666666,
+              "frame": 5
+            },
+            {
+              "type": "hit",
+              "time": 0.3,
+              "frame": 9
+            }
+          ]
+        },
+        "Death": {
+          "duration": 1.2,
+          "loop": false,
+          "events": [
+            {
+              "type": "body_impact",
+              "time": 0.8,
+              "frame": 24
+            },
+            {
+              "type": "final_rest",
+              "time": 1.2,
+              "frame": 36
+            }
+          ]
+        }
+      }
+    },
+    "15_nordic_berserker": {
+      "displayName": "Nordic Berserker",
+      "rig": "biped",
+      "bones": 16,
+      "clips": {
+        "Idle": {
+          "duration": 2.0,
+          "loop": true,
+          "events": []
+        },
+        "Walk": {
+          "duration": 1.0,
+          "loop": true,
+          "events": [
+            {
+              "type": "footstep",
+              "time": 0.25,
+              "frame": 7.5,
+              "foot": "Foot.L"
+            },
+            {
+              "type": "footstep",
+              "time": 0.75,
+              "frame": 22.5,
+              "foot": "Foot.R"
+            }
+          ]
+        },
+        "Attack": {
+          "duration": 0.8,
+          "loop": true,
+          "events": [
+            {
+              "type": "windup_start",
+              "time": 0.0,
+              "frame": 0
+            },
+            {
+              "type": "windup_peak",
+              "time": 0.16666666666666666,
+              "frame": 5
+            },
+            {
+              "type": "hit",
+              "time": 0.3,
+              "frame": 9
+            }
+          ]
+        },
+        "Death": {
+          "duration": 1.2,
+          "loop": false,
+          "events": [
+            {
+              "type": "body_impact",
+              "time": 0.8,
+              "frame": 24
+            },
+            {
+              "type": "final_rest",
+              "time": 1.2,
+              "frame": 36
+            }
+          ]
+        }
+      }
+    },
+    "16_mantis_swarmling": {
+      "displayName": "Mantis Swarmling",
+      "rig": "insect",
+      "bones": 21,
+      "clips": {
+        "Idle": {
+          "duration": 2.0,
+          "loop": true,
+          "events": []
+        },
+        "Walk": {
+          "duration": 1.0,
+          "loop": true,
+          "events": [
+            {
+              "type": "footstep",
+              "time": 0.25,
+              "frame": 7.5,
+              "foot": "LegF_F.R",
+              "leg": "front_right",
+              "tripod": "A"
+            },
+            {
+              "type": "footstep",
+              "time": 0.25,
+              "frame": 7.5,
+              "foot": "LegB_F.L",
+              "leg": "back_left",
+              "tripod": "A"
+            },
+            {
+              "type": "footstep",
+              "time": 0.75,
+              "frame": 22.5,
+              "foot": "LegF_F.L",
+              "leg": "front_left",
+              "tripod": "B"
+            },
+            {
+              "type": "footstep",
+              "time": 0.75,
+              "frame": 22.5,
+              "foot": "LegB_F.R",
+              "leg": "back_right",
+              "tripod": "B"
+            }
+          ]
+        },
+        "Attack": {
+          "duration": 0.8,
+          "loop": true,
+          "events": [
+            {
+              "type": "windup_start",
+              "time": 0.0,
+              "frame": 0
+            },
+            {
+              "type": "windup_peak",
+              "time": 0.16666666666666666,
+              "frame": 5
+            },
+            {
+              "type": "hit",
+              "time": 0.3,
+              "frame": 9
+            }
+          ]
+        },
+        "Death": {
+          "duration": 1.2,
+          "loop": false,
+          "events": [
+            {
+              "type": "body_impact",
+              "time": 0.9333333333333333,
+              "frame": 28
+            },
+            {
+              "type": "final_rest",
+              "time": 1.2,
+              "frame": 36
+            }
+          ]
+        }
+      }
+    },
+    "17_mantis_hive_queen": {
+      "displayName": "Mantis Hive Queen",
+      "rig": "insect",
+      "bones": 23,
+      "clips": {
+        "Idle": {
+          "duration": 2.0,
+          "loop": true,
+          "events": []
+        },
+        "Walk": {
+          "duration": 1.0,
+          "loop": true,
+          "events": [
+            {
+              "type": "footstep",
+              "time": 0.25,
+              "frame": 7.5,
+              "foot": "LegF_F.R",
+              "leg": "front_right",
+              "tripod": "A"
+            },
+            {
+              "type": "footstep",
+              "time": 0.25,
+              "frame": 7.5,
+              "foot": "LegB_F.L",
+              "leg": "back_left",
+              "tripod": "A"
+            },
+            {
+              "type": "footstep",
+              "time": 0.75,
+              "frame": 22.5,
+              "foot": "LegF_F.L",
+              "leg": "front_left",
+              "tripod": "B"
+            },
+            {
+              "type": "footstep",
+              "time": 0.75,
+              "frame": 22.5,
+              "foot": "LegB_F.R",
+              "leg": "back_right",
+              "tripod": "B"
+            }
+          ]
+        },
+        "Attack": {
+          "duration": 0.8,
+          "loop": true,
+          "events": [
+            {
+              "type": "windup_start",
+              "time": 0.0,
+              "frame": 0
+            },
+            {
+              "type": "windup_peak",
+              "time": 0.16666666666666666,
+              "frame": 5
+            },
+            {
+              "type": "hit",
+              "time": 0.3,
+              "frame": 9
+            }
+          ]
+        },
+        "Death": {
+          "duration": 1.2,
+          "loop": false,
+          "events": [
+            {
+              "type": "body_impact",
+              "time": 0.9333333333333333,
+              "frame": 28
+            },
+            {
+              "type": "final_rest",
+              "time": 1.2,
+              "frame": 36
+            }
+          ]
+        }
+      }
+    }
+  }
+}

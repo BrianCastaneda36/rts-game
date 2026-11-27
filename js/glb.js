@@ -4,7 +4,7 @@
 // geometry and get their own cached materials. If anything fails the game keeps its procedural models.
 import { THREE } from './T.js';
 export const GLB = { ok: false, error: null, models: {}, singleInstance: null, tris: {}, ktx2: false, meshopt: false };
-const MATS = {};
+const MATS = {}; let SkelUtils = null;
 
 const DEFS = { // key -> file, target footprint (world units, max of x/z extent), extra yaw
   lm_planetfall: { f: 'L1_planetfall_drop_beacon', size: 5.0 },
@@ -26,6 +26,8 @@ async function loadOne(loader, merge, key, d) {
   const scene = gltf.scene;
   if (GLB.singleInstance === null) GLB.singleInstance = scene instanceof THREE.Object3D; // same three instance as the game?
   scene.updateMatrixWorld(true);
+  let skinned = false; scene.traverse(o => { if (o.isSkinnedMesh) skinned = true; });
+  if (skinned && gltf.animations.length && SkelUtils) return loadAnimated(key, d, scene, gltf.animations);
   const groups = new Map(), TX = new Map(); let tris = 0;
   scene.traverse(o => {
     if (!o.isMesh) return;
@@ -48,7 +50,7 @@ async function loadOne(loader, merge, key, d) {
       const n = new THREE.MeshStandardMaterial({ color: m.color, roughness: m.roughness ?? 0.2, metalness: m.metalness ?? 0, emissive: 0x2fb8ff, emissiveIntensity: 0.6, transparent: true, opacity: 0.55, depthWrite: false });
       n.name = m.name; TX.set(m.uuid, n); m = n;
     }
-    if (m.emissiveIntensity > 2.5) m.emissiveIntensity = 2.5; // Blender-scale emissive strengths (12-28) would blow out the bloom pass
+    if (m.emissiveIntensity > 1.5) m.emissiveIntensity = 1.5; // Blender-scale emissive strengths (12-28) would blow out the bloom pass
     const k = m.uuid; if (!groups.has(k)) groups.set(k, { m, gs: [] }); groups.get(k).gs.push(g);
     tris += g.attributes.position.count / 3;
   });
@@ -64,6 +66,39 @@ async function loadOne(loader, merge, key, d) {
   GLB.models[key] = root; GLB.tris[key] = Math.round(tris);
 }
 
+// skinned + animated units (wave 1 v3): never merged; each instance is a SkeletonUtils clone driven by an AnimationMixer (anim.js)
+function fixMat(m, TX) {
+  if (m.transmission > 0) { if (!TX.has(m.uuid)) TX.set(m.uuid, Object.assign(new THREE.MeshStandardMaterial({ color: m.color, roughness: m.roughness ?? 0.2, metalness: m.metalness ?? 0, emissive: 0x2fb8ff, emissiveIntensity: 0.6, transparent: true, opacity: 0.55, depthWrite: false }), { name: m.name })); m = TX.get(m.uuid); }
+  if (m.emissiveIntensity > 1.5) m.emissiveIntensity = 1.5; return m;
+}
+function loadAnimated(key, d, scene, clips) {
+  const TX = new Map(); let tris = 0;
+  scene.traverse(o => { if (!o.isMesh) return; o.material = Array.isArray(o.material) ? o.material.map(m => fixMat(m, TX)) : fixMat(o.material, TX); o.castShadow = o.receiveShadow = true; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+  const box = new THREE.Box3().setFromObject(scene), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const k = d.size / Math.max(sz.x, sz.z), offset = new THREE.Vector3(-c.x * k, -box.min.y * k, -c.z * k);
+  const byName = Object.fromEntries(clips.map(cl => [cl.name, cl]));
+  const events = {}; for (const cl of clips) { const ev = (cl.userData && cl.userData.events) || (EVENTS[d.f] && EVENTS[d.f].clips[cl.name] && EVENTS[d.f].clips[cl.name].events) || []; events[cl.name] = ev.slice().sort((a, b) => a.time - b.time); }
+  const walkSpeed = measureStride(scene, byName.Walk, events.Walk, k);
+  GLB.models[key] = { anim: true, scene, clips, k, offset, events, walkSpeed, height: sz.y * k };
+  GLB.tris[key] = Math.round(tris); GLB.animated = (GLB.animated || 0) + 1;
+}
+// native ground speed of the Walk clip (world units/s at timeScale 1): how fast a planted foot slides backwards in the
+// in-place cycle, measured over the stance phase after each footstep event (no foot sliding when timeScale = speed / this)
+function measureStride(scene, clip, ev, k) {
+  const feet = [...new Set((ev || []).filter(e => e.type === 'footstep' && e.foot).map(e => e.foot))];
+  if (!clip || !feet.length) return 0;
+  const mixer = new THREE.AnimationMixer(scene), a = mixer.clipAction(clip); a.play();
+  const bone = n => { let b = null; scene.traverse(o => { if (!b && o.name.replace(/[^A-Za-z0-9]/g, '') === n.replace(/[^A-Za-z0-9]/g, '')) b = o; }); return b; };
+  const at = (t, b) => { mixer.setTime(t); scene.updateMatrixWorld(true); return b.getWorldPosition(new THREE.Vector3()); };
+  const v = [];
+  for (const e of ev.filter(e => e.type === 'footstep' && e.foot)) {
+    const b = bone(e.foot); if (!b) continue; const t0 = e.time + 0.04, t1 = e.time + 0.04 + clip.duration * 0.25;
+    const p0 = at(t0 % clip.duration, b), p1 = at(t1 % clip.duration, b); v.push(Math.hypot(p1.x - p0.x, p1.z - p0.z) / (t1 - t0) * k);
+  }
+  mixer.setTime(0); a.stop(); mixer.uncacheRoot(scene);
+  return v.length ? v.reduce((x, y) => x + y, 0) / v.length : 0;
+}
+let EVENTS = {};
 const BASIS = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/'; // transcoder from the same three version
 export async function preloadGLB(renderer) {
   try {
@@ -74,8 +109,10 @@ export async function preloadGLB(renderer) {
       loader.setMeshoptDecoder(MeshoptDecoder);
       const ktx2 = new KTX2Loader().setTranscoderPath(BASIS);
       if (renderer) { if (renderer.isWebGPURenderer && ktx2.detectSupportAsync) await ktx2.detectSupportAsync(renderer); else ktx2.detectSupport(renderer); }
-      loader.setKTX2Loader(ktx2); GLB.ktx2 = true; GLB.meshopt = true;
+      loader.setKTX2Loader(ktx2); GLB.ktx2 = true; GLB.ktx2Loader = ktx2; GLB.meshopt = true;
     } catch (e) { console.warn('[glb] KTX2/meshopt unavailable:', e.message); }
+    try { SkelUtils = await import('three/addons/utils/SkeletonUtils.js'); } catch (e) { console.warn('[glb] SkeletonUtils unavailable: animated models fall back to procedural', e.message); }
+    try { EVENTS = (await (await fetch('assets/models/anim_events.json')).json()).units || {}; } catch (e) { EVENTS = {}; }
     const res = await Promise.allSettled(Object.entries(DEFS).map(([k, d]) => loadOne(loader, mergeGeometries, k, d)));
     const bad = res.filter(r => r.status === 'rejected'); if (bad.length) console.warn('[glb] some models failed', bad.map(b => b.reason && b.reason.message));
     GLB.ok = GLB.singleInstance === true && Object.keys(GLB.models).length > 0;
@@ -95,6 +132,11 @@ function tintMat(m, tint, amt) {
 export function glbMesh(key, tint = null, amt = 0.55) {
   const t = GLB.models[key]; if (!t) return null;
   const g = new THREE.Group();
+  if (t.anim) { // skinned: clone with its skeleton; anim.js builds the mixer from g.userData.animSrc
+    const c = SkelUtils.clone(t.scene); c.scale.setScalar(t.k); c.position.copy(t.offset); g.add(c);
+    c.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (tint != null) o.material = tintMat(o.material, tint, amt); } });
+    g.userData.height = t.height; g.userData.animSrc = { root: c, model: t }; return g;
+  }
   for (const ch of t.children) { const m = new THREE.Mesh(ch.geometry, tint != null ? tintMat(ch.material, tint, amt) : ch.material); m.castShadow = true; m.receiveShadow = true; g.add(m); }
   g.userData.height = t.userData.height; return g;
 }
