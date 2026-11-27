@@ -657,6 +657,7 @@ export class Game {
     this.updateCamera(dt); this.updateGhost(); this.updateVisuals(dt); this.anims.update(paused ? 0 : dt * reps);
     if (this.pipe) this.pipe.render(); else if (!this.pipePending) this.renderer.render(this.scene, this.camera);
     this.fps.tick(performance.now() - now, dt);
+    { const now = performance.now(), reduce = window.HudMotion && HudMotion.reduced(); for (const e of this.selected) { const r = e.mesh.userData.ring, t0 = r.userData.snapT; if (t0 === undefined) continue; const k = Math.min(1, (now - t0) / 180), ease = 1 - Math.pow(1 - k, 4); r.scale.setScalar(r.userData.base * (reduce ? 1 : 1.25 - 0.25 * ease)); if (k >= 1) r.userData.snapT = undefined; } }
     this.fog.update(dt); this.ui.update(dt); this.ui.drawOverlay(); if (this.showDmg) this.drawDamageNumbers(dt); else this.dmgNums.length = 0;
   }
 
@@ -817,7 +818,7 @@ export class Game {
   }
   setSel(list, add) {
     if (!add) { for (const e of this.selected) e.mesh.userData.ring.visible = false; this.selected.clear(); }
-    for (const e of list) { this.selected.add(e); e.mesh.userData.ring.visible = true; }
+    for (const e of list) { this.selected.add(e); const r = e.mesh.userData.ring; if (!r.visible) { r.visible = true; r.userData.snapT = performance.now(); r.userData.base ??= r.scale.x; } } // ring snap 1.25 -> 1.0 in 180 ms (kit selectRing curve)
     if (list.length) audio.play('select');
   }
   startPlacing(type) {
@@ -841,6 +842,7 @@ export class Game {
     this.ghost.position.set(g.x, heightAt(g.x, g.z), g.z);
     this.ghostOk = this.canPlace(this.me, this.placing, g.x, g.z) && this.teams[this.me].credits >= BUILD[this.placing].cost;
     setGhostValid(this.ghost, this.ghostOk); this.pgrid.update(true, g.x, g.z, this.ghostOk);
+    const cell = g.x + ',' + g.z; if (this.ghostOk && cell !== this.ghostCell) audio.play('place_valid'); this.ghostCell = cell; // valid-placement tick (silent slot until the file lands)
   }
   updateSegGhost(g) { // drag-to-line preview: whole 6-unit segments from the (snapped) start point
     const type = this.placing, def = BUILD[type], me = this.me; let plan;
@@ -874,7 +876,7 @@ export class Game {
       return this.commitLine();
     }
     const p = this.ghost.position;
-    if (!this.canPlace(this.me, this.placing, p.x, p.z) || this.teams[this.me].credits < BUILD[this.placing].cost) return;
+    if (!this.canPlace(this.me, this.placing, p.x, p.z) || this.teams[this.me].credits < BUILD[this.placing].cost) { this.ui.denyPlace(); return; } // kit deny shake + place_deny
     this.command({ c: 'place', type: this.placing, x: p.x, z: p.z }); audio.play('place', p); this.cancelPlacing();
   }
   commitLine() {

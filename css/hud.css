@@ -36,7 +36,7 @@ body[data-race=Mantis] .kp::after { filter: drop-shadow(0 0 0.5px #ffc890); }
 #crest .sub { font-size: var(--fs-sm); color: var(--text-dim); }
 #crest .pts b { color: var(--warn); }
 #crest small { color: var(--good); }
-#ageBox { left: 50%; transform: translateX(-50%); top: calc(10 * var(--u)); height: calc(56 * var(--u)); min-width: calc(400 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(18 * var(--u)); white-space: nowrap; }
+#ageBox { left: 50%; translate: -50% 0; /* not transform: the kit's boot-in animates transform */ top: calc(10 * var(--u)); height: calc(56 * var(--u)); min-width: calc(400 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(18 * var(--u)); white-space: nowrap; }
 #ageBox #ageName { font-family: Orbitron, sans-serif; font-size: max(14px, calc(18 * var(--u))); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
 #ageBox small { color: var(--warn); font-size: var(--fs-sm); }
 #ageBox .lbl { color: var(--text-dim); }
@@ -45,7 +45,7 @@ body[data-race=Mantis] .kp::after { filter: drop-shadow(0 0 0.5px #ffc890); }
 #res b { font-weight: 700; }
 #res .cr { position: relative; color: var(--warn); } #res .cr b { color: var(--text); display: inline-block; min-width: 3.2ch; }
 #crDelta { position: absolute; left: 1.2em; top: -0.2em; font-style: normal; pointer-events: none; }
-#crDelta .hm-delta { position: absolute; font-size: var(--fs-sm); color: var(--good); white-space: nowrap; } #crDelta .down { color: var(--bad); }
+body > .hm-delta { z-index: 40; font-size: var(--fs-md); }
 #res .pw { color: var(--accent-2); }
 #dbgline { position: fixed; left: 50%; transform: translateX(-50%); top: calc(70 * var(--u)); font-size: 12px; color: var(--text-dim); background: rgba(4,8,12,.55); padding: 1px 10px; border-radius: 3px; white-space: nowrap; font-family: "Exo 2", sans-serif; font-weight: 500; }
 #dbgline b { color: var(--text); }
@@ -53,9 +53,9 @@ body[data-race=Mantis] .kp::after { filter: drop-shadow(0 0 0.5px #ffc890); }
 #mmPanel { left: calc(14 * var(--u)); bottom: calc(14 * var(--u)); width: calc(300 * var(--u)); height: calc(300 * var(--u)); }
 #mmPanel #minimap { width: 100%; height: 100%; border: 0; display: block; image-rendering: auto; }
 #mmPings { position: absolute; inset: calc(20 * var(--u)); pointer-events: none; overflow: hidden; }
-.mmping { position: absolute; width: 18px; height: 18px; border: 2px solid var(--bad); border-radius: 50%; }
+
 #selPanel { left: calc(328 * var(--u)); bottom: calc(14 * var(--u)); width: min(calc(760 * var(--u)), calc(100vw - 800 * var(--u))); height: calc(236 * var(--u)); font-size: var(--fs-sm); overflow: hidden; }
-#selPanel.empty { pointer-events: none; }
+#selPanel.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
 #selinfo { font-size: var(--fs-sm); line-height: 1.35; height: 100%; overflow: hidden; }
 .selcard { display: flex; gap: calc(18 * var(--u)); align-items: flex-start; }
 .pf { position: relative; isolation: isolate; flex: none; width: calc(150 * var(--u)); height: calc(150 * var(--u)); --kb: 32; }
@@ -95,7 +95,7 @@ body[data-race=Mantis] .kp::after { filter: drop-shadow(0 0 0.5px #ffc890); }
 .pbtn .cost { font-size: max(11px, calc(12 * var(--u))); z-index: 4; color: var(--warn); background: rgba(0,0,0,.72); border: 0; border-radius: 2px; right: 4px; top: 4px; }
 .pbtn .q { z-index: 4; color: var(--accent); }
 .pbtn .prog { z-index: 4; background: var(--accent); }
-.pbtn .clock { z-index: 1; }
+.pbtn .clock { display: none; } .pbtn .hm-cooldown { z-index: 1; display: none; } .pbtn.building .hm-cooldown { display: block; }
 .pbtn.race img { box-shadow: inset 0 0 0 2px var(--accent); }
 .btn.locked::after { z-index: 5; }
 #ageBtns .pbtn { border: 0; box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 25%, transparent); }
@@ -116,9 +116,7 @@ body[data-race=Mantis] .kp::after { filter: drop-shadow(0 0 0.5px #ffc890); }
 #alerts .alert.good { color: var(--accent-2); }
 #alert { display: none !important; }
 #thought { left: calc(14 * var(--u)); top: calc(106 * var(--u)); bottom: auto; width: calc(330 * var(--u)); font-size: 12px; background: rgba(20,8,8,.7); border-color: rgba(122,48,48,.6); max-height: 34vh; overflow: hidden; font-family: "Exo 2", sans-serif; font-weight: 500; }
-#ageBanner { display: none; position: fixed; left: 0; right: 0; top: 30%; z-index: 26; text-align: center; pointer-events: none; padding: 18px 0; background: linear-gradient(90deg, transparent, rgba(4,8,12,.82) 20%, rgba(4,8,12,.82) 80%, transparent); border-top: 1px solid var(--accent); border-bottom: 1px solid var(--accent); }
-#ageBanner b { font-size: clamp(26px, 4vw, 54px); color: var(--accent); text-transform: uppercase; }
-#ageBanner small { display: block; font-size: var(--fs-md); color: var(--text-dim); margin-top: 4px; }
+
 #toast { font-family: Rajdhani, sans-serif; top: calc(96 * var(--u)); }
 .touchonly { display: none; }
 /* compact desktop (<= 1600 wide): narrower selection panel, hide secondary text */
@@ -159,3 +157,8 @@ body[data-race=Mantis] .kp::after { filter: drop-shadow(0 0 0.5px #ffc890); }
   #sidebar { width: 100vw; max-height: 52vh; border-radius: 0; }
   #sidebar .grid { grid-template-columns: repeat(6, 1fr); }
 }
+
+/* Motion Designer kit (css/hud-motion.css) overrides for the in-game HUD */
+.hm-banner { z-index: 27; } .hm-banner h2 { font-size: clamp(26px, 4vw, 52px); }
+#tip.hm-tip { position: fixed; }
+#mmPings { overflow: visible; }

@@ -4,7 +4,8 @@ import { profile } from './profile.js';
 import { renderPortraits, BIO } from './portraits.js';
 import { RACES } from './races.js';
 import { MAP, heightAt, colorAt } from './terrain.js';
-import { HM } from './hud-motion.js';
+// Motion Designer's HUD motion kit (js/hud-motion.js, classic script -> window.HudMotion); no-ops if it failed to load
+const HMK = () => window.HudMotion || null;
 // 6e HUD: race kit (assets/ui), emblem per race (circle/diamond/shield/hexagon) on frames, minimap markers and rings
 export const KIT = { BlueAvian: 'avian', Reptilian: 'reptilian', Nordic: 'nordic', Mantis: 'mantis' };
 const KIT_ICON = { turret: r => ({ avian: '05_avian_turret_v2', reptilian: '07_reptilian_turret_v2', nordic: '09_nordic_turret_v2', mantis: '11_mantis_turret_v2' })[r],
@@ -26,33 +27,40 @@ export class UI {
     this.mm = $('minimap'); this.mctx = this.mm.getContext('2d'); this.t = 0; this.mmT = 0;
     $('renderer').textContent = g.rendererName;
     this.race = (g.slots[g.me] && g.slots[g.me].race) || 'BlueAvian'; this.kit = KIT[this.race] || 'avian';
-    document.body.dataset.race = this.race;
+    document.body.dataset.race = this.race; document.documentElement.dataset.race = this.kit; // kit tokens key off <html data-race="avian|reptilian|nordic|mantis">
     { const R = g.raceOf(g.me); $('raceName').textContent = R.name; $('emblem').src = `assets/ui/emblems/${this.kit}_64.png`; }
     this.scale(); addEventListener('resize', () => this.scale());
     this.bindTips(); this.hpSeen = new WeakMap(); this.atkT = -99; this.selKey = '';
     this.portraits = renderPortraits(g.renderer, g.me, t => t === 'tank' ? (g.tdefs[g.me].unit.tank.tier || 0) : 0);
-    this.makeBase(); this.makeButtons(); this.bindMinimap(); this.drawMinimap(); // draw once now: slow first frames (WebGL2 backend warm-up) left it blank
+    this.makeBase(); this.makeButtons(); this.bindMinimap(); this.drawMinimap();
+    { const K = HMK(); if (K) { K.hudBoot($('hud')).then(() => K.slideUpCommandCard($('sidebar'), { buttons: '.pbtn', cols: 6 })); } audio.play('hud_boot'); setTimeout(() => audio.play('minimap_scan'), 400); } // draw once now: slow first frames (WebGL2 backend warm-up) left it blank
   }
   resize() { this.ov.width = innerWidth; this.ov.height = innerHeight; }
   scale() { if (matchMedia('(max-width: 900px), (pointer: coarse)').matches) { document.documentElement.style.removeProperty('--s'); return; } document.documentElement.style.setProperty('--s', Math.max(0.62, Math.min(1.4, Math.min(innerHeight / 1080, innerWidth / 1920 * 1.12))).toFixed(3)); }
-  alert(text, kind = '', pos = null) { // HUD alert (slides in from the right) + alert_in sound; attack alerts ping the minimap
-    HM.alert($('alerts'), `<i class="ai"></i><span>${text}</span>`, kind); audio.play('alert_in');
-    if (pos) HM.ping($('mmPings'), (pos.x + MAP / 2) / MAP * 100, (pos.z + MAP / 2) / MAP * 100);
+  alert(text, kind = '', pos = null) { // HUD alert (kit: slides in from the right with snap, holds 2.5 s) + alert_in sound; attack alerts ping the minimap
+    const st = $('alerts'), a = document.createElement('div'); a.className = 'alert ' + kind; a.innerHTML = `<i class="ai"></i><span>${text}</span>`; st.prepend(a);
+    while (st.children.length > 4) st.lastChild.remove();
+    const K = HMK(); if (K) K.alert(a, { hold: 2500, remove: true }); else setTimeout(() => a.remove(), 3000);
+    audio.play('alert_in');
+    if (pos) { const box = $('mmPings'), W = box.clientWidth, H = box.clientHeight; if (K) K.pingMinimap((pos.x + MAP / 2) / MAP * W, (pos.z + MAP / 2) / MAP * H, box); audio.play('minimap_ping'); }
   }
+  denyPlace() { const K = HMK(), b = this.btns[this.g.placing]; if (K && b) K.denyShake(b.querySelector('.cost') || b); audio.play('place_deny'); }
   tipHTML(type) {
     const g = this.g, me = g.me, isU = !!UNIT[type], d = isU ? g.tdefs[me].unit[type] : g.bdef(me, type), bio = BIO[type] || {};
     const why = isU ? g.unitWhy(me, type) : g.reqWhy(me, type), short = g.teams[me].credits < d.cost;
     const st = isU ? [d.hp && `HP ${d.hp}`, d.dmg && `DMG ${Math.round(d.dmg)}`, d.range && `RNG ${d.range}`, d.speed && `SPD ${d.speed.toFixed(1)}`] : [d.hp && `HP ${d.hp}`, d.power && `Power ${d.power > 0 ? '+' : ''}${d.power}`, d.dmg && `DMG ${d.dmg}`];
-    return `<h3><span>${d.name}</span><span class="c">$${d.cost}</span></h3><div class="r">${bio.role || (isU ? 'Unit' : 'Structure')}${d.time ? ` · ${d.time}s` : ''}</div><p>${st.filter(Boolean).join(' · ')}</p>${bio.text ? `<p>${bio.text}</p>` : ''}${why ? `<div class="why">${why}</div>` : short ? `<div class="why">Needs $${d.cost}</div>` : ''}`;
+    return `<h3><span>${d.name}</span><span class="c">$${d.cost}</span></h3><div class="r">${bio.role || (isU ? 'Unit' : 'Structure')}${d.time ? ` · ${(+d.time).toFixed(d.time < 10 ? 1 : 0)}s` : ''}</div><p>${st.filter(Boolean).join(' · ')}</p>${bio.text ? `<p>${bio.text}</p>` : ''}${why ? `<div class="why">${why}</div>` : short ? `<div class="why">Needs $${d.cost}</div>` : ''}`;
   }
   bindTips() { // 250 ms hover delay (motion token), tooltip sound, credits only
     const tip = $('tip'); let tmr = 0, cur = null;
-    const hide = () => { clearTimeout(tmr); cur = null; HM.showTip(tip, false); };
+    const hide = () => { clearTimeout(tmr); cur = null; tip.classList.remove('is-open'); };
     document.addEventListener('pointerover', e => {
       const b = e.target.closest && e.target.closest('.pbtn'); if (e.pointerType === 'touch') return;
       if (!b) { if (cur) hide(); return; } if (b === cur) return; hide(); cur = b;
-      tmr = setTimeout(() => { if (cur !== b || !b.dataset.type) return; tip.innerHTML = this.tipHTML(b.dataset.type); const r = b.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
-        tip.style.left = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)) + 'px'; tip.style.top = Math.max(8, r.top - th - 8) + 'px'; HM.showTip(tip, true); audio.play('tooltip'); }, HM.tipDelay());
+      if (!b.dataset.type) return; tip.innerHTML = this.tipHTML(b.dataset.type); const r = b.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+      tip.style.left = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)) + 'px'; tip.style.top = Math.max(8, r.top - th - 8) + 'px';
+      tip.classList.add('is-open'); // kit: .hm-tip.is-open fades in after its own 250 ms delay
+      tmr = setTimeout(() => { if (cur === b) audio.play('tooltip'); }, 250);
     });
     document.addEventListener('pointerdown', hide, true);
   }
@@ -71,17 +79,19 @@ export class UI {
       const b = document.createElement('div'); b.className = 'btn pbtn order';
       const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = ki ? `assets/ui/icons/${ki}.png` : this.portraits[type];
       const img = src ? `<img src="${src}" alt="" draggable="false">` : ''; b.dataset.type = type; b.classList.add('hm-btn');
-      b.innerHTML = `${img}<div class="clock"></div><span class="name">${def.name}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
-      b.onclick = () => { const cost = (UNIT[type] ? this.g.tdefs[this.g.me].unit[type] : this.g.bdef(this.g.me, type)).cost; if (this.g.teams[this.g.me].credits < cost) HM.shake(b.querySelector('.cost')); onClick(); }; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
+      b.innerHTML = `${img}<div class="clock"></div><div class="hm-cooldown"></div><span class="name">${def.name}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
+      b.onclick = () => { const cost = (UNIT[type] ? this.g.tdefs[this.g.me].unit[type] : this.g.bdef(this.g.me, type)).cost; if (this.g.teams[this.g.me].credits < cost) { const K = HMK(); if (K) K.denyShake(b.querySelector('.cost')); audio.play('place_deny'); } onClick(); }; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
       if (UNIT[type] && UNIT[type].race) b.classList.add('race');
       $(parent).appendChild(b); this.btns[type] = b;
     };
     for (const t of [...LANDMARKS, 'wonder']) mk('ageBtns', t, BUILD[t], () => this.g.startPlacing(t));
     for (const t of this.bldTypes) mk('buildBtns', t, this.g.bdef(this.g.me, t), () => this.g.startPlacing(t));
     for (const t of this.unitTypes) mk('unitBtns', t, { ...UNIT[t], name: this.g.tdefs[this.g.me].unit[t].name }, () => this.g.command({ c: 'queue', type: t }), () => this.g.command({ c: 'cancel', type: t }));
-    for (const id of ['ageBtns', 'buildBtns', 'unitBtns']) HM.stagger($(id));
   }
-  onAge() { const a = AGES[this.g.teams[this.g.me].age || 0]; HM.banner($('ageBanner'), `<b>${a.name} Age</b><small>New units and structures unlocked</small>`); this.alert(`${a.name} Age reached`, 'good'); const n = this.btns.tank && this.btns.tank.querySelector('.name'); if (n) n.textContent = this.g.tdefs[this.g.me].unit.tank.name; }
+  onAge() { const a = AGES[this.g.teams[this.g.me].age || 0], K = HMK();
+    if (K) { K.ageBanner(`${a.name.toUpperCase()} AGE`, this.kit, { sub: 'New units and structures unlocked' }); K.slideUpCommandCard($('sidebar'), { buttons: '.pbtn', cols: 6 }); }
+    audio.play('age_slam'); setTimeout(() => audio.play('age_wipe'), 80 + 600 + 1800); // kit banner: track-in 80+600 ms, hold 1.8 s, then the wipe
+    this.alert(`${a.name} Age reached`, 'good'); const n = this.btns.tank && this.btns.tank.querySelector('.name'); if (n) n.textContent = this.g.tdefs[this.g.me].unit.tank.name; }
   bindMinimap() {
     const toWorld = e => { const r = this.mm.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * MAP - MAP / 2, z: (e.clientY - r.top) / r.height * MAP - MAP / 2 }; };
     let down = false;
@@ -100,8 +110,10 @@ export class UI {
     if (this.t < 0.15) return; this.t = 0;
     const me = g.me, tm = g.teams[me], pw = g.power(me);
     $('points').textContent = profile.data.points; $('mpts').textContent = g.matchPoints ? `(+${g.matchPoints})` : '';
-    { const cr = Math.floor(tm.credits), el = $('credits'); if (this.crLast === undefined) { this.crLast = cr; el.textContent = cr; el.dataset.v = cr; } else if (cr !== this.crLast) { const d = cr - this.crLast; this.crAcc = (this.crAcc || 0) + d; this.crLast = cr; HM.countUp(el, cr); }
-      this.crT = (this.crT || 0) + 0.15; if (this.crT > 0.6) { this.crT = 0; if (Math.abs(this.crAcc || 0) >= 25) HM.delta($('crDelta'), this.crAcc); this.crAcc = 0; } }
+    { // credits: kit countUp (400 ms, ease-out) + floating delta, batched every 0.6 s so harvester income doesn't spam
+      const cr = Math.floor(tm.credits), el = $('credits'); if (this.crShown === undefined) { this.crShown = cr; el.textContent = cr; }
+      this.crT = (this.crT || 0) + 0.15;
+      if (cr !== this.crShown && this.crT > 0.6) { this.crT = 0; const K = HMK(), d = cr - this.crShown; if (K) K.countUp(el, this.crShown, cr, { delta: Math.abs(d) >= 25, format: n => String(Math.round(n)) }); else el.textContent = cr; if (d >= 25 && d < 400) audio.play('harvest_chime'); this.crShown = cr; } }
     $('power').textContent = `${pw.prod - pw.use} (${pw.prod}/${pw.use})`; $('power').style.color = pw.prod >= pw.use ? '#7f7' : '#f66';
     const s = Math.floor(g.time); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     const cy = !!g.getCY(me);
@@ -125,7 +137,9 @@ export class UI {
       const def = g.tdefs[me].unit[t], b = this.btns[t], q = tm.queues[def.from];
       const why = g.unitWhy(me, t); b.classList.toggle('dis', !!why || tm.credits < def.cost); b.classList.toggle('locked', why.endsWith('Age'));
       const n = q.filter(i => i.type === t).length; b.querySelector('.q').textContent = n ? n : '';
-      const f = q.length && q[0].type === t ? Math.min(1, q[0].t / def.time) : 0; b.querySelector('.prog').style.width = f * 100 + '%'; b.querySelector('.clock').style.height = f ? (100 - f * 100) + '%' : '0'; b.classList.toggle('building', !!f);
+      const f = q.length && q[0].type === t ? Math.min(1, q[0].t / def.time) : 0; b.querySelector('.prog').style.width = f * 100 + '%'; b.querySelector('.hm-cooldown').style.setProperty('--cd-angle', (f * 360) + 'deg');
+      if (b._f > 0.8 && (f < b._f - 0.5 || !f)) { b.querySelector('.hm-cooldown').animate([{ boxShadow: 'inset 0 0 0 40px var(--acc)', opacity: .9 }, { opacity: 0 }], { duration: 34 }); audio.play('cooldown_ready'); } // kit cooldown-ready 1-frame flash (progress is game-time driven, so the sweep is set here rather than by HudMotion.cooldown's timer)
+      b._f = f; b.classList.toggle('building', !!f);
     }
     // base under attack: any of my buildings lost HP (works on guests too: HP arrives in snapshots)
     for (const b of g.entities) { if (b.dead || b.team !== me || !b.isBuilding) continue; const was = this.hpSeen.get(b); this.hpSeen.set(b, b.hp);
@@ -148,10 +162,9 @@ export class UI {
     }
     const key = sel.map(e => e.id).join(',');
     if (key !== this.selKey) { // selection change: card sound + slide up 12px / fade (hud-motion)
-      if (sel.length) { audio.play('card'); if (!this.selKey) sp.classList.remove('hm-out'); else HM.replay(sp); } else sp.classList.add('hm-out');
+      if (sel.length) { audio.play('card'); sp.classList.remove('is-hidden'); const K = HMK(); if (K) K.slideUpCommandCard(sp, { buttons: '.mu', cols: 8 }); } else sp.classList.add('is-hidden');
       this.selKey = key;
     }
-    sp.classList.toggle('empty', !sel.length);
     if (html) $('selinfo').innerHTML = html;
     $('thoughtBody').innerHTML = (g.slots.length > 2 ? g.slots.map((s, i) => `<span style="color:${TEAM_CSS[i]}">■ ${s.name}${g.teams[i].alive ? '' : ' ✖'}</span>`).join(' ') + '<br>' : '') + (g.commander.thoughtHTML || '');
   }
