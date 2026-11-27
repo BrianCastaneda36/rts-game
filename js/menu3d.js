@@ -18,7 +18,7 @@ export class MenuScene {
     this.cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 400);
     this.C = new THREE.Vector3(-46, 0, 46); this.C.y = heightAt(this.C.x, this.C.z); // a base clearing near the map corner
     glbReady.then(() => this.populate()).catch(() => {});
-    this.onResize = () => { this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); this.r.setSize(innerWidth, innerHeight); };
+    this.onResize = () => { this.cam.aspect = innerWidth / innerHeight; this.r.setSize(innerWidth, innerHeight); this.frameT = 0; };
     addEventListener('resize', this.onResize); this.onResize();
     this.r.setAnimationLoop(() => this.frame());
   }
@@ -44,12 +44,27 @@ export class MenuScene {
     });
     this.place('queen', -6, 13, 2.4, 0xff8a2a);
   }
+  // keep the centrepiece in the free band above the race cards (never behind the cards or the panel): a view offset moves
+  // the orbit centre to the middle of that band; the camera pulls back when the band is short
+  framing() {
+    const W = innerWidth, H = innerHeight, rc = document.getElementById('raceCards');
+    let px = W / 2, py = H / 2, band = H;
+    if (rc && rc.offsetParent !== null) {
+      const r = rc.getBoundingClientRect();
+      px = Math.max(0, Math.min(W, (r.left + r.right) / 2)); // over the cards' column (the panel sits to the right in landscape)
+      band = Math.max(80, r.top); py = band / 2;
+    }
+    this.cam.setViewOffset(W, H, W / 2 - px, H / 2 - py, W, H); this.cam.updateProjectionMatrix();
+    this.dist = 46 * Math.min(2.2, Math.max(1, 0.45 * H / band)); this.lookY = 3;
+    this.fp = [Math.round(px), Math.round(py), Math.round(band)];
+  }
   frame() {
     if (!this.alive) return;
+    if ((this.frameT = (this.frameT || 0) - 1) <= 0) { this.framing(); this.frameT = 30; } // layout can shift (fonts, modal, rotation)
     const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (!this.reduce) this.t += dt;
     if (this.mixers && !this.reduce) for (const m of this.mixers) m.update(dt);
-    const a = 0.9 + this.t * ORBIT, R = 46, c = this.C;
-    this.cam.position.set(c.x + Math.cos(a) * R, c.y + 20, c.z + Math.sin(a) * R); this.cam.lookAt(c.x, c.y + 3, c.z);
+    const a = 0.9 + this.t * ORBIT, R = this.dist || 46, c = this.C;
+    this.cam.position.set(c.x + Math.cos(a) * R, c.y + R * 0.43, c.z + Math.sin(a) * R); this.cam.lookAt(c.x, c.y + 3, c.z);
     this.r.render(this.scene, this.cam);
     if (++this.frames === 2) document.body.classList.add('menu3d-live'); // hero image fallback fades out after a real frame
   }

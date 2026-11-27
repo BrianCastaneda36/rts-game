@@ -9,7 +9,7 @@ body.menu3d-live #menuHero { background-image: none; background-color: transpare
 .menu-card h1 { font-family: Orbitron, sans-serif; font-weight: 800; }
 .menu-race .race-sel-l { display: none; }
 #raceInfo { font-family: "Exo 2", sans-serif; font-size: 14px; min-height: 3.6em; }
-#raceCards { --cw: min(calc((100vw - 560px) / 4 - 14px), calc(56vh * 2 / 3), 270px); display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; justify-content: center; max-width: calc(var(--cw) * 4 + 60px); margin: auto 0; }
+#raceCards { --cw: min(calc((100vw - 560px) / 4 - 14px), calc(46vh * 2 / 3), 270px); align-self: flex-end; margin-bottom: 4vh !important; display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; justify-content: center; max-width: calc(var(--cw) * 4 + 60px); margin: auto 0; }
 .race-card { --acc: #2fb8ff; position: relative; width: var(--cw); aspect-ratio: 2 / 3; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 10px;
   opacity: 0; transform: translateY(12px);
   transition: transform var(--t-base) var(--ease-out), opacity var(--t-base) var(--ease-out), filter var(--t-base) var(--ease-out); }
@@ -31,7 +31,8 @@ body.menu3d-live #menuHero { background-image: none; background-color: transpare
 #menu { transition: opacity var(--t-base) var(--ease-out), transform var(--t-base) var(--ease-out); }
 #menu.hidden { display: flex !important; opacity: 0; transform: translateY(8px); pointer-events: none; visibility: hidden; transition: opacity calc(var(--t-base) * .7) var(--ease-in), transform calc(var(--t-base) * .7) var(--ease-in), visibility 0s linear calc(var(--t-base) * .7); }
 @media (max-width: 900px), (orientation: portrait) {
-  #menu { flex-direction: column; align-items: center; justify-content: flex-start; }
+  #menu { flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 30vh; } /* the 3D centrepiece shows in the band above the cards */
+  #raceCards { align-self: center; margin-bottom: 0 !important; }
   #raceCards { --cw: min(calc((100vw - 64px) / 4), 160px); gap: 8px; margin: 0; }
   .rc-random { padding: 6px 14px; font-size: 12px; }
 }

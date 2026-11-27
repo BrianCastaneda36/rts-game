@@ -31,7 +31,7 @@ async function boot() {
   document.getElementById('view').appendChild(renderer.domElement);
   document.getElementById('loading').remove();
   let menu3d = null; // 6f live hero scene behind the menu (?menu3d=0 keeps the static hero image)
-  if (!/[?&]menu3d=0\b/.test(location.search)) try { menu3d = new MenuScene(renderer, glbReady); } catch (e) { console.warn('[menu3d] fallback to the hero image:', e); }
+  if (!/[?&]menu3d=0\b/.test(location.search)) try { menu3d = window.__m3 = new MenuScene(renderer, glbReady); } catch (e) { console.warn('[menu3d] fallback to the hero image:', e); }
   const startGame = async (opts) => {
     if (menu3d) { menu3d.dispose(); menu3d = null; }
     if (opts.mode === 'sp') { // opening cinematic, then the chosen race's intro (each skippable with Skip / Esc / tap)
