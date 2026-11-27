@@ -68,6 +68,11 @@ export function pbr(key) {
     red: { color: 0xff2a10, emissive: 0xff2010, emissiveIntensity: 2, roughness: 0.4 },
     greenL: { color: 0x30ff60, emissive: 0x30ff60, emissiveIntensity: 2, roughness: 0.4 },
     sand: { color: 0xa89466, roughness: 1 },
+    cyanL: { color: 0x40e8ff, emissive: 0x40e8ff, emissiveIntensity: 2.5, roughness: 0.3 },
+    plasmaL: { color: 0xff60ff, emissive: 0xe040ff, emissiveIntensity: 3, roughness: 0.3 },
+    iceL: { color: 0xaef4ff, emissive: 0x50c8ff, emissiveIntensity: 1.5, roughness: 0.1, metalness: 0.2 },
+    glassC: { color: 0x7fd8ff, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.55 },
+    hull: { color: 0xd8dce2, map: mt.map, normalMap: mt.normal, roughness: 0.35, metalness: 0.75 },
     ore: { color: 0xffc23a, emissive: 0xff9a10, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.3, flatShading: true },
   };
   if (key === 'glow') return (P[key] = new THREE.MeshBasicMaterial({ map: flareTex(), color: 0xffb030, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
@@ -207,6 +212,32 @@ function harvester(g, root, T) {
 }
 
 // ---------- buildings ----------
+function cryoKit(g, root) {
+  const ud = root.userData, tgt = ud.body || root;
+  const pack = part(g.cyl, pbr('iceL'), 0.22, 0.6, 0.22, 0, 1.1, -0.32, tgt); pack.castShadow = false;
+  part(g.cyl, pbr('steel'), 0.25, 0.08, 0.25, 0, 1.42, -0.32, tgt);
+}
+function plasmaKit(g, root) {
+  const ud = root.userData, tur = ud.turret, barrel = ud.barrel;
+  if (barrel) for (let i = 0; i < 4; i++) part(g.torus, pbr('plasmaL'), 0.35, 0.35, 0.6, 0, 0, 0.4 + i * 0.35, barrel);
+  if (tur) { part(g.sph, pbr('plasmaL'), 0.45, 0.45, 0.45, 0, 0.55, -0.75, tur); part(g.cyl8, pbr('steel'), 0.6, 0.12, 0.6, 0, 0.45, -0.75, tur); }
+}
+function ship(g, root, T) {
+  const ud = root.userData, H = pbr('hull'), D = pbr('dark');
+  const body = grp(root, 0, 1.4, 0); ud.body = body;
+  part(g.cyl, H, 1.2, 4.4, 1.2, 0, 0.6, 0, body, Math.PI / 2);
+  part(g.cone, H, 1.2, 1.6, 1.2, 0, 0.6, 2.9, body, Math.PI / 2, Math.PI / 4);
+  part(g.hemi, pbr('glassC'), 0.8, 0.6, 1.2, 0, 1.0, 1.4, body);
+  for (const sx of [-1, 1]) {
+    part(g.box, T, 2.4, 0.12, 1.6, sx * 1.6, 0.4, -0.8, body, 0, 0, sx * -0.12);
+    part(g.cyl, D, 0.6, 1.4, 0.6, sx * 2.6, 0.3, -1.0, body, Math.PI / 2);
+    const fl = part(g.sph, pbr('cyanL'), 0.5, 0.5, 0.3, sx * 2.6, 0.3, -1.75, body); fl.castShadow = false;
+    part(g.cyl8, D, 0.08, 1.3, 0.08, sx * 0.8, -0.35, 1.2, body); part(g.cyl8, D, 0.08, 1.3, 0.08, sx * 0.8, -0.35, -1.4, body);
+  }
+  part(g.box, T, 0.12, 1.2, 1.2, 0, 1.4, -1.6, body);
+  const eng = part(g.sph, pbr('cyanL'), 0.9, 0.9, 0.4, 0, 0.6, -2.25, body); eng.castShadow = false;
+  ud.animate = (dt, st) => { body.position.y = 1.4 + Math.sin(st.t * 2) * 0.15; eng.scale.setScalar(0.85 + Math.random() * 0.25); };
+}
 function windows(g, parent, w, h, x, y, z, ry = 0) { return part(g.box, pbr('window'), w, h, 0.04, x, y, z, parent, 0, ry); }
 function pipe(g, parent, x, y, z, len, rx = 0, rz = 0, r = 0.14) { return part(g.cyl, pbr('steel'), r, len, r, x, y, z, parent, rx, 0, rz); }
 function pad(g, parent, w, d) {
@@ -300,6 +331,35 @@ function building(type, g, root, T) {
       part(g.box, D, 0.9, 1.3, 1.2, 3.5, 0.95, -1.5, root);
       ud.blink.push(part(g.sph, pbr('red'), 0.12, 0.12, 0.12, 3.1, 3.4, 2.2, root));
       break; }
+    case 'spaceport': {
+      pad(g, root, 8, 8);
+      part(g.cyl, C, 6.4, 0.5, 6.4, 0, 0.35, 0, root); part(g.torus, pbr('hazard'), 6.0, 6.0, 1.2, 0, 0.62, 0, root, Math.PI / 2);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ud.blink.push(part(g.sph, pbr(i % 2 ? 'red' : 'greenL'), 0.16, 0.16, 0.16, Math.cos(a) * 3.1, 0.72, Math.sin(a) * 3.1, root)); }
+      const tower = grp(root, -3.0, 0, -3.0); part(g.box, S, 0.9, 7.0, 0.9, 0, 3.5, 0, tower); for (let i = 0; i < 6; i++) part(g.box, D, 1.0, 0.08, 1.0, 0, 0.8 + i * 1.1, 0, tower);
+      part(g.box, T, 2.4, 0.3, 0.5, 1.0, 6.2, 0, tower); part(g.box, T, 0.5, 0.3, 2.4, 0, 5.2, 1.0, tower);
+      part(g.box, C, 3.0, 2.2, 2.4, 2.4, 1.6, -2.6, root); part(g.box, T, 3.1, 0.3, 2.5, 2.4, 2.85, -2.6, root); windows(g, root, 2.4, 0.5, 2.4, 2.0, -1.38);
+      const dishG = grp(root, 2.4, 3.3, -2.6); part(g.dish, S, 0.9, 0.9, 0.9, 0, 0.3, 0, dishG, -Math.PI / 2 + 0.5).material = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.3, metalness: 0.7, side: THREE.DoubleSide }); ud.spin.push({ o: dishG, ax: 'y', s: 0.8 });
+      for (const [x, z] of [[3.3, 2.6], [-3.3, 2.6]]) { part(g.cyl, pbr('steel'), 0.9, 1.8, 0.9, x, 1.1, z, root); part(g.hemi, pbr('steel'), 0.9, 0.5, 0.9, x, 2.0, z, root); }
+      const beacon = part(g.sph, pbr('cyanL'), 0.25, 0.25, 0.25, -3.0, 7.2, -3.0, root); ud.blink.push(beacon);
+      break; }
+    case 'outpost': {
+      pad(g, root, 6, 6);
+      part(g.hemi, pbr('steel'), 3.6, 2.6, 3.6, 0, 0.3, 0, root); part(g.torus, T, 3.5, 3.5, 1.5, 0, 0.4, 0, root, Math.PI / 2);
+      part(g.hemi, pbr('glassC'), 1.6, 1.4, 1.6, 0, 1.6, 0, root);
+      for (const a of [0, 2.1, 4.2]) { part(g.box, pbr('concrete'), 1.5, 1.0, 1.0, Math.cos(a) * 2.2, 0.8, Math.sin(a) * 2.2, root, 0, -a); }
+      part(g.cyl8, D, 0.08, 3.2, 0.08, 2.0, 2.0, -1.4, root); const flag = grp(root, 2.0, 3.2, -1.4); part(g.box, T, 0.02, 0.5, 0.9, 0, 0, 0.45, flag); ud.flag = flag;
+      const ant = grp(root, -1.8, 1.4, 1.6); part(g.dish, S, 0.6, 0.6, 0.6, 0, 0.3, 0, ant, -0.9).material = new THREE.MeshStandardMaterial({ color: 0xd0d4d8, roughness: 0.3, metalness: 0.6, side: THREE.DoubleSide }); ud.spin.push({ o: ant, ax: 'y', s: 0.6 });
+      for (const a of [1, 3.2, 5.3]) ud.blink.push(part(g.sph, pbr('cyanL'), 0.12, 0.12, 0.12, Math.cos(a) * 2.6, 0.9, Math.sin(a) * 2.6, root));
+      break; }
+    case 'turret': {
+      part(g.cyl8, C, 2.4, 1.0, 2.4, 0, 0.5, 0, root); part(g.cyl8, D, 2.0, 0.2, 2.0, 0, 1.1, 0, root);
+      const tur = grp(root, 0, 1.2, 0); ud.turret = tur;
+      part(g.cyl8, T, 1.4, 0.7, 1.4, 0, 0.35, 0, tur); part(g.box, D, 1.0, 0.5, 0.8, 0, 0.4, -0.7, tur);
+      const barrel = grp(tur, 0, 0.45, 0.5); ud.barrel = barrel;
+      for (const sx of [-0.22, 0.22]) part(g.cyl, pbr('gun'), 0.16, 1.6, 0.16, sx, 0, 0.8, barrel, Math.PI / 2);
+      ud.muzzle = grp(barrel, 0, 0, 1.7);
+      ud.blink.push(part(g.sph, pbr('red'), 0.1, 0.1, 0.1, 0, 0.8, -0.9, tur));
+      break; }
   }
   ud.animate = (dt, st) => {
     const e = st.e, on = !e || !e.constructing;
@@ -316,6 +376,9 @@ export function makeMesh(type, team, r = 1, tier = 0) {
     case 'tank': tank(g, root, T, tier); break;
     case 'rifle': case 'rocket': soldier(g, root, pbr('team' + team), type === 'rocket'); break;
     case 'harvester': harvester(g, root, pbr('team' + team)); break;
+    case 'cryo': soldier(g, root, pbr('team' + team), false); cryoKit(g, root); break;
+    case 'ptank': tank(g, root, T, 2); plasmaKit(g, root); break;
+    case 'ship': ship(g, root, pbr('team' + team)); break;
     default: building(type, g, root, T);
   }
   const ring = new THREE.Mesh(g.ring, mat(0x55ff55, true));
@@ -324,11 +387,18 @@ export function makeMesh(type, team, r = 1, tier = 0) {
   return root;
 }
 let GLOWG = null;
-export function makeOre(i) {
+const OREM = {};
+export function makeOre(i, spec) {
   const g = geo(), o = new THREE.Group();
-  const m = new THREE.Mesh(g.crystal[i % g.crystal.length], pbr('ore')); m.castShadow = true; m.scale.setScalar(0.9 + (i % 5) * 0.12); o.add(m);
+  let om = pbr('ore'), gm = pbr('glow');
+  if (spec) {
+    const k = spec.color + ':' + spec.em;
+    if (!OREM[k]) { om = pbr('ore').clone(); om.color.setHex(spec.color); om.emissive.setHex(spec.em); gm = pbr('glow').clone(); gm.color.setHex(spec.em); OREM[k] = [om, gm]; }
+    [om, gm] = OREM[k];
+  }
+  const m = new THREE.Mesh(g.crystal[i % g.crystal.length], om); m.castShadow = true; m.scale.setScalar(0.9 + (i % 5) * 0.12); o.add(m);
   GLOWG = GLOWG || new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2);
-  const glow = new THREE.Mesh(GLOWG, pbr('glow')); glow.position.y = 0.08; o.add(glow);
+  const glow = new THREE.Mesh(GLOWG, gm); glow.position.y = 0.08; o.add(glow);
   return o;
 }
 export function makeGhost(type) {

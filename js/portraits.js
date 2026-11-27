@@ -13,11 +13,17 @@ export const BIO = {
   rifle: { role: 'Anti-infantry', text: 'Cheap, fast and plentiful. Shreds soft targets, plinks off armour.' },
   rocket: { role: 'Anti-armour', text: 'Shoulder-launched rockets that punch through tanks and buildings.' },
   tank: { role: 'Main battle tank', text: 'Tracked armour with a high-velocity cannon. Evolves to Mk II / Mk III.' },
-  harvester: { role: 'Resource gathering', text: 'Armoured ore scoop. Protect it - it is your income.' },
+  harvester: { role: 'Resource gathering', text: 'Armoured ore scoop. Protect it - it is your income. Off-world it mines the local resource.' },
+  spaceport: { role: 'Space travel', text: 'Launch pad, control tower and fuel domes. Builds the Spaceships that carry your army to other worlds.' },
+  outpost: { role: 'Colony / off-world refinery', text: 'Pressurised colony dome. Founded next to your landed ship; refines local resources, ships cargo home and claims the planet.' },
+  turret: { role: 'Static defence', text: 'Twin-barrel automated cannon forged from rare metals. Guards colonies and home bases alike.' },
+  cryo: { role: 'Elite infantry', text: 'Cryo-rifle troopers with ice-crystal coolant packs. Freezing bolts shred infantry and chill armour.' },
+  ptank: { role: 'Heavy assault', text: 'Plasma-coil siege tank fed by Vulcara gas. Devastating against vehicles and fortifications.' },
+  ship: { role: 'Interplanetary transport', text: 'Fusion-drive lander. Carries up to ten troops through hyperspace to any planet on the star map.' },
 };
 
 export function renderPortraits(renderer, team, tierOf = () => 0, size = 160) {
-  const out = {}, types = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester'];
+  const out = {}, types = ['cy', 'power', 'refinery', 'barracks', 'factory', 'spaceport', 'turret', 'outpost', 'rifle', 'rocket', 'tank', 'harvester', 'cryo', 'ptank', 'ship'];
   const prevSize = new THREE.Vector2(); renderer.getSize(prevSize); const prevPR = renderer.getPixelRatio();
   const prevClear = new THREE.Color(); renderer.getClearColor(prevClear); const prevAlpha = renderer.getClearAlpha();
   const scene = new THREE.Scene(); scene.environment = skyEnv();

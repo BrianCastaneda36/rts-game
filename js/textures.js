@@ -165,3 +165,50 @@ export function skyEnv() {
   const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
   return (C.sky = t);
 }
+// Per-planet sky panorama (equirectangular): gradient, sun glow, fbm clouds, stars, moon, rings, aurora.
+export function planetSky(i, P) {
+  const key = 'sky' + i; if (C[key]) return C[key];
+  const S = P.sky, W = 2048, H = 1024, c = canvas(W, H), x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, S.top); g.addColorStop(0.32, S.mid); g.addColorStop(0.49, S.hor); g.addColorStop(0.52, S.ground); g.addColorStop(1, S.ground);
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  if (S.stars) { // stars fade toward the horizon
+    for (let k = 0; k < 2600 * S.stars; k++) {
+      const sx = hash2(k, 1, 300 + i) * W, sy = Math.pow(hash2(k, 2, 300 + i), 1.6) * H * 0.46, b = hash2(k, 3, 300 + i);
+      x.globalAlpha = (1 - sy / (H * 0.48)) * (0.35 + b * 0.65); x.fillStyle = b > 0.93 ? '#ffe6c0' : b > 0.86 ? '#c0d8ff' : '#ffffff';
+      const r = b > 0.97 ? 1.6 : b > 0.8 ? 1.1 : 0.7; x.fillRect(sx, sy, r, r);
+    }
+    x.globalAlpha = 1;
+  }
+  if (S.aurora) for (let b = 0; b < 3; b++) {
+    x.globalCompositeOperation = 'lighter';
+    for (let px = 0; px < W; px += 3) {
+      const y0 = H * (0.16 + b * 0.05) + Math.sin(px / W * Math.PI * (4 + b) + b) * 40 + tfbm(px / 64, b, 32, 3, 500) * 60, hgt = 60 + tfbm(px / 40, b + 5, 51.2, 3, 501) * 90;
+      const ag = x.createLinearGradient(0, y0, 0, y0 + hgt); ag.addColorStop(0, 'rgba(80,255,170,0)'); ag.addColorStop(0.6, `rgba(${b === 1 ? '140,90,255' : '60,255,160'},0.10)`); ag.addColorStop(1, 'rgba(60,255,160,0)');
+      x.fillStyle = ag; x.fillRect(px, y0, 3, hgt);
+    }
+    x.globalCompositeOperation = 'source-over';
+  }
+  // sun
+  const sx = W * 0.62, sy = H * 0.2, sg = x.createRadialGradient(sx, sy, 0, sx, sy, 160);
+  sg.addColorStop(0, S.sun); sg.addColorStop(0.08, S.sun); sg.addColorStop(0.25, 'rgba(255,240,210,0.35)'); sg.addColorStop(1, 'rgba(255,240,210,0)');
+  x.fillStyle = sg; x.fillRect(sx - 160, sy - 160, 320, 320);
+  if (S.moon) { const mx = W * 0.25, my = H * 0.16, mr = 34; const mg = x.createRadialGradient(mx - 10, my - 10, 4, mx, my, mr); mg.addColorStop(0, '#f4f0ea'); mg.addColorStop(1, '#8a8a92'); x.fillStyle = mg; x.beginPath(); x.arc(mx, my, mr, 0, 7); x.fill(); x.fillStyle = 'rgba(90,90,100,0.35)'; for (let k = 0; k < 7; k++) { x.beginPath(); x.arc(mx + (hash2(k, 1, 9) - 0.5) * 40, my + (hash2(k, 2, 9) - 0.5) * 40, 3 + hash2(k, 3, 9) * 6, 0, 7); x.fill(); } }
+  if (S.ring) { // giant ringed gas planet low in the sky
+    const px = W * 0.3, py = H * 0.3, pr = 120; const pg = x.createRadialGradient(px - 40, py - 40, 10, px, py, pr); pg.addColorStop(0, '#e8a070'); pg.addColorStop(1, '#5a2010');
+    x.save(); x.translate(px, py); x.rotate(-0.25); x.strokeStyle = 'rgba(255,200,160,0.35)'; for (let k = 0; k < 10; k++) { x.lineWidth = 2 + (k % 3); x.beginPath(); x.ellipse(0, 0, pr * 1.9 + k * 6, pr * 0.35 + k * 1.2, 0, Math.PI, Math.PI * 2); x.stroke(); } x.restore();
+    x.fillStyle = pg; x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill();
+    x.save(); x.translate(px, py); x.rotate(-0.25); x.strokeStyle = 'rgba(255,210,170,0.45)'; for (let k = 0; k < 10; k++) { x.lineWidth = 2 + (k % 3); x.beginPath(); x.ellipse(0, 0, pr * 1.9 + k * 6, pr * 0.35 + k * 1.2, 0, 0, Math.PI); x.stroke(); } x.restore();
+  }
+  if (S.clouds) { // fbm cloud layer, denser near the horizon
+    const img = x.getImageData(0, 0, W, H / 2), d = img.data, cc = S.ash ? [70, 50, 45] : [255, 255, 255];
+    for (let y = 0; y < H / 2; y += 1) for (let px = 0; px < W; px += 1) {
+      const v = y / (H / 2), n = tfbm(px / 128, y / (48 + v * 40), 16, 5, 600 + i), a = Math.max(0, n - (0.62 - S.clouds * 0.18)) * 3 * S.clouds * (0.3 + v * 0.9);
+      if (a <= 0) continue; const k = (y * W + px) * 4, aa = Math.min(0.92, a), sh = 0.75 + 0.25 * (1 - n);
+      d[k] = d[k] * (1 - aa) + cc[0] * sh * aa; d[k + 1] = d[k + 1] * (1 - aa) + cc[1] * sh * aa; d[k + 2] = d[k + 2] * (1 - aa) + cc[2] * sh * aa;
+    }
+    x.putImageData(img, 0, 0);
+  }
+  const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  return (C[key] = t);
+}

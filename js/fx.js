@@ -69,6 +69,12 @@ export class FX {
   }
   // weapon-specific impact: sparks, dust, small decal, armour-penetration flash on vehicles
   impact(pos, weapon, armor) {
+    if (weapon === 'cryo') {
+      for (let i = 0; i < 10; i++) this.spawn(true, pos, { vel: v3(rr(4), 1 + Math.random() * 3, rr(4)), life: 0.45, s0: 0.35, s1: 0.05, c0: 0xe8ffff, c1: 0x40c8ff, grav: 6, drag: 1 });
+      this.spawn(false, pos, { vel: v3(0, 0.6, 0), life: 1.2, s0: 0.6, s1: 2.0, a: 0.5, c0: 0xdff8ff, c1: 0xa8e0ff });
+      this.flash(pos, 4, 0.12, 0x80e0ff); return;
+    }
+    if (weapon === 'plasma') { this.flash(pos, 8, 0.25, 0xff50ff); for (let i = 0; i < 12; i++) this.spawn(true, pos, { vel: v3(rr(6), Math.random() * 5, rr(6)), life: 0.5, s0: 0.8, s1: 0.1, c0: 0xffd0ff, c1: 0xb020ff, drag: 2 }); }
     if (weapon === 'bullet') {
       for (let i = 0; i < 4; i++) this.spawn(true, pos, { vel: v3(rr(5), 1 + Math.random() * 4, rr(5)), life: 0.25, s0: 0.12, s1: 0.03, c0: 0xffffd0, c1: 0xffa040, grav: 15, drag: 0.5 });
       if (armor === 'veh' || armor === 'bld') this.spawn(true, pos, { life: 0.05, s0: 0.6, c0: 0xffffff, c1: 0xffd080 });
@@ -108,7 +114,7 @@ export class FX {
     if (kind === 'bld') { for (let i = 0; i < 6; i++) this.pending.push({ t: 0.25 + i * 0.35 + Math.random() * 0.2, pos: v3(mesh.position.x + rr(e.r), mesh.position.y + 1 + Math.random() * 2, mesh.position.z + rr(e.r)), size: 1 + Math.random() * 1.2 }); mesh.traverse(o => { if (o.isMesh && Math.random() < 0.5) o.material = this.charred; }); }
     this.wrecks.push(w); if (this.wrecks.length > 40) this.removeWreck(this.wrecks[0]);
   }
-  removeWreck(w) { this.scene.remove(w.mesh); this.wrecks.splice(this.wrecks.indexOf(w), 1); }
+  removeWreck(w) { w.mesh.removeFromParent(); this.wrecks.splice(this.wrecks.indexOf(w), 1); }
   hitFlash(mesh) { mesh.userData.flashT = 0.07; }
   explosion(pos, size, opt = {}) {
     const n = Math.min(26, 6 + size * 6 | 0);

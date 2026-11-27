@@ -6,8 +6,8 @@ const off = (p, a, b) => { const ang = Math.random() * Math.PI * 2, r = a + Math
 
 export function scoreActions(g, u) {
   const t = u.traits, hp = u.hp / u.maxHp, enemy = ~u.team;
-  const friends = g.countNear(u.pos, 16, u.team), enemies = g.countNear(u.pos, 16, enemy);
-  const base = g.basePos(u.team), dBase = Math.hypot(u.pos.x - base.x, u.pos.z - base.z);
+  const friends = g.countNear(u.pos, 16, u.team, false, u.pl), enemies = g.countNear(u.pos, 16, enemy, false, u.pl);
+  const base = g.basePosOn(u.team, u.pl), dBase = Math.hypot(u.pos.x - base.x, u.pos.z - base.z);
   const threat = g.threatNear(u.team), credits = g.teams[u.team].credits;
   return {
     ctx: { hp, friends, enemies, dBase, threat, base },
@@ -23,7 +23,7 @@ export function scoreActions(g, u) {
 export function decideUnit(g, u) {
   if (u.type === 'harvester') {
     if (u.hp / u.maxHp < 0.5 && g.time - (u.lastHit || -99) < 3 && Math.random() < u.traits.caution) {
-      const b = g.basePos(u.team); u.moveTo = off(b, 6, 10); u.moveSet = g.time; u.mood = 'fleeing to base';
+      const b = g.basePosOn(u.team, u.pl); u.moveTo = off(b, 6, 10); u.moveSet = g.time; u.mood = 'fleeing to base';
     }
     return;
   }
@@ -45,7 +45,7 @@ export function decideUnit(g, u) {
       break;
     case 'escort': {
       if (u.wave) break;
-      const hs = g.units(u.team).filter(h => h.type === 'harvester');
+      const hs = g.units(u.team).filter(h => h.type === 'harvester' && h.pl === u.pl);
       if (hs.length) { const h = hs[Math.floor(Math.random() * hs.length)]; u.moveTo = off(h.pos, 3, 6); u.moveSet = g.time; u.attackMove = true; u.mood = 'escorting harvester'; }
       break;
     }

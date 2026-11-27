@@ -1,10 +1,10 @@
 // Real-time multiplayer over WebRTC via PeerJS (public PeerJS cloud signalling).
 // Host-authoritative: the host simulates everything and broadcasts snapshots ~10x/s; clients send commands.
 const PEERJS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
-const PREFIX = 'irondom-v1-';
+const PREFIX = 'irondom-v3-';
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const makeCode = () => Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
-export const TYPES = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester'];
+export const TYPES = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'spaceport', 'turret', 'outpost', 'cryo', 'ptank', 'ship'];
 const HST = ['toOre', 'harvest', 'toRef', 'unload'];
 
 async function loadPeer() {
@@ -71,10 +71,10 @@ export class Net {
   }
   snapshot(g) {
     const r2 = v => Math.round(v * 100) / 100;
-    const e = g.entities.filter(x => !x.dead).map(x => [x.id, TYPES.indexOf(x.type), x.team, r2(x.pos.x), r2(x.pos.z), r2(x.mesh.rotation.y), Math.round(x.hp), x.isBuilding ? (x.constructing ? r2(x.progress) : -1) : Math.round(x.cargo || 0), x.isBuilding ? 0 : HST.indexOf(x.hstate)]);
-    const teams = g.teams.map(t => [Math.floor(t.credits), t.alive ? 1 : 0, Math.floor(t.earned), ['barracks', 'factory'].map(k => t.queues[k].map(q => [q.type, r2(q.t)]))]);
+    const e = g.entities.filter(x => !x.dead).map(x => [x.id, TYPES.indexOf(x.type), x.team, r2(x.pos.x), r2(x.pos.z), r2(x.mesh.rotation.y), Math.round(x.hp), x.isBuilding ? (x.constructing ? r2(x.progress) : -1) : Math.round(x.cargo || 0), x.isBuilding ? 0 : HST.indexOf(x.hstate), x.pl]);
+    const teams = g.teams.map(t => [Math.floor(t.credits), t.alive ? 1 : 0, Math.floor(t.earned), ['barracks', 'factory', 'spaceport'].map(k => t.queues[k].map(q => [q.type, r2(q.t)])), [Math.floor(t.res.ice), Math.floor(t.res.plasma), Math.floor(t.res.metals)]]);
     const ev = g.netEvents.splice(0);
-    return { t: 's', time: r2(g.time), e, teams, ore: g.ore.map(o => Math.round(o.amount)), ev };
+    return { t: 's', time: r2(g.time), e, teams, ore: g.ore.map(o => Math.round(o.amount)), ev, allies: Object.entries(g.allies).map(([f, p]) => [+f, p]), dom: g.dom };
   }
   // ---------- client ----------
   async join(code, hello) {

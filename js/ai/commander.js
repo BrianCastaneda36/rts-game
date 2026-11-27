@@ -17,7 +17,7 @@ export class Commander {
   get enemy() { return this.focus ?? ~this.team; }
   pickFocus() {
     const g = this.g, me = g.basePos(this.team); let best = null, bd = 1e9;
-    for (let t = 0; t < g.teams.length; t++) { if (t === this.team || !g.teams[t].alive) continue; const b = g.basePos(t), d = Math.hypot(b.x - me.x, b.z - me.z) * (0.7 + Math.random() * 0.6); if (d < bd) { bd = d; best = t; } }
+    for (let t = 0; t < g.nPlayers; t++) { if (t === this.team || !g.teams[t].alive) continue; const b = g.basePos(t), d = Math.hypot(b.x - me.x, b.z - me.z) * (0.7 + Math.random() * 0.6); if (d < bd) { bd = d; best = t; } }
     this.focus = best;
   }
   features() {
@@ -86,7 +86,7 @@ export class Commander {
       }
       case 'harass': {
         const raiders = army.filter(u => u.type === 'tank' || Math.random() < 0.3).slice(0, 2 + Math.floor(Math.random() * 2));
-        const targets = g.units(this.enemy).filter(u => u.type === 'harvester');
+        const targets = g.units(this.enemy).filter(u => u.type === 'harvester' && u.pl === 0);
         if (raiders.length >= 2 && targets.length) this.startWave(raiders, targets[Math.floor(Math.random() * targets.length)], false, 'harass');
         else this.produce(d, 1);
         break;
@@ -94,7 +94,7 @@ export class Commander {
     }
   }
   chooseTarget() {
-    const g = this.g, o = this.enemy, all = g.entities.filter(e => !e.dead && g.match(e.team, o));
+    const g = this.g, o = this.enemy, all = g.entities.filter(e => !e.dead && e.pl === 0 && g.match(e.team, o));
     const r = Math.random(), pick = arr => arr.length ? arr[Math.floor(Math.random() * arr.length)] : null;
     let t = null;
     if (r < 0.3) t = pick(all.filter(e => e.type === 'cy'));
@@ -143,7 +143,7 @@ export class Commander {
       const c = w.units.reduce((a, u) => (a.x += u.pos.x / w.units.length, a.z += u.pos.z / w.units.length, a), { x: 0, z: 0 });
       if (w.target.dead) {
         let best = null, bd = 1e9;
-        for (const e of g.entities) if (!e.dead && e.team !== this.team) { const d = d2(e.pos, c) + (e.isBuilding ? 0 : 15); if (d < bd) { bd = d; best = e; } }
+        for (const e of g.entities) if (!e.dead && e.pl === 0 && g.hostile(this.team, e.team)) { const d = d2(e.pos, c) + (e.isBuilding ? 0 : 15); if (d < bd) { bd = d; best = e; } }
         if (!best) { this.disband(w); continue; }
         w.target = best; this.issue(w);
       }
