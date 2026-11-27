@@ -29,7 +29,15 @@ async function loadOne(loader, merge, key, d) {
   const groups = new Map(), TX = new Map(); let tris = 0;
   scene.traverse(o => {
     if (!o.isMesh) return;
-    let g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+    let g = o.geometry.clone();
+    for (const k of Object.keys(g.attributes)) { // KHR_mesh_quantization: dequantize to float before baking transforms/merging
+      const at = g.attributes[k]; if (at.isInterleavedBufferAttribute || !(at.array instanceof Float32Array)) {
+        const n = at.count, sz = at.itemSize, f = new Float32Array(n * sz);
+        for (let i = 0; i < n; i++) for (let c = 0; c < sz; c++) f[i * sz + c] = at.getComponent ? at.getComponent(i, c) : [at.getX(i), at.getY(i), at.getZ(i), at.getW(i)][c];
+        g.setAttribute(k, new THREE.BufferAttribute(f, sz));
+      }
+    }
+    g.applyMatrix4(o.matrixWorld);
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
     if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
