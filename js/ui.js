@@ -1,6 +1,7 @@
 import { BUILD, UNIT, TEAM_CSS, TEAM_NAMES, AGES, LANDMARKS } from './defs.js';
 import { profile } from './profile.js';
 import { renderPortraits, BIO } from './portraits.js';
+import { RACES } from './races.js';
 import { MAP, heightAt, colorAt } from './terrain.js';
 const $ = id => document.getElementById(id);
 
@@ -9,6 +10,7 @@ export class UI {
     this.g = g; this.ov = $('overlay'); this.octx = this.ov.getContext('2d');
     this.mm = $('minimap'); this.mctx = this.mm.getContext('2d'); this.t = 0; this.mmT = 0;
     $('renderer').textContent = g.rendererName;
+    { const R = g.raceOf(g.me); $('raceName').textContent = `${R.icon} ${R.name}`; }
     this.portraits = renderPortraits(g.renderer, g.me, t => t === 'tank' ? (g.tdefs[g.me].unit.tank.tier || 0) : 0);
     this.makeBase(); this.makeButtons(); this.bindMinimap();
   }
@@ -23,16 +25,18 @@ export class UI {
   }
   makeButtons() {
     this.btns = {};
+    const R = this.g.raceOf(this.g.me); this.unitTypes = ['rifle', 'rocket', 'tank', 'harvester', ...R.units]; this.bldTypes = ['power', 'refinery', 'barracks', 'factory', 'vault'];
     const mk = (parent, type, def, onClick, onRight) => {
       const b = document.createElement('div'); b.className = 'btn pbtn';
       const img = this.portraits[type] ? `<img src="${this.portraits[type]}" alt="">` : '';
       b.innerHTML = `${img}<div class="clock"></div><span class="name">${def.name}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
       b.onclick = onClick; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
+      if (UNIT[type] && UNIT[type].race) b.classList.add('race');
       $(parent).appendChild(b); this.btns[type] = b;
     };
     for (const t of LANDMARKS) mk('ageBtns', t, BUILD[t], () => this.g.startPlacing(t));
-    for (const t of ['power', 'refinery', 'barracks', 'factory']) mk('buildBtns', t, BUILD[t], () => this.g.startPlacing(t));
-    for (const t of ['rifle', 'rocket', 'tank', 'harvester']) mk('unitBtns', t, { ...UNIT[t], name: this.g.tdefs[this.g.me].unit[t].name }, () => this.g.command({ c: 'queue', type: t }), () => this.g.command({ c: 'cancel', type: t }));
+    for (const t of this.bldTypes) mk('buildBtns', t, BUILD[t], () => this.g.startPlacing(t));
+    for (const t of this.unitTypes) mk('unitBtns', t, { ...UNIT[t], name: this.g.tdefs[this.g.me].unit[t].name }, () => this.g.command({ c: 'queue', type: t }), () => this.g.command({ c: 'cancel', type: t }));
   }
   onAge() { const n = this.btns.tank && this.btns.tank.querySelector('.name'); if (n) n.textContent = this.g.tdefs[this.g.me].unit.tank.name; }
   bindMinimap() {
@@ -57,7 +61,7 @@ export class UI {
     $('power').textContent = `${pw.prod - pw.use} (${pw.prod}/${pw.use})`; $('power').style.color = pw.prod >= pw.use ? '#7f7' : '#f66';
     const s = Math.floor(g.time); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     const cy = !!g.getCY(me);
-    for (const t of ['power', 'refinery', 'barracks', 'factory', ...LANDMARKS]) {
+    for (const t of [...this.bldTypes, ...LANDMARKS]) {
       const b = this.btns[t], why = g.reqWhy(me, t), ok = cy && tm.credits >= BUILD[t].cost && !why;
       b.classList.toggle('dis', !ok); b.classList.toggle('active', g.placing === t);
       b.title = why || (tm.credits < BUILD[t].cost ? `Needs $${BUILD[t].cost}` : '');
@@ -72,8 +76,8 @@ export class UI {
     else if (next) { this.btns[next].querySelector('.prog').style.width = '0'; this.btns[next].classList.toggle('building', false); }
     $('ageProg').textContent = prog;
     $('ageHint').textContent = next ? `${age + 1}/4 · build ${BUILD[next].name} to reach ${AGES[age + 1].name}` : '4/4 · max age';
-    for (const t of ['rifle', 'rocket', 'tank', 'harvester']) {
-      const def = UNIT[t], b = this.btns[t], q = tm.queues[def.from];
+    for (const t of this.unitTypes) {
+      const def = g.tdefs[me].unit[t], b = this.btns[t], q = tm.queues[def.from];
       const why = g.unitWhy(me, t); b.classList.toggle('dis', !!why || tm.credits < def.cost); b.classList.toggle('locked', why.endsWith('Age'));
       const n = q.filter(i => i.type === t).length; b.querySelector('.q').textContent = n ? n : '';
       const f = q.length && q[0].type === t ? Math.min(1, q[0].t / def.time) : 0; b.querySelector('.prog').style.width = f * 100 + '%'; b.querySelector('.clock').style.height = f ? (100 - f * 100) + '%' : '0'; b.classList.toggle('building', !!f);

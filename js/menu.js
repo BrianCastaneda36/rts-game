@@ -1,6 +1,7 @@
 // Main menu, daily rewards popup, upgrade shop, multiplayer lobby.
 import { profile, UPGRADES } from './profile.js';
 import { Net } from './net.js';
+import { RACES, randomRace } from './races.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -10,6 +11,9 @@ export class Menu {
     const d = profile.data;
     $('playerName').value = d.name;
     $('playerName').onchange = e => { d.name = e.target.value.slice(0, 16) || 'Commander'; profile.save(); };
+    const rs = $('raceSel'); rs.value = d.race || 'random';
+    const info = () => { const R = RACES[rs.value]; $('raceInfo').innerHTML = R ? `<b>${R.icon} ${R.name}</b>: ${R.perk}<br><i>${R.lore}</i>` : 'A random race each match.'; };
+    rs.onchange = () => { d.race = rs.value; profile.save(); info(); }; info();
     $('btnSP').onclick = () => this.single();
     $('btnHost').onclick = () => this.host();
     $('btnJoin').onclick = () => this.join();
@@ -31,8 +35,9 @@ export class Menu {
   msg(t, err) { const m = $('menuMsg'); m.textContent = t; m.style.color = err ? '#f77' : '#9fd'; }
   hideMenu() { $('menu').classList.add('hidden'); this.closeModal(); }
   async single() {
-    const n = +$('aiCount').value, slots = [{ team: 0, human: true, name: profile.data.name, ups: profile.data.upgrades }];
-    for (let i = 1; i <= n; i++) slots.push({ team: i, human: false, name: 'AI ' + i });
+    const n = +$('aiCount').value, race = RACES[$('raceSel').value] ? $('raceSel').value : randomRace();
+    const slots = [{ team: 0, human: true, name: profile.data.name, ups: profile.data.upgrades, race }];
+    for (let i = 1; i <= n; i++) slots.push({ team: i, human: false, name: 'AI ' + i, race: randomRace() });
     this.hideMenu(); await this.startGame({ mode: 'sp', slots, me: 0, disasters: $('disastersOn').checked });
   }
   // ---------- multiplayer ----------
@@ -53,7 +58,7 @@ export class Menu {
     render(); net.on.lobby = render;
     $('lobbyStart').onclick = async () => {
       const total = Math.max(+$('lobbyTotal').value, net.clients.length + 1);
-      const slots = net.buildSlots(total, profile.data.upgrades); slots[0].name = profile.data.name;
+      const slots = net.buildSlots(total, profile.data.upgrades); slots[0].name = profile.data.name; slots[0].race = $('raceSel').value;
       net.starting = true; this.hideMenu();
       const game = await this.startGame({ mode: 'host', net, slots, me: 0, disasters: $('disastersOn').checked });
       net.startClients(game);
@@ -68,7 +73,7 @@ export class Menu {
     net.on.lobby = names => { this.modal(`<h2>Joined room ${esc(code)}</h2><p>Waiting for the host to start…</p><ul class="lobby">${names.map(n => `<li>🎮 ${esc(n)}</li>`).join('')}</ul>`); };
     net.on.start = async m => { this.hideMenu(); const g = await this.startGame({ mode: 'client', net, me: m.me, slots: m.slots, oreInit: m.ore }); net.game = g; };
     net.on.hostLost = () => { toast('Connection to host lost'); const mm = $('msg'); if (!net.game || !net.game.over) { mm.style.display = 'block'; mm.style.color = '#fc6'; mm.innerHTML = 'HOST DISCONNECTED<br><button onclick="location.reload()">Main menu</button>'; } };
-    try { await net.join(code, { name: profile.data.name, ups: profile.data.upgrades }); this.msg('Connected! Waiting for host…'); }
+    try { await net.join(code, { name: profile.data.name, ups: profile.data.upgrades, race: $('raceSel').value }); this.msg('Connected! Waiting for host…'); }
     catch (e) { this.msg('Join failed: ' + (e.message || e.type || e), true); }
   }
   // ---------- modals ----------

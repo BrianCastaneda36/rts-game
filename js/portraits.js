@@ -14,13 +14,19 @@ export const BIO = {
   rocket: { role: 'Anti-armour', text: 'Shoulder-launched rockets that punch through tanks and buildings.' },
   tank: { role: 'Main battle tank', text: 'Tracked armour with a high-velocity cannon. Evolves to Mk II / Mk III.' },
   harvester: { role: 'Resource gathering', text: 'Armoured ore scoop. Protect it - it is your income.' },
+  vault: { role: 'Defense · anti-raid stockpile', text: 'Buried, armoured credit store. Each Vault cuts credits stolen by raiders by 40% (max 2). Available to every race.' },
+  orb: { role: 'Blue Avian · air skirmisher', text: 'A luminous orb in a swept glider ring, echoing the "blue sphere" sightings of Avian contact lore. Hovers over terrain and strikes with plasma bolts.' },
+  shifter: { role: 'Reptilian · infiltrator', text: 'Wears a borrowed face. Enemies see one of their own soldiers until it fires or they get within a few paces. Ignored by enemy auto-targeting while disguised.' },
+  berserker: { role: 'Nordic · melee raider', text: 'Fur-clad axe warrior of the tall, fair "Nordic" visitors. Fights harder when wounded (+50% attack speed under half HP) and plunders enemy refineries and harvesters.' },
+  swarmling: { role: 'Mantis · swarm', text: 'Cheap, fast insectoid drone. Alone it is nothing; a hundred of them strip a base to the bones.' },
+  queen: { role: 'Mantis · hive queen (max 1)', text: 'The cold intelligence at the centre of the hive. Spits acid, heals nearby Mantis and births a Swarmling every 12 seconds.' },
   lm_colony: { role: 'Landmark · advances to Colony Age', text: 'A deep-space beacon planted on the landing site. Its pulse calls in colonist ships and tells the galaxy this world is claimed. Unlocks the War Factory and Rocketeers.' },
   lm_interstellar: { role: 'Landmark · advances to Interstellar Age', text: 'A ring-gate that folds space between colonies. Supply lines tighten, armour improves, and Tank Mk II designs come online.' },
   lm_dominion: { role: 'Landmark · advances to Galactic Dominion', text: 'A stepped citadel crowned by a singing crystal obelisk. Seat of a galactic empire: longer-range weapons, hardened units and Tank Mk III.' },
 };
 
 export function renderPortraits(renderer, team, tierOf = () => 0, size = 160) {
-  const out = {}, types = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion'];
+  const out = {}, types = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion', 'vault', 'orb', 'shifter', 'berserker', 'swarmling', 'queen'];
   const prevSize = new THREE.Vector2(); renderer.getSize(prevSize); const prevPR = renderer.getPixelRatio();
   const prevClear = new THREE.Color(); renderer.getClearColor(prevClear); const prevAlpha = renderer.getClearAlpha();
   const scene = new THREE.Scene(); scene.environment = skyEnv();

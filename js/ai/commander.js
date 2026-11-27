@@ -60,8 +60,18 @@ export class Commander {
       if (type === 'harvester' && harv >= refs * 2) { type = 'tank'; k = 2; }
       if (!g.producer(t, UNIT[type].from)) { type = UNIT[type].from === 'factory' ? 'rifle' : 'tank'; k = PRODUCTS.indexOf(type); }
       if (g.teams[t].queues[UNIT[type].from].length >= 3) continue;
+      const sub = this.raceSub(type); if (sub && g.enqueue(t, sub)) { this.brain.noteProduction(d, k); continue; } // race signature units
       if (g.enqueue(t, type)) this.brain.noteProduction(d, k);
     }
+  }
+  raceSub(type) { // swap generic picks for this race's own units
+    const g = this.g, race = g.slots[this.team] && g.slots[this.team].race, r = Math.random();
+    if (race === 'Nordic' && type === 'rifle' && r < 0.6) return 'berserker';
+    if (race === 'Reptilian' && type === 'rifle' && r < 0.4) return 'shifter';
+    if (race === 'Mantis' && (type === 'rifle' || type === 'rocket') && r < 0.65) return 'swarmling';
+    if (race === 'Mantis' && type === 'tank' && !g.unitWhy(this.team, 'queen') && r < 0.5) return 'queen';
+    if (race === 'BlueAvian' && type === 'tank' && r < 0.5) return 'orb';
+    return null;
   }
   act(d) {
     const g = this.g, t = this.team, credits = g.teams[t].credits, army = this.idleArmy();
@@ -186,6 +196,7 @@ export class Commander {
       if (pw.prod - pw.use < 30) type = 'power';
       else if (Math.random() < 0.15 && g.countType(t, 'refinery') < 3) type = 'refinery';
       else if (Math.random() < 0.1 && g.countType(t, 'factory') < 3) type = 'factory';
+      else if (Math.random() < 0.08 && g.countType(t, 'vault') < 1 && g.has(t, 'refinery')) type = 'vault';
       else return;
     }
     const reserve = this.strategy === 'build_army' && !BUILD[type].landmark ? 300 : 0;

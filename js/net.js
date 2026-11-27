@@ -4,7 +4,7 @@ const PEERJS = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const PREFIX = 'irondom-v1-';
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const makeCode = () => Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
-export const TYPES = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion'];
+export const TYPES = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion', 'vault', 'orb', 'shifter', 'berserker', 'swarmling', 'queen'];
 const HST = ['toOre', 'harvest', 'toRef', 'unload'];
 
 async function loadPeer() {
@@ -38,7 +38,7 @@ export class Net {
   hostMsg(c, m) {
     if (m.t === 'hello') {
       if (this.game || this.clients.length >= 3) { c.send({ t: 'full' }); setTimeout(() => c.close(), 500); return; }
-      this.clients.push({ conn: c, name: String(m.name || 'Player').slice(0, 16), ups: m.ups || {} });
+      this.clients.push({ conn: c, name: String(m.name || 'Player').slice(0, 16), ups: m.ups || {}, race: String(m.race || 'random') });
       this.emit('lobby', this.clients); this.broadcastLobby();
     } else if (m.t === 'cmd' && this.game) {
       const cl = this.clients.find(x => x.conn === c); if (cl && cl.team != null) this.game.execCommand(cl.team, m.c);
@@ -54,8 +54,8 @@ export class Net {
   // slots: [{team, human, name, ups}], host is team 0
   buildSlots(total, hostUps) {
     const slots = [{ team: 0, human: true, name: 'Host', ups: hostUps }];
-    this.clients.forEach((c, i) => { c.team = i + 1; slots.push({ team: i + 1, human: true, name: c.name, ups: c.ups }); });
-    while (slots.length < Math.max(2, total)) slots.push({ team: slots.length, human: false, name: 'AI' });
+    this.clients.forEach((c, i) => { c.team = i + 1; slots.push({ team: i + 1, human: true, name: c.name, ups: c.ups, race: c.race }); });
+    while (slots.length < Math.max(2, total)) slots.push({ team: slots.length, human: false, name: 'AI', race: 'random' });
     return slots;
   }
   startClients(game) {

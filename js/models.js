@@ -171,6 +171,67 @@ function soldier(g, root, T, rocket) {
     body.rotation.x = 0.08 * w - ud.recoil * 0.12;
   };
 }
+// ---------- wave 1 race units ----------
+const RM = {};
+const rmat = (k, o) => RM[k] || (RM[k] = new THREE.MeshStandardMaterial(o));
+function recolor(root, map) { root.traverse(c => { if (c.isMesh && map.has(c.material)) c.material = map.get(c.material); }); }
+function shifter(g, root, T) { // Reptilian: scaled skin, slit-eyed head, crest
+  soldier(g, root, T, false);
+  const scale = rmat('scale', { color: 0x3f6b35, roughness: 0.55, metalness: 0.1 }), hide = rmat('hide', { color: 0x6f8f3a, roughness: 0.6 });
+  recolor(root, new Map([[pbr('skin'), hide], [pbr('fatigue'), scale]]));
+  const body = root.children[0];
+  for (let i = 0; i < 4; i++) part(g.cone, T, 0.06, 0.16, 0.06, 0, 1.38 - i * 0.07, -0.12 - i * 0.05, body, -0.6);
+  for (const sx of [-0.07, 0.07]) part(g.sph, rmat('eyeY', { color: 0xffe14a, emissive: 0xffc800, emissiveIntensity: 1.2 }), 0.06, 0.03, 0.03, sx, 1.22, 0.12, body);
+  part(g.cone, scale, 0.1, 0.5, 0.1, 0, 0.5, -0.25, body, -2.4); // tail
+}
+function berserker(g, root, T) { // Nordic: fur, horned helm, round shield, great axe (melee)
+  soldier(g, root, T, false);
+  const fur = rmat('fur', { color: 0x6b4a2f, roughness: 1 }), skin = rmat('nskin', { color: 0xf0c9a8, roughness: 0.7 }), iron = pbr('steel'), wood = rmat('wood', { color: 0x7a5432, roughness: 0.85 });
+  recolor(root, new Map([[pbr('fatigue'), fur], [pbr('skin'), skin]]));
+  const body = root.children[0], mz = root.userData.muzzle; mz.parent.visible = false;
+  for (const sx of [-1, 1]) part(g.cone, rmat('horn', { color: 0xe8dcc0, roughness: 0.5 }), 0.07, 0.3, 0.07, sx * 0.17, 1.38, 0, body, 0, 0, -sx * 0.7);
+  part(g.box, rmat('beard', { color: 0xd8a24a, roughness: 1 }), 0.18, 0.16, 0.06, 0, 1.08, 0.13, body);
+  const shield = part(g.cyl, T, 0.5, 0.05, 0.5, -0.3, 0.9, 0.05, body, 0, 0, Math.PI / 2); part(g.sph, iron, 0.12, 0.12, 0.06, -0.33, 0.9, 0.05, body);
+  const axe = grp(body, 0.3, 0.95, 0.15); part(g.cyl8, wood, 0.04, 1.1, 0.04, 0, 0.2, 0, axe); part(g.box, iron, 0.04, 0.28, 0.32, 0, 0.7, 0.1, axe);
+  root.userData.muzzle = grp(axe, 0, 0.7, 0.2); root.userData.axe = axe;
+  const anim = root.userData.animate;
+  root.userData.animate = (dt, st) => { anim(dt, st); const r = root.userData.recoil || 0; axe.rotation.x = -0.4 + r * 2.2; };
+}
+function swarmling(g, root, T) { // Mantis: small six-legged insect with mandibles
+  const ch = rmat('chitin', { color: 0x4f6a2a, roughness: 0.35, metalness: 0.3 }), dk = rmat('chitinD', { color: 0x2c3a18, roughness: 0.4, metalness: 0.3 });
+  const body = grp(root, 0, 0.35, 0);
+  part(g.sph, ch, 0.42, 0.3, 0.55, 0, 0.05, -0.2, body); part(g.sph, T, 0.36, 0.26, 0.4, 0, 0.08, 0.2, body);
+  part(g.sph, dk, 0.26, 0.22, 0.26, 0, 0.12, 0.48, body);
+  for (const sx of [-1, 1]) { part(g.sph, rmat('eyeR', { color: 0xff3b2a, emissive: 0xaa1000, emissiveIntensity: 1 }), 0.08, 0.08, 0.08, sx * 0.1, 0.2, 0.58, body); part(g.cone, dk, 0.05, 0.2, 0.05, sx * 0.07, 0.04, 0.64, body, Math.PI / 2, 0, -sx * 0.4); }
+  const legs = [];
+  for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) { const l = grp(body, sx * 0.18, 0, 0.25 - i * 0.22); part(g.cyl8, dk, 0.04, 0.5, 0.04, sx * 0.2, -0.12, 0, l, 0, 0, sx * 1.0); legs.push(l); }
+  root.userData.muzzle = grp(body, 0, 0.1, 0.7);
+  root.userData.animate = (dt, st) => { const ud = root.userData; ud.ph = (ud.ph ?? Math.random() * 6) + dt * (2 + st.speed * 5); legs.forEach((l, i) => l.rotation.y = Math.sin(ud.ph + i * 1.7) * 0.4); body.position.y = 0.35 + Math.abs(Math.sin(ud.ph * 2)) * 0.03; ud.recoil = Math.max(0, (ud.recoil || 0) - dt * 6); body.rotation.x = -ud.recoil * 0.3; };
+}
+function queen(g, root, T) { // Mantis Hive Queen: towering mantis with raptorial arms, swollen abdomen, glowing crown
+  const ch = rmat('qchitin', { color: 0x5d7a2e, roughness: 0.3, metalness: 0.35 }), dk = rmat('chitinD', { color: 0x2c3a18, roughness: 0.4, metalness: 0.3 }), glow = rmat('qglow', { color: 0xb6ff5a, emissive: 0x7dff2a, emissiveIntensity: 1.4 });
+  const body = grp(root, 0, 0, 0);
+  part(g.sph, ch, 1.5, 1.2, 2.4, 0, 1.2, -1.2, body, 0.25); for (let i = 0; i < 4; i++) part(g.torus, T, 1.4 - i * 0.18, 1.4 - i * 0.18, 1.5, 0, 1.25 + i * 0.05, -0.6 - i * 0.5, body);
+  part(g.sph, glow, 0.7, 0.5, 0.9, 0, 1.0, -2.1, body);
+  const thorax = grp(body, 0, 1.6, 0.4); part(g.cyl8, ch, 0.6, 1.8, 0.6, 0, 0.7, 0, thorax, 0.35);
+  const head = grp(thorax, 0, 1.75, 0.45); part(g.cone, ch, 0.9, 0.8, 0.6, 0, 0, 0, head, Math.PI);
+  for (const sx of [-1, 1]) { part(g.sph, rmat('eyeR', { color: 0xff3b2a, emissive: 0xaa1000, emissiveIntensity: 1 }), 0.32, 0.4, 0.3, sx * 0.35, 0.05, 0.15, head); part(g.cone, glow, 0.08, 0.6, 0.08, sx * 0.25, 0.55, -0.1, head, -0.3, 0, sx * 0.35); }
+  const arms = [];
+  for (const sx of [-1, 1]) { const a = grp(thorax, sx * 0.45, 1.2, 0.3); part(g.box, dk, 0.16, 0.16, 1.1, 0, 0, 0.5, a); const f = grp(a, 0, 0, 1.0); part(g.box, ch, 0.12, 0.12, 0.9, 0, -0.3, 0.1, f, 0.9); for (let i = 0; i < 4; i++) part(g.cone, glow, 0.04, 0.12, 0.04, 0, -0.1 - i * 0.15, 0.3 + i * 0.03, f, Math.PI); arms.push(a); }
+  for (let i = 0; i < 2; i++) for (const sx of [-1, 1]) part(g.cyl8, dk, 0.1, 2.0, 0.1, sx * 1.1, 0.75, -0.2 - i * 1.0, body, 0, 0, sx * 0.9);
+  root.userData.muzzle = grp(head, 0, 0, 0.6);
+  root.userData.animate = (dt, st) => { const ud = root.userData; ud.ph = (ud.ph || 0) + dt; ud.recoil = Math.max(0, (ud.recoil || 0) - dt * 3); arms.forEach((a, i) => a.rotation.x = -0.6 + Math.sin(ud.ph * 1.5 + i) * 0.1 - ud.recoil * 0.9); thorax.rotation.x = Math.sin(ud.ph) * 0.04; };
+}
+function orb(g, root, T) { // Blue Avian orb-glider: luminous sphere in a swept wing ring, hovers
+  const shell = rmat('orbShell', { color: 0x9fd8ff, roughness: 0.08, metalness: 0.9 }), core = rmat('orbCore', { color: 0x6fc8ff, emissive: 0x3aa8ff, emissiveIntensity: 1.8, transparent: true, opacity: 0.85 });
+  const body = grp(root, 0, 0, 0); root.userData.body = body;
+  part(g.sph, core, 1.1, 1.1, 1.1, 0, 0, 0, body); part(g.torus, shell, 2.1, 2.1, 1.6, 0, 0, 0, body, Math.PI / 2); part(g.torus, T, 1.6, 1.6, 1.2, 0, 0, 0, body, Math.PI / 2);
+  for (const sx of [-1, 1]) { part(g.box, shell, 1.5, 0.05, 0.6, sx * 1.4, 0, -0.15, body, 0, sx * 0.35, sx * 0.08); part(g.box, T, 0.6, 0.06, 0.25, sx * 1.9, 0.01, -0.35, body, 0, sx * 0.35, 0); }
+  part(g.cone, shell, 0.2, 0.5, 0.2, 0, 0, 0.75, body, Math.PI / 2);
+  const glowG = grp(body, 0, -0.3, 0); part(g.sph, rmat('orbGlow', { color: 0xbfe8ff, emissive: 0x8fd0ff, emissiveIntensity: 2, transparent: true, opacity: 0.35, depthWrite: false }), 1.6, 0.2, 1.6, 0, 0, 0, glowG);
+  root.userData.muzzle = grp(body, 0, 0, 1.0);
+  root.userData.animate = (dt, st) => { const ud = root.userData; ud.ph = (ud.ph || Math.random() * 6) + dt; body.position.y = Math.sin(ud.ph * 2.2) * 0.2; body.rotation.z = Math.sin(ud.ph * 1.3) * 0.08; };
+}
 function harvester(g, root, T) {
   const Y = pbr('yellow'), D = pbr('dark'), R = pbr('rubber'), S = pbr('steel'), K = pbr('gun');
   const body = grp(root);
@@ -300,6 +361,15 @@ function building(type, g, root, T) {
       part(g.box, D, 0.9, 1.3, 1.2, 3.5, 0.95, -1.5, root);
       ud.blink.push(part(g.sph, pbr('red'), 0.12, 0.12, 0.12, 3.1, 3.4, 2.2, root));
       break; }
+    case 'vault': { // armoured stockpile bunker with a round vault door
+      pad(g, root, 4.2, 4.2);
+      part(g.box, C, 3.6, 1.6, 3.4, 0, 1.25, 0, root); part(g.box, T, 3.7, 0.25, 3.5, 0, 2.15, 0, root); part(g.box, RF, 3.0, 0.3, 2.8, 0, 2.4, 0, root);
+      part(g.cyl, S, 1.3, 0.2, 1.3, 0, 1.15, 1.72, root, Math.PI / 2); part(g.cyl, D, 0.9, 0.24, 0.9, 0, 1.15, 1.75, root, Math.PI / 2);
+      const wheel = grp(root, 0, 1.15, 1.9); for (let i = 0; i < 3; i++) part(g.box, pbr('gold'), 0.9, 0.08, 0.08, 0, 0, 0, wheel, 0, 0, i * Math.PI / 3);
+      ud.spin.push({ o: wheel, ax: 'z', s: 0.6 });
+      for (const sx of [-1, 1]) part(g.box, pbr('hazard'), 0.2, 1.4, 0.1, sx * 1.1, 1.15, 1.72, root);
+      ud.blink.push(part(g.sph, pbr('red'), 0.12, 0.12, 0.12, 1.4, 2.7, 1.2, root));
+      break; }
     case 'lm_colony': { // Colony Beacon: hex plinth, lattice mast, spinning signal rings, glowing orb
       pad(g, root, 5.6, 5.6);
       part(g.cyl8, C, 4.2, 1.0, 4.2, 0, 0.95, 0, root); part(g.cyl8, T, 4.3, 0.2, 4.3, 0, 1.5, 0, root);
@@ -351,6 +421,11 @@ export function makeMesh(type, team, r = 1, tier = 0) {
     case 'tank': tank(g, root, T, tier); break;
     case 'rifle': case 'rocket': soldier(g, root, pbr('team' + team), type === 'rocket'); break;
     case 'harvester': harvester(g, root, pbr('team' + team)); break;
+    case 'shifter': shifter(g, root, pbr('team' + team)); break;
+    case 'berserker': berserker(g, root, pbr('team' + team)); break;
+    case 'swarmling': swarmling(g, root, pbr('team' + team)); break;
+    case 'queen': queen(g, root, pbr('team' + team)); break;
+    case 'orb': orb(g, root, pbr('team' + team)); break;
     default: building(type, g, root, T);
   }
   const ring = new THREE.Mesh(g.ring, mat(0x55ff55, true));

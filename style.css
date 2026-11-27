@@ -149,3 +149,13 @@ div.sel-portrait{display:flex;align-items:center;justify-content:center;font-siz
 #ageHint{text-transform:none;color:#7f97ad;font-size:10px}
 #ageBtns .pbtn{border-color:#5aa9d6;box-shadow:0 0 10px rgba(90,170,230,.25) inset}
 .btn.locked::after{content:'🔒';position:absolute;left:3px;top:2px;font-size:11px}
+
+/* race units in the build grid */
+.pbtn.race{border-color:#c9a2ff}
+#topbar .race b{color:#e0c8ff}
+.menu-race{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.menu-race select{font-size:15px;padding:4px}
+#raceInfo{font-size:12px;color:#b9c8d8;line-height:1.35;min-height:32px}
+
+#menu{align-items:safe center}
+#menu .menu-card{margin:auto}
