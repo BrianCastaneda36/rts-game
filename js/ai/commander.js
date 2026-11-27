@@ -170,17 +170,25 @@ export class Commander {
   }
   buildTick() {
     const g = this.g, t = this.team, cy = g.getCY(t); if (!cy) return;
-    if (g.buildings(t).some(b => b.constructing)) return;
+    if (g.buildings(t).some(b => b.constructing && !b.def.landmark)) return;
     const pw = g.power(t);
     let type = this.boIndex < BUILD_ORDER.length ? BUILD_ORDER[this.boIndex] : null;
     if (pw.prod - pw.use < 0) type = 'power';
+    // ages: when the build order hits something age-locked, or periodically once established, go for the next landmark
+    const lm = g.nextLandmark(t), age = g.teams[t].age || 0;
+    if (lm && !g.reqWhy(t, lm)) {
+      const locked = type && BUILD[type].age && age < BUILD[type].age;
+      const due = g.time > 150 + age * 160 + (this.ageDelay ??= Math.random() * 60); // personality-ish jitter
+      if (locked || (due && pw.prod - pw.use >= -BUILD[lm].power) || (!type && Math.random() < 0.35)) type = lm;
+    }
+    if (type && BUILD[type].age && age < BUILD[type].age) return; // wait until the age is reached
     if (!type) {
       if (pw.prod - pw.use < 30) type = 'power';
       else if (Math.random() < 0.15 && g.countType(t, 'refinery') < 3) type = 'refinery';
       else if (Math.random() < 0.1 && g.countType(t, 'factory') < 3) type = 'factory';
       else return;
     }
-    const reserve = this.strategy === 'build_army' ? 300 : 0;
+    const reserve = this.strategy === 'build_army' && !BUILD[type].landmark ? 300 : 0;
     if (g.teams[t].credits < BUILD[type].cost + reserve || !g.reqMet(t, type)) return;
     for (let i = 0; i < 40; i++) {
       const a = Math.random() * Math.PI * 2, r = 9 + Math.random() * 16;

@@ -142,3 +142,10 @@ div.sel-portrait{display:flex;align-items:center;justify-content:center;font-siz
 .menu-vol .vol-hdr { grid-column: 1 / -1; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
 .menu-vol label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 .menu-vol input[type=range] { width: 60%; accent-color: #4aa3ff; }
+
+/* ---------- ages ---------- */
+#topbar .age b{color:#9fe8ff}
+#topbar .age small{color:#ffd76a}
+#ageHint{text-transform:none;color:#7f97ad;font-size:10px}
+#ageBtns .pbtn{border-color:#5aa9d6;box-shadow:0 0 10px rgba(90,170,230,.25) inset}
+.btn.locked::after{content:'🔒';position:absolute;left:3px;top:2px;font-size:11px}

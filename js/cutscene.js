@@ -56,6 +56,7 @@ export function playCutscene(clip) {
 }
 export function openList() {
   build();
+  const md = document.getElementById('modal'); if (md && !md.classList.contains('hidden')) { if (window.menu && window.menu.closeModal) window.menu.closeModal(); else md.classList.add('hidden'); } // e.g. Daily Reward popup
   listEl.dataset.open = '1';
   listEl.innerHTML = '<h2>Cutscenes</h2>' + CLIPS.map((c, i) => `<button data-i="${i}">▶ ${c.title}</button>`).join('') + '<button class="cs-close">✕ Close</button>';
   listEl.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => playCutscene(CLIPS[+b.dataset.i]));
@@ -65,3 +66,5 @@ export function openList() {
 }
 export function closeList() { if (!root) return; listEl.dataset.open = '0'; listEl.classList.add('hidden'); root.classList.add('hidden'); }
 export const cutscenePlaying = () => playing;
+// register the C hotkey at startup (previously only after the first build(), so C did nothing until the menu button was used)
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();

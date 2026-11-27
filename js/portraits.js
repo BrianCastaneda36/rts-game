@@ -14,10 +14,13 @@ export const BIO = {
   rocket: { role: 'Anti-armour', text: 'Shoulder-launched rockets that punch through tanks and buildings.' },
   tank: { role: 'Main battle tank', text: 'Tracked armour with a high-velocity cannon. Evolves to Mk II / Mk III.' },
   harvester: { role: 'Resource gathering', text: 'Armoured ore scoop. Protect it - it is your income.' },
+  lm_colony: { role: 'Landmark · advances to Colony Age', text: 'A deep-space beacon planted on the landing site. Its pulse calls in colonist ships and tells the galaxy this world is claimed. Unlocks the War Factory and Rocketeers.' },
+  lm_interstellar: { role: 'Landmark · advances to Interstellar Age', text: 'A ring-gate that folds space between colonies. Supply lines tighten, armour improves, and Tank Mk II designs come online.' },
+  lm_dominion: { role: 'Landmark · advances to Galactic Dominion', text: 'A stepped citadel crowned by a singing crystal obelisk. Seat of a galactic empire: longer-range weapons, hardened units and Tank Mk III.' },
 };
 
 export function renderPortraits(renderer, team, tierOf = () => 0, size = 160) {
-  const out = {}, types = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester'];
+  const out = {}, types = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion'];
   const prevSize = new THREE.Vector2(); renderer.getSize(prevSize); const prevPR = renderer.getPixelRatio();
   const prevClear = new THREE.Color(); renderer.getClearColor(prevClear); const prevAlpha = renderer.getClearAlpha();
   const scene = new THREE.Scene(); scene.environment = skyEnv();

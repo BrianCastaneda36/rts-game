@@ -300,6 +300,39 @@ function building(type, g, root, T) {
       part(g.box, D, 0.9, 1.3, 1.2, 3.5, 0.95, -1.5, root);
       ud.blink.push(part(g.sph, pbr('red'), 0.12, 0.12, 0.12, 3.1, 3.4, 2.2, root));
       break; }
+    case 'lm_colony': { // Colony Beacon: hex plinth, lattice mast, spinning signal rings, glowing orb
+      pad(g, root, 5.6, 5.6);
+      part(g.cyl8, C, 4.2, 1.0, 4.2, 0, 0.95, 0, root); part(g.cyl8, T, 4.3, 0.2, 4.3, 0, 1.5, 0, root);
+      part(g.cyl8, D, 2.6, 0.8, 2.6, 0, 2.0, 0, root);
+      for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; part(g.box, S, 0.18, 6.2, 0.18, Math.cos(a) * 0.55, 5.4, Math.sin(a) * 0.55, root, Math.sin(a) * 0.06, 0, -Math.cos(a) * 0.06); }
+      for (let i = 0; i < 6; i++) part(g.torus, S, 1.3 - i * 0.12, 1.3 - i * 0.12, 1.0, 0, 3.0 + i * 0.95, 0, root, Math.PI / 2);
+      const rings = grp(root, 0, 8.4, 0);
+      part(g.torus, T, 2.6, 2.6, 2.6, 0, 0, 0, rings, Math.PI / 2); part(g.torus, glowMat(0x7fe8ff), 2.0, 2.0, 2.0, 0, 0, 0, rings, 0.4);
+      ud.spin.push({ o: rings, ax: 'y', s: 0.9 });
+      part(g.sph, glowMat(0x9ff4ff), 0.9, 0.9, 0.9, 0, 8.6, 0, root);
+      ud.blink.push(part(g.sph, pbr('red'), 0.16, 0.16, 0.16, 0, 9.3, 0, root));
+      for (const [x, z] of [[1.9, 1.9], [-1.9, 1.9], [1.9, -1.9], [-1.9, -1.9]]) part(g.box, D, 0.5, 1.2, 0.5, x, 1.0, z, root);
+      break; }
+    case 'lm_interstellar': { // Stargate Spire: twin pylons holding a vertical ring gate with an energy membrane
+      pad(g, root, 6.4, 6.4);
+      part(g.box, C, 5.4, 0.8, 3.0, 0, 0.85, 0, root); part(g.box, T, 5.5, 0.2, 3.1, 0, 1.3, 0, root);
+      for (const sx of [-1, 1]) { part(g.box, D, 0.9, 5.6, 1.2, sx * 2.6, 4.0, 0, root); part(g.box, T, 1.0, 0.3, 1.3, sx * 2.6, 6.9, 0, root); part(g.cone, S, 0.8, 1.4, 0.8, sx * 2.6, 7.6, 0, root); ud.blink.push(part(g.sph, pbr('red'), 0.15, 0.15, 0.15, sx * 2.6, 8.4, 0, root)); }
+      const gate = grp(root, 0, 4.4, 0);
+      part(g.torus, S, 5.0, 5.0, 3.0, 0, 0, 0, gate); part(g.torus, T, 4.6, 4.6, 2.0, 0, 0, 0, gate);
+      const mem = part(g.cyl, glowMat(0x6fb8ff, 0.55), 2.1, 0.06, 2.1, 0, 0, 0, gate, Math.PI / 2);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; part(g.box, glowMat(0xbfe6ff), 0.25, 0.25, 0.35, Math.cos(a) * 2.45, Math.sin(a) * 2.45, 0, gate, 0, 0, a); }
+      ud.spin.push({ o: mem, ax: 'y', s: 2.5 });
+      break; }
+    case 'lm_dominion': { // Dominion Citadel: stepped ziggurat, corner spires, floating crystal over an obelisk
+      pad(g, root, 7.6, 7.6);
+      for (let i = 0; i < 4; i++) { const w = 7 - i * 1.5; part(g.box, i % 2 ? T : C, w, 0.9, w, 0, 0.75 + i * 0.9, 0, root); }
+      part(g.box, D, 1.0, 4.5, 1.0, 0, 6.0, 0, root); part(g.cone, T, 1.1, 1.2, 1.1, 0, 8.8, 0, root, 0, Math.PI / 4);
+      for (const [x, z] of [[3.1, 3.1], [-3.1, 3.1], [3.1, -3.1], [-3.1, -3.1]]) { part(g.cyl8, S, 0.5, 4.0, 0.5, x, 2.5, z, root); part(g.cone, T, 0.5, 1.0, 0.5, x, 5.0, z, root); part(g.sph, glowMat(0xffd27a), 0.3, 0.3, 0.3, x, 5.6, z, root); }
+      const cr = grp(root, 0, 10.6, 0); part(g.oct, glowMat(0xd08cff), 1.3, 2.0, 1.3, 0, 0, 0, cr);
+      part(g.torus, glowMat(0xffd27a), 2.2, 2.2, 2.2, 0, -0.4, 0, cr, Math.PI / 2);
+      ud.spin.push({ o: cr, ax: 'y', s: 0.7 });
+      ud.blink.push(part(g.sph, pbr('red'), 0.15, 0.15, 0.15, 0, 9.5, 0.6, root));
+      break; }
   }
   ud.animate = (dt, st) => {
     const e = st.e, on = !e || !e.constructing;
@@ -309,9 +342,11 @@ function building(type, g, root, T) {
   };
 }
 
+const GM = {};
+function glowMat(c, op = 1) { const k = c + ':' + op; return GM[k] || (GM[k] = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.6, roughness: 0.3, transparent: op < 1, opacity: op, depthWrite: op >= 1 })); }
 export function makeMesh(type, team, r = 1, tier = 0) {
   const g = geo(), root = new THREE.Group();
-  const T = pbr('team' + team + (type === 'tank' || type === 'cy' || type === 'factory' ? 'c' : ''));
+  const T = pbr('team' + team + (type === 'tank' || type === 'cy' || type === 'factory' || type.startsWith('lm_') ? 'c' : ''));
   switch (type) {
     case 'tank': tank(g, root, T, tier); break;
     case 'rifle': case 'rocket': soldier(g, root, pbr('team' + team), type === 'rocket'); break;

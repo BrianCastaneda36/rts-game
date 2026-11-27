@@ -28,15 +28,18 @@
     <span>💲 <b id="credits">0</b></span>
     <span>⚡ <b id="power">0</b></span>
     <span>⏱ <b id="clock">0:00</b></span>
+    <span class="age">🚀 <b id="ageName">Planetfall</b> <small id="ageProg"></small></span>
     <span class="pts">★ <b id="points">0</b> <small id="mpts"></small></span>
     <span class="desk">Renderer: <b id="renderer">...</b></span>
-    <span class="desk" title="Q quality, N damage numbers, X random disaster (debug), C cutscenes">[Q] quality · [N] dmg: <b id="dmgToggle">on</b> · [X] disaster · [C] cutscenes</span>
+    <span class="desk" title="Q quality, N damage numbers, X random disaster (debug), C cutscenes, Shift+A instant age-up (debug)">[Q] gfx · [N] dmg <b id="dmgToggle">on</b> · [X] · [C] · [⇧A]</span>
   </div>
   <button id="sideToggle" class="fab" aria-label="Toggle build menu">🛠</button>
   <button id="thoughtToggle" class="fab" aria-label="Toggle AI panel">🧠</button>
   <button id="deselect" class="fab" aria-label="Deselect">✖</button>
   <div id="sidebar">
     <canvas id="minimap" width="200" height="200"></canvas>
+    <div class="hdr">Age <small id="ageHint"></small></div>
+    <div id="ageBtns" class="grid"></div>
     <div class="hdr">Structures</div>
     <div id="buildBtns" class="grid"></div>
     <div class="hdr">Units <small>(right-click / long-press = cancel)</small></div>

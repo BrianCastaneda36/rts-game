@@ -1,6 +1,8 @@
 import { THREE } from './T.js';
 import { Terrain, heightAt, rayGround, BASES, ORE_FIELDS } from './terrain.js';
-import { BUILD, UNIT, MULT } from './defs.js';
+import { BUILD, UNIT, MULT, AGES, LANDMARKS } from './defs.js';
+import { playCutscene, cutscenePlaying, CLIPS } from './cutscene.js';
+import { toast } from './menu.js';
 import { modsFrom, profile } from './profile.js';
 import { Disasters } from './disasters.js';
 import { TYPES, HST } from './net.js';
@@ -25,7 +27,7 @@ export class Game {
     this.slots = opts.slots || [{ team: 0, human: true, name: 'You', ups: profile.data.upgrades }, { team: 1, human: false, name: 'AI' }];
     this.isClient = this.mode === 'client'; this.authority = !this.isClient; this.netEvents = [];
     this.mods = this.slots.map(sl => modsFrom(sl.human ? sl.ups : {}));
-    this.tdefs = this.mods.map(m => this.makeDefs(m));
+    this.tdefs = this.mods.map(m => this.makeDefs(m, 0));
     const scene = this.scene = new THREE.Scene();
     // renderer: ACES tone mapping, sRGB output, soft shadows (works for WebGL and WebGPURenderer)
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -46,7 +48,7 @@ export class Game {
     this.camTarget = new THREE.Vector3(BASES[this.me].x - Math.sign(BASES[this.me].x) * 12, 0, BASES[this.me].z - Math.sign(BASES[this.me].z) * 12); this.camDist = 65;
     this.terrain = new Terrain(scene);
     this.entities = []; this.ore = []; this.projectiles = []; this.effects = [];
-    this.teams = this.slots.map((sl, i) => ({ credits: 2500 + this.mods[i].credits, alive: true, dealt: 0, taken: 0, earned: 0, queues: { barracks: [], factory: [] } }));
+    this.teams = this.slots.map((sl, i) => ({ credits: 2500 + this.mods[i].credits, alive: true, dealt: 0, taken: 0, earned: 0, queues: { barracks: [], factory: [] }, age: 0 }));
     this.time = 0; this.selected = new Set(); this.placing = null; this.ghost = null; this.over = false;
     this.keys = {}; this.mouse = { x: 0, y: 0, inside: false }; this.drag = null;
     this.raycaster = new THREE.Raycaster(); this.last = performance.now(); this.winT = 0;
@@ -77,12 +79,14 @@ export class Game {
     list.forEach(([x, z, amt], i) => { const m = makeOre(i); m.position.set(x, heightAt(x, z) - 0.05, z); m.rotation.y = Math.random() * 6.28; m.scale.setScalar(0.4 + 0.6 * amt / 500); this.scene.add(m); this.ore.push({ pos: m.position, amount: amt, max: 500, mesh: m }); });
   }
   oreList() { return this.ore.map(o => [+o.pos.x.toFixed(2), +o.pos.z.toFixed(2), Math.round(o.amount)]); }
-  makeDefs(m) {
-    const unit = {};
+  makeDefs(m, age = 0) {
+    const unit = {}, A = AGES[age];
+    const tier = Math.min(m.tankTier, A.tankTierCap); // Tank Evolution upgrades unlock with ages (Mk II: Interstellar, Mk III: Dominion)
+    const tHp = [1, 1.25, 1.5][tier], tDmg = [1, 1.15, 1.3][tier], tSpd = tier >= 2 ? 1.1 : 1;
     for (const [k, d] of Object.entries(UNIT)) {
       const u = unit[k] = { ...d };
-      u.dmg *= m.dmg; u.rof *= m.rof;
-      if (k === 'tank') { u.hp = Math.round(u.hp * m.tankHp); u.dmg *= m.tankDmg; u.speed *= m.tankSpeed; u.name = ['Tank', 'Tank Mk II', 'Tank Mk III'][m.tankTier]; u.tier = m.tankTier; }
+      u.dmg *= m.dmg * A.dmg; u.rof *= m.rof; u.hp = Math.round(u.hp * A.hp); u.range = +(u.range * A.range).toFixed(1);
+      if (k === 'tank') { u.hp = Math.round(u.hp * tHp); u.dmg *= tDmg; u.speed *= tSpd; u.name = ['Tank', 'Tank Mk II', 'Tank Mk III'][tier]; u.tier = tier; }
       if (u.armor === 'inf') { u.hp = Math.round(u.hp * m.infHp); u.dmg *= m.infDmg; }
     }
     return { unit };
@@ -142,7 +146,32 @@ export class Game {
   nearestRefinery(u) { let best = null, bd = 1e9; for (const e of this.entities) if (!e.dead && e.team === u.team && e.type === 'refinery' && !e.constructing) { const d = d2(e.pos, u.pos); if (d < bd) { bd = d; best = e; } } return best; }
 
   // ---------- economy / production ----------
-  reqMet(t, type) { const r = BUILD[type].req; return !r || this.has(t, r); }
+  reqMet(t, type) { return !this.reqWhy(t, type); }
+  reqWhy(t, type) { // '' if buildable (ignoring cost), else the reason
+    const d = BUILD[type], age = this.teams[t].age || 0;
+    if (d.age && age < d.age) return `Requires ${AGES[d.age].name} Age`;
+    if (d.landmark) {
+      if (age >= d.landmark) return 'Already reached';
+      if (age < d.landmark - 1) return `Requires ${AGES[d.landmark - 1].name} Age`;
+      if (this.entities.some(e => !e.dead && e.team === t && e.type === type)) return 'Under construction';
+    }
+    if (d.req && !this.has(t, d.req)) return `Requires ${BUILD[d.req].name}`;
+    return '';
+  }
+  unitWhy(t, type) { const d = UNIT[type]; if (d.age && (this.teams[t].age || 0) < d.age) return `Requires ${AGES[d.age].name} Age`; if (!this.producer(t, d.from)) return `Requires ${BUILD[d.from].name}`; return ''; }
+  nextLandmark(t) { return LANDMARKS[this.teams[t].age || 0] || null; }
+  // advance a team one age: re-derive unit stats, update live units, notify
+  ageUp(t, fromNet = false, target) {
+    const tm = this.teams[t]; if (!tm) return; const to = target ?? (tm.age || 0) + 1; if (to > 3 || to <= (tm.age || 0)) return;
+    tm.age = to; this.tdefs[t] = this.makeDefs(this.mods[t], to);
+    for (const e of this.entities) if (!e.dead && !e.isBuilding && e.team === t) { const nd = this.tdefs[t].unit[e.type], f = e.hp / e.maxHp; e.def = nd; e.maxHp = nd.hp; if (!this.isClient) e.hp = nd.hp * f; }
+    const A = AGES[to], name = this.slots[t] ? this.slots[t].name : 'Team ' + t;
+    if (t === this.me) {
+      toast(`🚀 ${A.name} Age reached!`); audio.play('built', null, { force: true });
+      const clip = CLIPS.find(c => c.file === A.clip); if (clip) playCutscene(clip);
+      if (this.ui) this.ui.onAge && this.ui.onAge();
+    } else toast(`${name} has advanced to the ${A.name} Age`);
+  }
   canPlace(team, type, x, z) {
     const r = BUILD[type].r;
     if (Math.abs(x) > 84 || Math.abs(z) > 84 || !this.getCY(team)) return false;
@@ -166,7 +195,7 @@ export class Game {
   }
   enqueue(team, type) {
     const def = UNIT[type], tm = this.teams[team];
-    if (tm.credits < def.cost || !this.producer(team, def.from) || tm.queues[def.from].length >= 8) return false;
+    if (tm.credits < def.cost || this.unitWhy(team, type) || tm.queues[def.from].length >= 8) return false;
     tm.credits -= def.cost; tm.queues[def.from].push({ type, t: 0 }); return true;
   }
   cancel(team, type) {
@@ -199,7 +228,7 @@ export class Game {
     if (!b.constructing) return;
     b.progress += dt / b.def.time; b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.8 * dt / b.def.time);
     b.mesh.scale.y = 0.1 + 0.9 * Math.min(1, b.progress);
-    if (b.progress >= 1) { b.constructing = false; b.mesh.scale.y = 1; if (b.team === this.me) audio.play('built'); if (b.type === 'refinery') this.spawnFrom(b, 'harvester'); }
+    if (b.progress >= 1) { b.constructing = false; b.mesh.scale.y = 1; if (b.team === this.me) audio.play('built'); if (b.type === 'refinery') this.spawnFrom(b, 'harvester'); if (b.def.landmark && this.authority) this.ageUp(b.team, false, b.def.landmark); }
   }
   moveToward(u, p, dt, ignore) {
     let dx = p.x - u.pos.x, dz = p.z - u.pos.z; let L = Math.hypot(dx, dz); if (L < 0.01) return; dx /= L; dz /= L;
@@ -408,7 +437,8 @@ export class Game {
   }
   frame() {
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
-    if (this.isClient) this.clientUpdate(dt); else if (!this.over) this.update(dt); else this.updateEffects(dt);
+    const paused = this.mode === 'sp' && cutscenePlaying(); // single player pauses for age cutscenes; multiplayer keeps running
+    if (this.isClient) this.clientUpdate(dt); else if (!this.over && !paused) this.update(dt); else if (!paused) this.updateEffects(dt);
     if (this.net && this.authority) this.net.tick(dt);
     this.updateCamera(dt); this.updateGhost(); this.updateVisuals(dt);
     this.renderer.render(this.scene, this.camera);
@@ -446,7 +476,7 @@ export class Game {
       else if (k === 'end') this.endMatch(ev[1] === this.me);
     }
     for (const e of this.entities) if (!seen.has(e.id) && !e.dead) { e.dead = true; this.scene.remove(e.mesh); this.selected.delete(e); }
-    m.teams.forEach(([cr, alive, earned, qs], i) => { const t = this.teams[i]; if (!t) return; t.credits = cr; t.alive = !!alive; t.earned = earned; t.queues.barracks = qs[0].map(([type, tt]) => ({ type, t: tt })); t.queues.factory = qs[1].map(([type, tt]) => ({ type, t: tt })); });
+    m.teams.forEach(([cr, alive, earned, qs, age], i) => { const t = this.teams[i]; if (!t) return; if ((age || 0) > (t.age || 0)) this.ageUp(i, true, age); t.credits = cr; t.alive = !!alive; t.earned = earned; t.queues.barracks = qs[0].map(([type, tt]) => ({ type, t: tt })); t.queues.factory = qs[1].map(([type, tt]) => ({ type, t: tt })); });
     m.ore.forEach((amt, i) => { const o = this.ore[i]; if (!o) return; o.amount = amt; if (amt <= 0) { if (o.mesh.parent) this.scene.remove(o.mesh); } else o.mesh.scale.setScalar(0.4 + 0.6 * amt / o.max); });
     this.time = m.time;
   }
@@ -564,6 +594,7 @@ export class Game {
       case 'place': return !!this.placeBuilding(team, c.type, c.x, c.z);
       case 'queue': return this.enqueue(team, c.type);
       case 'cancel': this.cancel(team, c.type); return true;
+      case 'ageup': this.ageUp(team); return true; // debug (Shift+A)
       case 'order': {
         const ids = new Set(c.ids), sel = this.entities.filter(e => ids.has(e.id) && !e.dead && !e.isBuilding && e.team === team); if (!sel.length) return false;
         const ent = c.target ? this.entities.find(e => e.id === c.target && !e.dead) : null;
@@ -622,6 +653,7 @@ export class Game {
       if (e.code === 'KeyQ') this.setQuality(this.quality === 'High' ? 'Low' : 'High');
       if (e.code === 'KeyN') { this.showDmg = !this.showDmg; const el = document.getElementById('dmgToggle'); if (el) el.textContent = this.showDmg ? 'on' : 'off'; }
       if (e.code === 'KeyX' && this.authority) this.disasters.trigger();
+      if (e.code === 'KeyA' && e.shiftKey) this.command({ c: 'ageup' }); // debug: instant age-up
       if (e.code === 'KeyH') { const b = this.basePos(this.me); this.camTarget.set(b.x, 0, b.z); }
     });
     window.addEventListener('keyup', e => { this.keys[e.code] = false; });

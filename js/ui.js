@@ -1,4 +1,4 @@
-import { BUILD, UNIT, TEAM_CSS, TEAM_NAMES } from './defs.js';
+import { BUILD, UNIT, TEAM_CSS, TEAM_NAMES, AGES, LANDMARKS } from './defs.js';
 import { profile } from './profile.js';
 import { renderPortraits, BIO } from './portraits.js';
 import { MAP, heightAt, colorAt } from './terrain.js';
@@ -30,9 +30,11 @@ export class UI {
       b.onclick = onClick; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
       $(parent).appendChild(b); this.btns[type] = b;
     };
+    for (const t of LANDMARKS) mk('ageBtns', t, BUILD[t], () => this.g.startPlacing(t));
     for (const t of ['power', 'refinery', 'barracks', 'factory']) mk('buildBtns', t, BUILD[t], () => this.g.startPlacing(t));
     for (const t of ['rifle', 'rocket', 'tank', 'harvester']) mk('unitBtns', t, { ...UNIT[t], name: this.g.tdefs[this.g.me].unit[t].name }, () => this.g.command({ c: 'queue', type: t }), () => this.g.command({ c: 'cancel', type: t }));
   }
+  onAge() { const n = this.btns.tank && this.btns.tank.querySelector('.name'); if (n) n.textContent = this.g.tdefs[this.g.me].unit.tank.name; }
   bindMinimap() {
     const toWorld = e => { const r = this.mm.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * MAP - MAP / 2, z: (e.clientY - r.top) / r.height * MAP - MAP / 2 }; };
     let down = false;
@@ -55,17 +57,27 @@ export class UI {
     $('power').textContent = `${pw.prod - pw.use} (${pw.prod}/${pw.use})`; $('power').style.color = pw.prod >= pw.use ? '#7f7' : '#f66';
     const s = Math.floor(g.time); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     const cy = !!g.getCY(me);
-    for (const t of ['power', 'refinery', 'barracks', 'factory']) {
-      const b = this.btns[t], ok = cy && tm.credits >= BUILD[t].cost && g.reqMet(me, t);
+    for (const t of ['power', 'refinery', 'barracks', 'factory', ...LANDMARKS]) {
+      const b = this.btns[t], why = g.reqWhy(me, t), ok = cy && tm.credits >= BUILD[t].cost && !why;
       b.classList.toggle('dis', !ok); b.classList.toggle('active', g.placing === t);
-      b.title = BUILD[t].req && !g.reqMet(me, t) ? `Requires ${BUILD[BUILD[t].req].name}` : '';
+      b.title = why || (tm.credits < BUILD[t].cost ? `Needs $${BUILD[t].cost}` : '');
+      b.classList.toggle('locked', why.startsWith('Requires') && why.endsWith('Age'));
     }
+    // age HUD: current age, next landmark button, construction progress
+    const age = tm.age || 0, next = LANDMARKS[age], lm = next && g.entities.find(e => !e.dead && e.team === me && e.type === next);
+    $('ageName').textContent = AGES[age].name;
+    for (const t of LANDMARKS) this.btns[t].style.display = t === next ? '' : 'none';
+    let prog = '';
+    if (lm) { const f = Math.min(1, lm.progress); prog = `→ ${Math.floor(f * 100)}%`; this.btns[next].querySelector('.prog').style.width = f * 100 + '%'; this.btns[next].classList.toggle('building', true); }
+    else if (next) { this.btns[next].querySelector('.prog').style.width = '0'; this.btns[next].classList.toggle('building', false); }
+    $('ageProg').textContent = prog;
+    $('ageHint').textContent = next ? `${age + 1}/4 · build ${BUILD[next].name} to reach ${AGES[age + 1].name}` : '4/4 · max age';
     for (const t of ['rifle', 'rocket', 'tank', 'harvester']) {
       const def = UNIT[t], b = this.btns[t], q = tm.queues[def.from];
-      b.classList.toggle('dis', !g.producer(me, def.from) || tm.credits < def.cost);
+      const why = g.unitWhy(me, t); b.classList.toggle('dis', !!why || tm.credits < def.cost); b.classList.toggle('locked', why.endsWith('Age'));
       const n = q.filter(i => i.type === t).length; b.querySelector('.q').textContent = n ? n : '';
       const f = q.length && q[0].type === t ? Math.min(1, q[0].t / def.time) : 0; b.querySelector('.prog').style.width = f * 100 + '%'; b.querySelector('.clock').style.height = f ? (100 - f * 100) + '%' : '0'; b.classList.toggle('building', !!f);
-      b.title = g.producer(me, def.from) ? '' : `Requires ${BUILD[def.from].name}`;
+      b.title = why;
     }
     const sel = [...g.selected].filter(e => !e.dead);
     let html = 'Nothing selected';

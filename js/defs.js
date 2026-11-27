@@ -6,11 +6,15 @@ export const BUILD = {
   power:    { name: 'Power Plant',       cost: 300,  hp: 600,  r: 2.7, power: 100, time: 6 },
   refinery: { name: 'Refinery',          cost: 1000, hp: 900,  r: 3.3, power: -40, time: 10, req: 'power' },
   barracks: { name: 'Barracks',          cost: 300,  hp: 700,  r: 2.7, power: -20, time: 7,  req: 'power' },
-  factory:  { name: 'War Factory',       cost: 1000, hp: 1100, r: 3.6, power: -40, time: 12, req: 'refinery' },
+  factory:  { name: 'War Factory',       cost: 1000, hp: 1100, r: 3.6, power: -40, time: 12, req: 'refinery', age: 1 },
+  // landmarks: building one advances its owner to the age in `landmark` (cost = age-up price)
+  lm_colony:       { name: 'Colony Beacon',     cost: 1500, hp: 1400, r: 3.0, power: 0,   time: 25, req: 'refinery', landmark: 1 },
+  lm_interstellar: { name: 'Stargate Spire',    cost: 3000, hp: 1800, r: 3.4, power: -30, time: 35, req: 'factory',  landmark: 2 },
+  lm_dominion:     { name: 'Dominion Citadel',  cost: 5000, hp: 2600, r: 4.0, power: -50, time: 45, req: 'factory',  landmark: 3 },
 };
 export const UNIT = {
   rifle:     { name: 'Rifleman',  cost: 100, hp: 100, speed: 3.6, range: 9,  dmg: 9,  rof: 0.9, weapon: 'bullet', armor: 'inf', r: 0.5, from: 'barracks', time: 4,  muzzle: 0.8 },
-  rocket:    { name: 'Rocketeer', cost: 250, hp: 90,  speed: 3.1, range: 11, dmg: 32, rof: 2.2, weapon: 'rocket', armor: 'inf', r: 0.5, from: 'barracks', time: 6,  muzzle: 1.0 },
+  rocket:    { name: 'Rocketeer', cost: 250, hp: 90,  speed: 3.1, range: 11, dmg: 32, rof: 2.2, weapon: 'rocket', armor: 'inf', r: 0.5, from: 'barracks', time: 6,  muzzle: 1.0, age: 1 },
   tank:      { name: 'Tank',      cost: 700, hp: 450, speed: 5.0, range: 12, dmg: 40, rof: 2.0, weapon: 'shell',  armor: 'veh', r: 1.3, from: 'factory',  time: 10, muzzle: 1.1 },
   harvester: { name: 'Harvester', cost: 700, hp: 750, speed: 4.2, range: 0,  dmg: 0,  rof: 1,   weapon: null,     armor: 'veh', r: 1.4, from: 'factory',  time: 12, cap: 300 },
 };
@@ -19,3 +23,11 @@ export const MULT = {
   rocket: { inf: 0.5, veh: 1.5, bld: 1.2 },
   shell:  { inf: 0.6, veh: 1.0, bld: 1.0 },
 };
+// Ages: everyone starts in Planetfall. Bonuses are cumulative multipliers applied to unit stats / harvesting.
+export const AGES = [
+  { name: 'Planetfall',        clip: null,                                          hp: 1.00, dmg: 1.00, range: 1.00, harvest: 1.00, tankTierCap: 0 },
+  { name: 'Colony',            clip: 'CUT_AgeTransition_Colony_01.mp4',            hp: 1.05, dmg: 1.05, range: 1.00, harvest: 1.10, tankTierCap: 0 },
+  { name: 'Interstellar',      clip: 'CUT_AgeTransition_Interstellar_01.mp4',      hp: 1.12, dmg: 1.10, range: 1.00, harvest: 1.20, tankTierCap: 1 },
+  { name: 'Galactic Dominion', clip: 'CUT_AgeTransition_GalacticDominion_01.mp4', hp: 1.20, dmg: 1.20, range: 1.10, harvest: 1.30, tankTierCap: 2 },
+];
+export const LANDMARKS = ['lm_colony', 'lm_interstellar', 'lm_dominion'];
