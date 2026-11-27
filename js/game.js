@@ -61,7 +61,7 @@ export class Game {
     this.shakeAmt = 0; this.dmgNums = []; this.showDmg = true; this.quality = defaultTier(renderer);
     this.fx.onBoom = (pos, size) => { const d = Math.hypot(pos.x - this.camTarget.x, pos.z - this.camTarget.z); this.addShake(size * 0.55 * Math.max(0, 1 - d / (40 + this.camDist * 0.6))); };
     this.camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 1200);
-    this.camTarget = new THREE.Vector3(BASES[this.me].x - Math.sign(BASES[this.me].x) * 12, 0, BASES[this.me].z - Math.sign(BASES[this.me].z) * 12); this.camDist = 65;
+    this.camTarget = new THREE.Vector3(BASES[this.me].x - Math.sign(BASES[this.me].x) * 12, 0, BASES[this.me].z - Math.sign(BASES[this.me].z) * 12); this.camDist = 52;
     // render pipeline (post-processing) is built before the first frame; nothing renders until it exists (see post.js)
     this.pipe = null; this.pipePending = true;
     makePipeline(THREE, renderer, scene, this.camera, sun).then(p => { this.pipe = p; }).catch(e => { console.error('[post]', e); this.pipe = null; })
@@ -717,9 +717,12 @@ export class Game {
       const sp = dt > 0 ? Math.hypot(e.pos.x - lp.x, e.pos.z - lp.z) / dt : 0; lp.copy(e.pos);
       ud.spd = (ud.spd || 0) + (sp - (ud.spd || 0)) * Math.min(1, dt * 10);
       if (ud.animate) ud.animate(dt, { t: vt, speed: ud.spd, e });
-      if (ud.flashT > 0) {
-        if (!ud.orig) { ud.orig = []; e.mesh.traverse(o => { if (o.isMesh && o !== ud.ring) { ud.orig.push([o, o.material]); o.material = fx.flashMat; } }); }
-        ud.flashT -= dt; if (ud.flashT <= 0) { for (const [o, m] of ud.orig) o.material = m; ud.orig = null; }
+      if (ud.flashT > 0) { // hit feedback: sparks + a short warm glow at the impact point (replaces the white flash)
+        if (ud.flashT >= 0.07 && this.quality !== 'Low' || ud.flashT >= 0.07 && Math.random() < 0.4) {
+          const hp = new THREE.Vector3(e.pos.x + (Math.random() - 0.5) * e.r, e.pos.y + (e.isBuilding ? 1.2 + Math.random() * 1.5 : 0.6 + Math.random() * 0.6), e.pos.z + (Math.random() - 0.5) * e.r);
+          fx.spark(hp, 0.35); fx.spawn(true, hp, { vel: new THREE.Vector3(0, 0.4, 0), life: 0.16, s0: 0.9 + e.r * 0.3, s1: 0.2, c0: 0xfff0c0, c1: 0xff7a20 });
+        }
+        ud.flashT = ud.flashT >= 0.07 ? 0.069 : ud.flashT - dt;
       }
       if (e.hp < e.maxHp * 0.75 && !e.constructing && Math.random() < dt * (e.hp < e.maxHp * 0.4 ? 5 : 1.5)) fx.spark(new THREE.Vector3(e.pos.x, e.pos.y + (e.isBuilding ? 1.5 : 0.5), e.pos.z), e.r * 0.7);
       if (e.isBuilding && e.constructing) { if (Math.random() < dt * 10) fx.dust(e.pos, e.r); if (Math.random() < dt * 8) fx.spark(e.pos, e.r * 0.8); }
@@ -773,10 +776,12 @@ export class Game {
     let px = 0, pz = 0; const k = this.keys, m = this.mouse;
     if (k.KeyA || k.ArrowLeft) px--; if (k.KeyD || k.ArrowRight) px++; if (k.KeyW || k.ArrowUp) pz--; if (k.KeyS || k.ArrowDown) pz++;
     if (m.inside && !this.drag) { if (m.x < 10) px--; if (m.x > innerWidth - 10) px++; if (m.y < 10) pz--; if (m.y > innerHeight - 10) pz++; }
+    if (this.zoomTo != null) { this.camDist += (this.zoomTo - this.camDist) * Math.min(1, dt * 9); if (Math.abs(this.zoomTo - this.camDist) < 0.05) { this.camDist = this.zoomTo; this.zoomTo = null; } }
     const sp = this.camDist * 0.9 * dt, t = this.camTarget;
     t.x = Math.max(-95, Math.min(95, t.x + px * sp)); t.z = Math.max(-95, Math.min(95, t.z + pz * sp));
     audio.setListener(t.x, t.z, this.camDist); audio.tick();
-    const pitch = 0.95; this.camera.position.set(t.x, 1 + this.camDist * Math.sin(pitch), t.z + this.camDist * Math.cos(pitch));
+    const pitch = 0.86 + 0.12 * Math.min(1, (this.camDist - 22) / 100); // a little lower and more cinematic when zoomed in
+    this.camera.position.set(t.x, 1 + this.camDist * Math.sin(pitch), t.z + this.camDist * Math.cos(pitch));
     this.camera.lookAt(t.x, 1, t.z);
     if (this.shakeAmt > 0.001) { const a = this.shakeAmt * this.shakeAmt * 0.6; this.camera.position.x += (Math.random() - .5) * a; this.camera.position.y += (Math.random() - .5) * a; this.camera.position.z += (Math.random() - .5) * a; this.camera.rotation.z += (Math.random() - .5) * a * 0.01; this.shakeAmt *= Math.max(0, 1 - dt * 6); }
   }
@@ -924,7 +929,7 @@ export class Game {
         this.setSel(this.units(this.me).filter(u => { const p = this.project(u.pos, 0.5); return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1; }), d.shift);
       }
     });
-    c.addEventListener('wheel', e => { e.preventDefault(); this.camDist = Math.max(22, Math.min(140, this.camDist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: false });
+    c.addEventListener('wheel', e => { e.preventDefault(); this.zoomTo = Math.max(22, Math.min(140, (this.zoomTo ?? this.camDist) * (1 + Math.sign(e.deltaY) * 0.12))); }, { passive: false }); // smooth zoom (eased in updateCamera)
     window.addEventListener('keydown', e => {
       this.keys[e.code] = true;
       if (e.code.startsWith('Arrow')) e.preventDefault();

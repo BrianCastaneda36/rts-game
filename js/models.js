@@ -429,7 +429,7 @@ function glowMat(c, op = 1) { const k = c + ':' + op; return GM[k] || (GM[k] = n
 let HOOK = null; export function setMeshHook(f) { HOOK = f; } // game-provided builder for race-specific pieces (defenses)
 export function makeMesh(type, team, r = 1, tier = 0) {
   const g = geo(); let root = HOOK && HOOK(type, team);
-  if (root) { const ring = new THREE.Mesh(g.ring, mat(0x55ff55, true)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; ring.scale.setScalar(r * 1.3); ring.visible = false; root.add(ring); root.userData.ring = ring; return root; }
+  if (root) { const ring = new THREE.Mesh(g.ring, mat(TEAM_COLORS[team % TEAM_COLORS.length], true)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; ring.scale.setScalar(r * 1.3); ring.visible = false; root.add(ring); root.userData.ring = ring; return root; }
   root = new THREE.Group();
   const T = pbr('team' + team + (type === 'tank' || type === 'cy' || type === 'factory' || type.startsWith('lm_') ? 'c' : ''));
   switch (type) {
@@ -443,7 +443,7 @@ export function makeMesh(type, team, r = 1, tier = 0) {
     case 'orb': orb(g, root, pbr('team' + team)); break;
     default: building(type, g, root, T);
   }
-  const ring = new THREE.Mesh(g.ring, mat(0x55ff55, true));
+  const ring = new THREE.Mesh(g.ring, mat(TEAM_COLORS[team % TEAM_COLORS.length], true)); // team-coloured selection ring
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; ring.scale.setScalar(r * 1.3); ring.visible = false;
   root.add(ring); root.userData.ring = ring;
   return root;

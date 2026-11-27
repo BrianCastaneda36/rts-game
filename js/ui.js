@@ -120,10 +120,15 @@ export class UI {
     for (const e of g.entities) {
       if (e.dead || (!g.selected.has(e) && e.hp >= e.maxHp)) continue;
       const p = g.project(e.pos, e.isBuilding ? 4.5 : 2.2); if (p.z > 1 || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight) continue;
-      const w = e.isBuilding ? 44 : 24, f = Math.max(0, e.hp / e.maxHp);
-      c.fillStyle = '#000'; c.fillRect(p.x - w / 2 - 1, p.y - 1, w + 2, 5);
-      c.fillStyle = f > 0.6 ? '#3e3' : f > 0.3 ? '#ec3' : '#e33'; c.fillRect(p.x - w / 2, p.y, w * f, 3);
-      if (e.type === 'harvester' && e.cargo > 0) { c.fillStyle = '#fd3'; c.fillRect(p.x - w / 2, p.y + 4, w * e.cargo / e.def.cap, 2); }
+      // HP plate: dark backing, team-colour tab, segmented fill (one tick per 100 HP), shield strip for Orbs
+      const w = e.isBuilding ? 64 : 38, h = e.isBuilding ? 6 : 5, f = Math.max(0, e.hp / e.maxHp), x0 = Math.round(p.x - w / 2), y0 = Math.round(p.y);
+      c.fillStyle = 'rgba(6,10,16,0.82)'; c.fillRect(x0 - 2, y0 - 2, w + 4, h + 4);
+      c.fillStyle = TEAM_CSS[e.team]; c.fillRect(x0 - 2, y0 - 2, 3, h + 4);
+      c.fillStyle = f > 0.6 ? '#46e85a' : f > 0.3 ? '#f0c23a' : '#f0483a'; c.fillRect(x0 + 2, y0, (w - 2) * f, h);
+      c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(x0 + 2, y0, (w - 2) * f, 1);
+      if (e.maxHp <= 2000) { c.fillStyle = 'rgba(6,10,16,0.55)'; for (let k = 100; k < e.maxHp; k += 100) c.fillRect(x0 + 2 + Math.round((w - 2) * k / e.maxHp), y0, 1, h); }
+      if (e.shieldMax) { c.fillStyle = '#5cc8ff'; c.fillRect(x0 + 2, y0 - 4, (w - 2) * (e.shield || 0) / e.shieldMax, 2); }
+      if (e.type === 'harvester' && e.cargo > 0) { c.fillStyle = '#fd3'; c.fillRect(x0 + 2, y0 + h + 1, (w - 2) * e.cargo / e.def.cap, 2); }
     }
     if (g.drag) { const d = g.drag; c.strokeStyle = '#6f6'; c.lineWidth = 1; c.strokeRect(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0); }
   }
