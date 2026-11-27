@@ -183,6 +183,7 @@ export class UI {
   }
   drawOverlay() {
     const g = this.g, c = this.octx; c.clearRect(0, 0, this.ov.width, this.ov.height);
+    const now = performance.now(), reduce = window.HudMotion && HudMotion.reduced();
     for (const e of g.entities) {
       if (e.dead || e.fogHidden || (!g.selected.has(e) && e.hp >= e.maxHp)) continue;
       const p = g.project(e.pos, e.isBuilding ? 4.5 : 2.2); if (p.z > 1 || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight) continue;
@@ -190,6 +191,13 @@ export class UI {
       const w = e.isBuilding ? 64 : 38, h = e.isBuilding ? 6 : 5, f = Math.max(0, e.hp / e.maxHp), x0 = Math.round(p.x - w / 2), y0 = Math.round(p.y);
       c.fillStyle = 'rgba(6,10,16,0.82)'; c.fillRect(x0 - 2, y0 - 2, w + 4, h + 4);
       c.fillStyle = TEAM_CSS[e.team]; c.fillRect(x0 - 2, y0 - 2, 3, h + 4);
+      // damage ghost: the bar drops at once; a white 70% segment holds the old value 150 ms, then drains over 400 ms (ease-out cubic);
+      // a hit during the drain restarts the drain from the white bar's current value
+      const G = e._ghost || (e._ghost = { from: 1, to: 1, t0: -1e9, last: 1 }); let gv = ghostAt(G, now); // units start at full HP
+      if (f < G.last - 1e-4) { const draining = now - G.t0 > 150 && gv > G.to + 1e-4; G.from = gv > f ? gv : G.last; G.to = f; G.t0 = draining ? now - 150 : (now - G.t0 < 150 ? G.t0 : now); gv = ghostAt(G, now); }
+      else if (f > G.last + 1e-4) { G.from = G.to = gv = f; }
+      G.last = f;
+      if (!reduce && gv > f + 1e-3) { c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(x0 + 2 + (w - 2) * f, y0, (w - 2) * (gv - f), h); }
       c.fillStyle = f > 0.6 ? '#46e85a' : f > 0.3 ? '#f0c23a' : '#f0483a'; c.fillRect(x0 + 2, y0, (w - 2) * f, h);
       c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(x0 + 2, y0, (w - 2) * f, 1);
       if (e.maxHp <= 2000) { c.fillStyle = 'rgba(6,10,16,0.55)'; for (let k = 100; k < e.maxHp; k += 100) c.fillRect(x0 + 2 + Math.round((w - 2) * k / e.maxHp), y0, 1, h); }
@@ -211,3 +219,4 @@ export class UI {
   }
 
 }
+function ghostAt(G, now) { const dt = now - G.t0; if (dt < 150) return G.from; const k = Math.min(1, (dt - 150) / 400); return G.from + (G.to - G.from) * (1 - Math.pow(1 - k, 3)); }
