@@ -150,7 +150,11 @@ body > .hm-delta { z-index: 40; font-size: var(--fs-md); }
   #mmPanel { width: 120px; height: 120px; top: auto; bottom: 8px; }
   #ageBox { display: none; }
   #selPanel { left: 136px; bottom: 8px; width: calc(100vw - 136px - 340px); max-height: 46vh; }
-  #sidebar { top: calc(60px + env(safe-area-inset-top)); bottom: 0; max-height: none; width: 330px; } /* starts below #res (50 px + 4 px inset + gap) */
+  #sidebar { top: calc(60px + env(safe-area-inset-top)); bottom: 0; max-height: none; width: 330px;
+    padding: 8px 70px 16px 10px; /* 70 px right clears the wrench/deselect FABs so the last column is tappable */
+    overflow-x: hidden; overflow-y: auto; box-sizing: border-box; }
+  #sidebar .grid { gap: 4px; grid-template-columns: repeat(5, 1fr); } /* 5 cols: Hive Queen wraps to the left of the next row, clear of the FABs */
+  #sidebar .pbtn { min-height: 0; }
   #alerts { top: 60px; right: 340px; width: min(260px, calc(100vw - 480px)); }
 }
 @media (max-width: 900px) and (orientation: portrait) {
