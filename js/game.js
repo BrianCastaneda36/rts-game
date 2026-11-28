@@ -784,6 +784,7 @@ export class Game {
     if (this.pipe) this.pipe.setTier(q);
     this.applyTerrainTier();
     this.resize();
+    try { if (this.renderer.isWebGPURenderer) this.renderer.compileAsync && this.renderer.compileAsync(this.scene, this.camera).catch(() => {}); else this.renderer.compile(this.scene, this.camera); } catch (e) { /* first frames compile instead */ } // precompile the tier's shader variants now, so the switch costs no in-game hitches
     import('./glb.js').then(m => m.setGLBTier(q)).then(keys => keys && keys.length && this.swapDefenseModels(keys)).catch(e => console.warn('[glb] tier swap', e)); // v2 turrets: _hq on High, _lq otherwise (live)
     if (!silent) { try { localStorage.setItem('irondom_quality', q); } catch (e) { /* ignore */ } this.ui.flash && this.ui.flash(`Quality: ${q}`); }
   }
