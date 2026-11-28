@@ -1,6 +1,6 @@
 import { THREE } from './T.js';
 import { Nav, N as NAV_N } from './path.js';
-import { Terrain, heightAt, rayGround, BASES, ORE_FIELDS } from './terrain.js';
+import { Terrain, heightAt, rayGround, BASES, ORE_FIELDS, fordSlow } from './terrain.js';
 import { BUILD, UNIT, MULT, AGES, LANDMARKS, WONDER_HOLD } from './defs.js';
 import { playCutscene, cutscenePlaying, CLIPS } from './cutscene.js';
 import { toast } from './menu.js';
@@ -349,7 +349,7 @@ export class Game {
   moveToward(u, p, dt) {
     const w = u.def.fly ? p : this.nav.steer(u, p, this.time); // ground units follow A* paths around water, cliffs and structures
     let dx = w.x - u.pos.x, dz = w.z - u.pos.z; const L = Math.hypot(dx, dz); if (L < 0.01) return; dx /= L; dz /= L;
-    const sp = Math.min(L, u.def.speed * dt * this.disasters.slowAt(u.pos));
+    const sp = Math.min(L, u.def.speed * dt * this.disasters.slowAt(u.pos) * fordSlow(u.pos.x, u.pos.z));
     let nx = Math.max(-91, Math.min(91, u.pos.x + dx * sp)), nz = Math.max(-91, Math.min(91, u.pos.z + dz * sp));
     if (!u.def.fly) { // never step into a blocked cell (slide along it instead)
       const nav = this.nav, t = u.team;

@@ -20,12 +20,25 @@ export function heightAt(x, z) {
   h += (vnoise(x * 0.06, z * 0.06) - 0.5) * 6 + (vnoise(x * 0.17 + 50, z * 0.17) - 0.5) * 1.5;
   const e = Math.max(Math.abs(x), Math.abs(z)); h += sstep(82, 100, e) * 14;
   let flat = 0;
-  for (const b of BASES) flat = Math.max(flat, 1 - sstep(24, 36, Math.hypot(x - b.x, z - b.z)));
+  for (const b of BASES) flat = Math.max(flat, 1 - sstep(25, 36, Math.hypot(x - b.x, z - b.z)));
   for (const o of ORE_FIELDS) flat = Math.max(flat, (1 - sstep(8, 16, Math.hypot(x - o.x, z - o.z))) * 0.75);
   h = h * (1 - flat) + 1 * flat;
   for (const c of CRATERS) { const d = Math.hypot(x - c.x, z - c.z); if (d < c.r * 1.35) { const k = d / c.r; h += k < 1 ? -c.depth * (1 - k * k) : c.depth * 0.35 * Math.sin((k - 1) / 0.35 * Math.PI); } }
+  const fk = fordAmt(x, z);
+  if (fk > 0 && h < FORD.y) h += (FORD.y - h) * fk;
   return h;
 }
+
+// Shallow ford, 6 units wide, across the middle of the south lake (centre 20,-58). Walkable in A* (raised above WATER_Y)
+// and 40 units from the nearest start, so routes do not clip the 25-unit clear apron around Construction Yards.
+export const FORD = { x: 20, z: -58, halfAlong: 13, halfWide: 3, y: -1.25, ramp: 7 };
+export function fordAmt(x, z) {
+  const da = Math.max(0, Math.abs(x - FORD.x) - FORD.halfAlong), dw = Math.max(0, Math.abs(z - FORD.z) - FORD.halfWide);
+  const d = Math.hypot(da, dw);
+  if (d >= FORD.ramp) return 0;
+  return 1 - sstep(0, FORD.ramp, d);
+}
+export function fordSlow(x, z) { return fordAmt(x, z) > 0.2 ? 0.7 : 1; }
 
 export function colorAt(h, x, z) {
   const n = (vnoise(x * 0.3, z * 0.3) - 0.5) * 0.08;
