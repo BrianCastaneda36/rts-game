@@ -360,12 +360,19 @@ export class Game {
     u.pos.x = nx; u.pos.z = nz;
     this.faceDir(u, dx, dz, dt);
   }
-  arrived(u, tol) { // reached, or close (arrival radius 4.5) and the spot is blocked/crowded. Progress = remaining PATH length, so lake/cliff detours that first lead away from the goal are not stalls
+  moveGroupSize(u) { // allies that got the same move (same click time, destinations within a formation)
+    let n = 0; const p = u.moveTo, t = u.moveSet;
+    for (const e of this.entities) if (!e.dead && !e.isBuilding && e.team === u.team && e.type !== 'harvester' && e.moveTo && Math.abs((e.moveSet || 0) - t) < 0.05 && d2(e.moveTo, p) < 10) n++;
+    return n;
+  }
+  arrived(u, tol) { // reached, or close and the spot is blocked/crowded. Progress = remaining PATH length, so lake/cliff detours that first lead away from the goal are not stalls.
+    // tight click radius for a lone unit (0.8); the crowded/blocked shortcut scales with formation size (0.35 / extra unit, cap 4)
     const d = d2(u.pos, u.moveTo); if (d < tol) return true;
     const rem = this.pathLeft(u);
     if (u.progSet !== u.moveSet) { u.progSet = u.moveSet; u.progD = rem; u.progT = this.time; u.repaths = 0; } else if (rem < u.progD - 0.4) { u.progD = rem; u.progT = this.time; u.repaths = 0; }
     const stall = this.time - u.progT;
-    if (d < 4.5 && (stall > 1.5 || !this.nav.freeAt(u.moveTo.x, u.moveTo.z, u.team))) return true;
+    const rad = Math.min(4, 0.8 + 0.35 * Math.max(0, this.moveGroupSize(u) - 1));
+    if (d < rad && (stall > 1.5 || !this.nav.freeAt(u.moveTo.x, u.moveTo.z, u.team))) return true;
     if (stall > 4) { // real stall: re-path (never counts as arrival); give up only after 4 re-paths without any progress
       u.repaths = (u.repaths || 0) + 1; u.progT = this.time; u.progD = rem; if (u.nav) u.nav.pts = null;
       if (u.repaths > 4) return true; // unreachable after 4 fresh paths (~20 s with zero progress): the caller cancels the order
@@ -398,7 +405,7 @@ export class Game {
         if (u.cd <= 0) { u.atkCued = false; this.fire(u, u.target); u.cd = d.rof * (0.85 + Math.random() * 0.3) * (u.type === 'berserker' && u.hp < u.maxHp / 2 ? 0.66 : 1); }
       }
     } else if (u.moveTo) {
-      if (this.arrived(u, 1.2)) { u.moveTo = null; u.attackMove = false; u.nav = null; }
+      if (this.arrived(u, 0.8)) { u.moveTo = null; u.attackMove = false; u.nav = null; }
       else this.moveToward(u, u.moveTo, dt);
     }
   }
