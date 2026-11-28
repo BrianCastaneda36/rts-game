@@ -386,6 +386,7 @@ export class Game {
     if (u.type === 'harvester') return this.updateHarvester(u, dt);
     const d = u.def; u.cd -= dt;
     if (u.target && (u.target.dead || (u.target.def.fly && !(d.air > 0)))) u.target = null;
+    if (u.target && u.moveTo && !u.attackMove && !u.chase) u.target = null; // an explicit move order beats auto-acquire/retaliation until it arrives (arrived() is pathLeft-based and re-paths stalls)
     if (!u.target && (!u.moveTo || u.attackMove)) { const e = this.nearestEnemy(u, d.range + 3 + (d.sight || 0)); if (e) { u.target = e; u.chase = false; } }
     if (u.target) {
       const ed = this.edist(u, u.target);
