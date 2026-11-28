@@ -23,8 +23,11 @@
 // examples), otherwise three.module.js for the WebGLRenderer path.
 (async () => {
   let gpu = false;
-  try { if (navigator.gpu && !/[?&]webgl=1\b/.test(location.search)) gpu = !!(await navigator.gpu.requestAdapter()); } catch (e) { gpu = false; }
-  if (/[?&]gpuwebgl=1\b/.test(location.search)) gpu = true; // debug: three.webgpu.js build on its WebGL2 backend
+  const q = location.search, forceGL = /[?&]webgl=1\b/.test(q), forceGpuGL = /[?&]gpuwebgl=1\b/.test(q);
+  if (forceGpuGL) gpu = true; // debug: three.webgpu.js build on its WebGL2 backend — skip requestAdapter, it can hang on some GPUs
+  else if (!forceGL) {
+    try { if (navigator.gpu) gpu = !!(await navigator.gpu.requestAdapter()); } catch (e) { gpu = false; }
+  }
   const V = 'https://cdn.jsdelivr.net/npm/three@0.170.0/', build = V + (gpu ? 'build/three.webgpu.js' : 'build/three.module.js');
   window.__THREE_BUILD = gpu ? 'webgpu' : 'webgl';
   const im = document.createElement('script'); im.type = 'importmap';
@@ -83,6 +86,7 @@
     <div class="menu-vol"><div class="vol-hdr">🔊 Sound</div><label>Master<input type="range" id="vol_master" min="0" max="100" step="1"></label><label>Effects<input type="range" id="vol_sfx" min="0" max="100" step="1"></label><label>Music<input type="range" id="vol_music" min="0" max="100" step="1"></label><label>Ambient<input type="range" id="vol_ambient" min="0" max="100" step="1"></label></div>
     <div class="menu-row"><label>Name <input id="playerName" maxlength="16"></label><label><input type="checkbox" id="disastersOn" checked> Natural disasters</label></div>
     <div id="menuMsg"></div>
+    <div id="bootProg" hidden><span class="bootProg-msg">Loading 3D…</span><div class="bootProg-track"><i class="bootProg-bar"></i></div></div>
   </div>
 </div>
 <div id="modal" class="hidden"><div class="modal-card"><button class="close" id="modalClose">✕</button><div id="modalBody"></div></div></div>

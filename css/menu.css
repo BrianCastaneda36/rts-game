@@ -41,3 +41,9 @@ body.menu3d-live #menuHero { background-image: none; background-color: transpare
   #menu.is-launching .race-card.is-launch { transform: none !important; }
   #menu, #menu.hidden { transform: none !important; }
 }
+
+/* background-asset progress on the menu card (boot no longer blocks the menu on renderer/GLBs) */
+#bootProg { margin-top: 12px; text-align: left; }
+#bootProg .bootProg-msg { display: block; font: 600 12px Rajdhani, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #9fb0bf; margin-bottom: 6px; }
+#bootProg .bootProg-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+#bootProg .bootProg-bar { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #5aa9d6, #9fd6ff); transition: width .25s linear; }
