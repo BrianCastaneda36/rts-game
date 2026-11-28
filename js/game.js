@@ -787,12 +787,16 @@ export class Game {
   setQuality(q, silent) { // Low: no shadows/grass, half FX, DPR 1 | Med: shadows, bloom, DPR<=1.25 | High: + GTAO, SMAA, DPR<=1.5
     this.quality = q; const lo = q === 'Low', dpr = window.devicePixelRatio || 1;
     this.sun.castShadow = !lo; this.fx.mult = lo ? 0.5 : 1; this.fx.quality = lo ? 0.5 : 1;
-    if (this.terrain.grass) this.terrain.grass.visible = !lo;
+    if (this.terrain.grass) this.terrain.grass.visible = (q === 'High'); // 7000 alpha tufts are a High-only cost; Med keeps splat + 1024 shadows
+    // Med: 1024 shadow map; High: 2048. Same PCF-soft filter. The 2048 map was the bulk of Med's cost and left Med ≈ High on WebGL (bloom is cheap at 640×360).
+    const mapSz = q === 'High' ? 2048 : 1024;
+    if (this.sun.shadow.mapSize.x !== mapSz) { this.sun.shadow.mapSize.set(mapSz, mapSz); if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } }
     this.renderer.setPixelRatio(lo ? 1 : Math.min(dpr, q === 'High' ? 1.5 : 1.25));
     if (this.pipe) this.pipe.setTier(q);
     this.applyTerrainTier();
     this.resize();
-    try { if (this.renderer.isWebGPURenderer) this.renderer.compileAsync && this.renderer.compileAsync(this.scene, this.camera).catch(() => {}); else this.renderer.compile(this.scene, this.camera); } catch (e) { /* first frames compile instead */ } // precompile the tier's shader variants now, so the switch costs no in-game hitches
+    try { if (this.renderer.isWebGPURenderer) this.renderer.compileAsync && this.renderer.compileAsync(this.scene, this.camera).catch(() => {}); else this.renderer.compile(this.scene, this.camera); } catch (e) { /* first frames compile instead */ }
+    try { for (let i = 0; i < 2; i++) (this.pipe ? this.pipe.render() : this.renderer.render(this.scene, this.camera)); } catch (e) { /* shader warmup; measure starts clean */ }
     import('./glb.js').then(m => m.setGLBTier(q)).then(keys => keys && keys.length && this.swapDefenseModels(keys)).catch(e => console.warn('[glb] tier swap', e)); // v2 turrets: _hq on High, _lq otherwise (live)
     if (!silent) { try { localStorage.setItem('irondom_quality', q); } catch (e) { /* ignore */ } this.ui.flash && this.ui.flash(`Quality: ${q}`); }
   }
