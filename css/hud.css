@@ -99,6 +99,19 @@ body > .hm-delta { z-index: 40; font-size: var(--fs-md); }
 .pbtn.race img { box-shadow: inset 0 0 0 2px var(--accent); }
 .btn.locked::after { z-index: 5; }
 #ageBtns .pbtn { border: 0; box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 25%, transparent); }
+/* Mantis command card: kit contrast. Labels #FF8A2A on #1D130B (7.8:1; ≥6.4:1 in every CVD mode). Disabled uses #FFC890 at 60% opacity — not grayscale+dim, which turns amber olive for red-green colourblind players. */
+body[data-race=Mantis] #sidebar .hdr,
+body[data-race=Mantis] #sidebar .hdr small,
+body[data-race=Mantis] #sidebar .pbtn,
+body[data-race=Mantis] #sidebar .pbtn .name,
+body[data-race=Mantis] #sidebar .pbtn .cost,
+body[data-race=Mantis] #sidebar .pbtn .q { color: #FF8A2A; }
+body[data-race=Mantis] #sidebar .pbtn { background: #1D130B; }
+body[data-race=Mantis] #sidebar .pbtn.dis { filter: none; }
+body[data-race=Mantis] #sidebar .pbtn.dis .name,
+body[data-race=Mantis] #sidebar .pbtn.dis .cost,
+body[data-race=Mantis] #sidebar .pbtn.dis .q,
+body[data-race=Mantis] #sidebar .pbtn.dis img { color: #FFC890; opacity: 0.6; }
 /* tooltip */
 #tip { position: fixed; z-index: 30; width: calc(340 * var(--u)); max-width: 80vw; pointer-events: none; font-size: var(--fs-sm); left: 0; top: 0; }
 #tip h3 { margin: 0 0 2px; font-family: "Exo 2", sans-serif; font-size: var(--fs-md); font-weight: 700; display: flex; justify-content: space-between; gap: 10px; }
