@@ -16,10 +16,43 @@ export class Commander {
   }
   // focus = nearest surviving opposing team (free-for-all with 2-4 players)
   get enemy() { return this.focus ?? ~this.team; }
+  // focus = the weakest opposing team, weighted by distance (army + defences + base HP); free-for-all with 2-4 players
   pickFocus() {
     const g = this.g, me = g.basePos(this.team); let best = null, bd = 1e9;
-    for (let t = 0; t < g.teams.length; t++) { if (t === this.team || !g.teams[t].alive) continue; const b = g.basePos(t), d = Math.hypot(b.x - me.x, b.z - me.z) * (0.7 + Math.random() * 0.6); if (d < bd) { bd = d; best = t; } }
+    for (let t = 0; t < g.teams.length; t++) {
+      if (t === this.team || !g.teams[t].alive) continue; const b = g.basePos(t), dist = Math.hypot(b.x - me.x, b.z - me.z);
+      const str = g.armyValue(t) + g.buildings(t).reduce((a, e) => a + (e.def.turret ? e.def.cost : 0) + e.hp * 0.15, 0) + 300;
+      const d = str * (0.6 + dist / 220) * (0.85 + Math.random() * 0.3); if (d < bd) { bd = d; best = t; }
+    }
     this.focus = best;
+  }
+  // decisive pushes: once the army clearly out-values the focus (or the game runs long), gather everything at a rally
+  // point, then attack production -> Construction Yard -> everything else as one wave; waves grow each time;
+  // reinforcements gather in groups before joining instead of trickling in
+  pushTick() {
+    const g = this.g, t = this.team; if (this.focus == null || !g.teams[this.focus]?.alive) this.pickFocus(); if (this.focus == null) return;
+    const idle = this.idleArmy().filter(u => !u.def.fly || u.type === 'orb'), push = this.waves.find(w => w.kind === 'push');
+    const total = g.units(t).filter(u => u.type !== 'harvester').length, size = Math.min(30, 5 + 3 * (this.pushes || 0), Math.max(4, Math.ceil(total * 0.8))), mine = g.armyValue(t), theirs = g.armyValue(this.focus) + 1, late = g.time > (g.fast ? 300 : 600);
+    const adv = mine / (theirs + 250);
+    if (push) { // reinforce in groups of 4+
+      if (idle.length >= 4 && push.state !== 'regroup') { const c = centroid(push.units); for (const u of idle) { u.wave = push; push.units.push(u); push.groups[0].units.push(u); u.moveTo = new THREE.Vector3(c.x + (Math.random() - .5) * 8, 0, c.z + (Math.random() - .5) * 8); u.moveSet = g.time; u.attackMove = true; } }
+      return;
+    }
+    if (this.gather) {
+      const G = this.gather, near = idle.filter(u => d2(u.pos, G.pt) < 14).length;
+      if (g.time > G.until || near >= idle.length * 0.75) { this.gather = null; if (idle.length >= 3) { const tg = this.pushTarget(); if (tg) { this.startWave(idle, tg, false, 'push'); this.pushes = (this.pushes || 0) + 1; this.nextWave = g.time + 40; } } }
+      else if (g.time > G.sent + 4) { G.sent = g.time; for (const u of idle) if (d2(u.pos, G.pt) > 10) { u.moveTo = new THREE.Vector3(G.pt.x + (Math.random() - .5) * 10, 0, G.pt.z + (Math.random() - .5) * 10); u.moveSet = g.time; u.attackMove = true; } }
+      return;
+    }
+    const ready = idle.length >= size && (adv >= 1.0 || late) || idle.length >= size * 1.5 || late && idle.length >= 3 && adv >= 0.6 || theirs < 60 && idle.length >= 2; // a defenceless focus gets finished off
+    if (!ready) return;
+    const base = g.basePos(t), fb = g.basePos(this.focus), pt = new THREE.Vector3().lerpVectors(base, fb, 0.33);
+    this.gather = { pt, until: g.time + 22, sent: -99 };
+  }
+  pushTarget(from) { // production first (it rebuilds the army), then the Construction Yard, then anything of the focus team, then anyone
+    const g = this.g, o = this.focus, c = from || g.basePos(this.team), live = g.entities.filter(e => !e.dead && e.team === o);
+    const near = arr => arr.reduce((b, e) => !b || d2(e.pos, c) < d2(b.pos, c) ? e : b, null);
+    return near(live.filter(e => e.type === 'factory' || e.type === 'barracks')) || near(live.filter(e => e.type === 'cy')) || near(live.filter(e => e.isBuilding && !e.def.seg)) || near(live) || near(g.entities.filter(e => !e.dead && e.team !== this.team));
   }
   features() {
     const g = this.g, t = this.team, mine = g.armyValue(t), theirs = g.armyValue(this.enemy), ratio = (mine + 100) / (theirs + 100), pw = g.power(t);
@@ -43,6 +76,8 @@ export class Commander {
     const d = this.brain.decide(f, biasS, biasP, temp);
     this.decision = d; this.strategy = STRATEGIES[d.s];
     this.act(d);
+    if (tm.credits > 1400 && !this.saveFor && !this.queenSave) this.produce(d, 2);
+    { const h = g.countType(this.team, 'harvester'), want = Math.min(4, g.countType(this.team, 'refinery') * 2); if (h < want && g.producer(this.team, 'factory') && tm.queues.factory.filter(q => q.type === 'harvester').length < 1 && tm.credits >= UNIT.harvester.cost) g.enqueue(this.team, 'harvester'); } // harvester floor: raids must not starve the economy into a stalemate // spend surplus on army instead of banking it
     const top = (names, p) => names.map((n, i) => [n, p[i]]).sort((a, b) => b[1] - a[1]);
     const bars = (names, p, k) => top(names, p).slice(0, k).map(([n, v]) => `${n} ${(v * 100).toFixed(0)}%<span class="bar" style="width:${Math.round(v * 80)}px"></span>`).join('<br>');
     this.thoughtHTML = `<b>Thinking: ${this.strategy.toUpperCase()}</b> (T=${temp.toFixed(2)})<br>${bars(STRATEGIES, d.ps, 3)}<br>` +
@@ -112,12 +147,13 @@ export class Commander {
         break;
       case 'build_army': this.produce(d, 1 + (Math.random() < 0.5 ? 1 : 0)); break;
       case 'attack':
-        if (army.length >= Math.ceil(minWave * 0.6)) this.launchWave(army, minWave); else this.produce(d, 2);
+        if (!this.pushes && !this.gather && g.time < (g.fast ? 120 : 240) && army.length >= Math.ceil(minWave * 0.6)) this.launchWave(army, minWave); else this.produce(d, 2);
         break;
       case 'defend': {
         const threat = g.threatNear(t), base = g.basePos(t);
         if (threat > 0) {
-          for (const w of this.waves) if (Math.random() < 0.5) this.disband(w);
+          for (const w of this.waves) if ((w.kind !== 'push' || threat > w.units.length * 0.6) && Math.random() < 0.5) this.disband(w);
+          if (this.gather && threat > 4) this.gather = null;
           for (const u of this.idleArmy()) { u.moveTo = new THREE.Vector3(base.x + (Math.random() - .5) * 20, 0, base.z + (Math.random() - .5) * 20); u.moveSet = g.time; u.attackMove = true; }
         }
         this.produce(d, 1);
@@ -126,7 +162,7 @@ export class Commander {
       case 'harass': {
         const raiders = army.filter(u => u.type === 'tank' || Math.random() < 0.3).slice(0, 2 + Math.floor(Math.random() * 2));
         const targets = g.units(this.enemy).filter(u => u.type === 'harvester');
-        if (raiders.length >= 2 && targets.length) this.startWave(raiders, targets[Math.floor(Math.random() * targets.length)], false, 'harass');
+        if (raiders.length >= 2 && targets.length && g.time < (g.fast ? 300 : 600) && !this.waves.some(w => w.kind === 'harass')) this.startWave(raiders, targets[Math.floor(Math.random() * targets.length)], false, 'harass');
         else this.produce(d, 1);
         break;
       }
@@ -181,11 +217,14 @@ export class Commander {
       const w = g.entities.find(e => !e.dead && e.type === 'wonder' && e.team !== this.team && !e.constructing);
       if (w) { for (const wv of this.waves) wv.target = w; const army = this.idleArmy(); if (army.length >= 2) this.startWave(army, w, false, 'wonder'); }
     }
-    if (g.time >= this.nextWave) { const army = this.idleArmy(); if (army.length >= 3) this.launchWave(army, Math.min(14, 3 + Math.floor(g.time / 90))); else this.nextWave = g.time + 15; }
+    this.pushTick(); // early skirmish waves only (below); later everything goes into pushes
+    if (g.time >= this.nextWave && !this.gather && !this.pushes && g.time < (g.fast ? 120 : 240)) { const army = this.idleArmy(); if (army.length >= 3) this.launchWave(army, Math.min(14, 3 + Math.floor(g.time / 90))); else this.nextWave = g.time + 15; }
     for (const w of this.waves) {
       w.units = w.units.filter(u => !u.dead); for (const grp of w.groups) grp.units = grp.units.filter(u => !u.dead);
       if (!w.units.length) continue;
       const c = w.units.reduce((a, u) => (a.x += u.pos.x / w.units.length, a.z += u.pos.z / w.units.length, a), { x: 0, z: 0 });
+      if (w.target.dead && w.kind === 'harass') { this.disband(w); continue; } // raiders come home and join the next push
+      if (w.target.dead && w.kind === 'push') { if (!g.teams[this.focus]?.alive) this.pickFocus(); const nt = this.pushTarget(c); if (!nt) { this.disband(w); continue; } w.target = nt; this.issue(w); }
       if (w.target.dead) {
         let best = null, bd = 1e9;
         for (const e of g.entities) if (!e.dead && e.team !== this.team) { const d = d2(e.pos, c) + (e.isBuilding ? 0 : 15); if (d < bd) { bd = d; best = e; } }
@@ -201,7 +240,7 @@ export class Commander {
       for (const grp of w.groups) if (grp.wp && grp.units.filter(u => d2(u.pos, grp.wp) < 12).length >= grp.units.length * 0.5) { grp.wp = null; reissue = true; }
       // pull back to regroup when losing badly
       const alive = w.units.length / w.startN, local = g.countNear(c, 20, this.enemy, false) + 1;
-      if ((alive < 0.45 || w.units.length / local < 0.5) && Math.random() < 0.3 * (0.5 + this.traits.caution)) {
+      if (w.kind === 'push' ? alive < 0.25 && w.units.length / local < 0.5 : (alive < 0.45 || w.units.length / local < 0.5) && Math.random() < 0.3 * (0.5 + this.traits.caution)) {
         const base = g.basePos(this.team), rally = new THREE.Vector3().lerpVectors(base, c, 0.35);
         w.state = 'regroup'; w.regroupUntil = g.time + 12 + Math.random() * 10;
         for (const u of w.units) { u.target = null; u.moveTo = new THREE.Vector3(rally.x + (Math.random() - .5) * 8, 0, rally.z + (Math.random() - .5) * 8); u.moveSet = g.time; u.attackMove = false; }
@@ -221,7 +260,10 @@ export class Commander {
     if (pw.prod - pw.use < 0) type = 'power';
     if (this.queenSave && type !== 'power' && g.threatNear(t) <= 0 && tm.credits < UNIT.queen.cost + 150) return; // Mantis: construction waits while saving for the Hive Queen
     // ages: Colony early, Interstellar ~4 min, Dominion ~7 min (sooner with ?fast=1); save credits once a landmark is due
-    const lm = g.nextLandmark(t), age = tm.age || 0;
+    const lm0 = g.nextLandmark(t), age = tm.age || 0;
+    // finite ore: once the map is mostly mined out, stop sinking credits into Dominion/Wonder unless already affordable - the army closes the game
+    const oreLeft = g.ore.reduce((a, o) => a + Math.max(0, o.amount), 0), oreMax = (this.oreMax ??= Math.max(oreLeft, 1)), thin = oreLeft < oreMax * 0.35;
+    const lm = lm0 && thin && age >= 2 && tm.credits < g.costOf(t, lm0) ? null : lm0;
     this.saveFor = null;
     const mantisQueen = age === 2 && g.slots[t] && g.slots[t].race === 'Mantis' && g.producer(t, 'factory') && !g.unitWhy(t, 'queen'); // Mantis: the Hive Queen comes before saving for Dominion
     if (age >= 1 && g.countType(t, 'factory') < 1 && type !== 'power') type = 'factory'; // the War Factory unlocks at Colony: always get one
@@ -230,7 +272,7 @@ export class Commander {
       const due = age > 0 && g.time > (g.fast ? [20, 60, 110][age] : [0, (g.slots[t] && g.slots[t].race) === 'Mantis' ? 120 : 170, 400][age]) + (this.ageDelay ??= Math.random() * (g.fast ? 8 : 30));
       if (locked || (due && pw.prod - pw.use >= -BUILD[lm].power) || (!type && Math.random() < 0.35)) { type = lm; if (tm.credits < g.costOf(t, lm)) this.saveFor = lm; }
     } else if (lm && age >= 1 && g.reqWhy(t, lm) && g.countType(t, 'factory') < 1) type = 'factory';
-    if (age >= 3 && !g.reqWhy(t, 'wonder')) { type = 'wonder'; if (tm.credits < BUILD.wonder.cost) this.saveFor = 'wonder'; } // race for the Wonder
+    if (age >= 3 && !g.reqWhy(t, 'wonder') && (!thin || tm.credits >= BUILD.wonder.cost)) { type = 'wonder'; if (tm.credits < BUILD.wonder.cost) this.saveFor = 'wonder'; } // race for the Wonder
     if (type && BUILD[type].age && age < BUILD[type].age) return; // wait until the age is reached
     if (this.fortify()) return;
     const econ = type === 'factory' || (type && BUILD[type].landmark) || type === 'wonder' || BUILD[this.saveFor || 'power'].landmark; // tech/aging comes first unless the base is under attack
@@ -276,3 +318,4 @@ export class Commander {
   }
 }
 function d2(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
+function centroid(us) { const c = { x: 0, z: 0 }; for (const u of us) { c.x += u.pos.x / us.length; c.z += u.pos.z / us.length; } return c; }
