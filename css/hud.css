@@ -150,8 +150,8 @@ body > .hm-delta { z-index: 40; font-size: var(--fs-md); }
   #mmPanel { width: 120px; height: 120px; top: auto; bottom: 8px; }
   #ageBox { display: none; }
   #selPanel { left: 136px; bottom: 8px; width: calc(100vw - 136px - 340px); max-height: 46vh; }
-  #sidebar { top: 0; bottom: 0; max-height: none; width: 330px; }
-  #alerts { top: 60px; }
+  #sidebar { top: calc(60px + env(safe-area-inset-top)); bottom: 0; max-height: none; width: 330px; } /* starts below #res (50 px + 4 px inset + gap) */
+  #alerts { top: 60px; right: 340px; width: min(260px, calc(100vw - 480px)); }
 }
 @media (max-width: 900px) and (orientation: portrait) {
   #sidebar { width: 100vw; max-height: 52vh; border-radius: 0; }
