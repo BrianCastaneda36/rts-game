@@ -1,0 +1,175 @@
+{
+  "glb": "stones/ford_stepping_stones.glb",
+  "ford": {
+    "x": 20,
+    "z": -58,
+    "halfAlong": 13,
+    "halfWide": 3,
+    "y": -1.25,
+    "ramp": 7
+  },
+  "shallow_water_y": -1.18,
+  "placement": "For each instance: load the named mesh from the GLB (do not merge the five variants). mesh.position.set(x, y, z); mesh.rotation.y = rotY; mesh.scale.setScalar(scale). Cast and receive shadows. Optionally InstancedMesh per variant. Stones are decorative \u2014 pathing already treats the whole 6-unit strip as walkable.",
+  "instances": [
+    {
+      "mesh": "stone_04",
+      "x": 8.4,
+      "y": -1.25,
+      "z": -57.6,
+      "rotY": 0.384,
+      "scale": 1.05,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    },
+    {
+      "mesh": "stone_01",
+      "x": 10.6,
+      "y": -1.25,
+      "z": -58.7,
+      "rotY": 1.2392,
+      "scale": 1.0,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    },
+    {
+      "mesh": "stone_03",
+      "x": 13.1,
+      "y": -1.25,
+      "z": -57.2,
+      "rotY": 0.2094,
+      "scale": 0.95,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    },
+    {
+      "mesh": "stone_02",
+      "x": 15.4,
+      "y": -1.25,
+      "z": -58.9,
+      "rotY": 2.234,
+      "scale": 1.1,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    },
+    {
+      "mesh": "stone_05",
+      "x": 17.6,
+      "y": -1.25,
+      "z": -57.4,
+      "rotY": 0.7679,
+      "scale": 0.92,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    },
+    {
+      "mesh": "stone_01",
+      "x": 19.9,
+      "y": -1.25,
+      "z": -58.6,
+      "rotY": 2.8449,
+      "scale": 0.88,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    },
+    {
+      "mesh": "stone_03",
+      "x": 22.3,
+      "y": -1.25,
+      "z": -57.1,
+      "rotY": -0.1396,
+      "scale": 1.0,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    },
+    {
+      "mesh": "stone_02",
+      "x": 24.5,
+      "y": -1.25,
+      "z": -58.8,
+      "rotY": 1.693,
+      "scale": 0.9,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    },
+    {
+      "mesh": "stone_05",
+      "x": 26.7,
+      "y": -1.25,
+      "z": -57.5,
+      "rotY": 3.6652,
+      "scale": 1.05,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    },
+    {
+      "mesh": "stone_04",
+      "x": 28.8,
+      "y": -1.25,
+      "z": -58.5,
+      "rotY": 0.9599,
+      "scale": 1.15,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    },
+    {
+      "mesh": "stone_01",
+      "x": 31.0,
+      "y": -1.25,
+      "z": -57.3,
+      "rotY": 3.2812,
+      "scale": 0.85,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    },
+    {
+      "mesh": "stone_02",
+      "x": 16.6,
+      "y": -1.25,
+      "z": -56.4,
+      "rotY": 0.576,
+      "scale": 0.7,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    },
+    {
+      "mesh": "stone_04",
+      "x": 23.7,
+      "y": -1.25,
+      "z": -59.6,
+      "rotY": 1.3963,
+      "scale": 0.75,
+      "note": "Base of the mesh is y=0; place at FORD.y so the crown breaks the shallow-water plane at y=-1.18."
+    }
+  ],
+  "variants": {
+    "stone_01": {
+      "tris": 320,
+      "size_xyz": [
+        1.365,
+        0.918,
+        0.243
+      ]
+    },
+    "stone_02": {
+      "tris": 320,
+      "size_xyz": [
+        1.147,
+        0.679,
+        0.211
+      ]
+    },
+    "stone_03": {
+      "tris": 320,
+      "size_xyz": [
+        1.644,
+        0.591,
+        0.151
+      ]
+    },
+    "stone_04": {
+      "tris": 320,
+      "size_xyz": [
+        0.441,
+        0.427,
+        0.157
+      ]
+    },
+    "stone_05": {
+      "tris": 320,
+      "size_xyz": [
+        1.087,
+        1.123,
+        0.333
+      ]
+    }
+  },
+  "total_tris_source": 1600
+}

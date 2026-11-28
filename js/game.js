@@ -1,6 +1,7 @@
 import { THREE } from './T.js';
 import { Nav, N as NAV_N } from './path.js';
 import { Terrain, heightAt, rayGround, BASES, ORE_FIELDS, fordSlow } from './terrain.js';
+import { FordArt } from './fordArt.js';
 import { BUILD, UNIT, MULT, AGES, LANDMARKS, WONDER_HOLD } from './defs.js';
 import { playCutscene, cutscenePlaying, CLIPS } from './cutscene.js';
 import { toast } from './menu.js';
@@ -90,6 +91,7 @@ export class Game {
     this.disasters = new Disasters(this, opts.disasters !== false);
     this.matchPoints = 0; this.kills = 0;
     this.fog = new Fog(this); // 6f fog of war (local player; computed per client)
+    this.fordArt = new FordArt(this);
     this.ui = new UI(this);
     this.bindInput();
     window.addEventListener('resize', () => this.resize()); this.resize();
@@ -770,7 +772,7 @@ export class Game {
       }
     }
     for (const o of this.ore) o.mesh.children[1] && (o.mesh.children[1].material.opacity = 0.45 + 0.15 * Math.sin(vt * 2));
-    this.terrain.update(dt, vt); this.disasters.visual(dt);
+    this.terrain.update(dt, vt); if (this.fordArt) this.fordArt.update(dt, vt); this.disasters.visual(dt);
     fx.update(dt, this.camera);
     // keep the shadow frustum centred on the view
     const t = this.camTarget; this.sun.position.set(t.x + this.sunOff.x, this.sunOff.y, t.z + this.sunOff.z); this.sun.target.position.set(t.x, 0, t.z);
@@ -794,6 +796,7 @@ export class Game {
     this.renderer.setPixelRatio(lo ? 1 : Math.min(dpr, q === 'High' ? 1.5 : 1.25));
     if (this.pipe) this.pipe.setTier(q);
     this.applyTerrainTier();
+    if (this.fordArt) this.fordArt.setQuality(q);
     this.resize();
     try { if (this.renderer.isWebGPURenderer) this.renderer.compileAsync && this.renderer.compileAsync(this.scene, this.camera).catch(() => {}); else this.renderer.compile(this.scene, this.camera); } catch (e) { /* first frames compile instead */ }
     try { for (let i = 0; i < 2; i++) (this.pipe ? this.pipe.render() : this.renderer.render(this.scene, this.camera)); } catch (e) { /* shader warmup; measure starts clean */ }
