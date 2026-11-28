@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="css/menu.css">
 <script src="js/hud-motion.js"></script>
 <script>
+{ const q = location.search; if (/[?&]debug=1\b/.test(q)) document.documentElement.classList.add('debug'); if (/[?&]fps=1\b/.test(q)) document.documentElement.classList.add('fps'); }
 // Pick ONE three.js build before any module loads, so "three", "three/webgpu" and "three/addons/*" (GLTFLoader etc.)
 // all resolve to the same instance: three.webgpu.js when a WebGPU adapter exists (as in the official three.js WebGPU
 // examples), otherwise three.module.js for the WebGLRenderer path.

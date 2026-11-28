@@ -75,7 +75,7 @@ async function boot() {
   })();
 
   const { renderer, name } = await world.rendererReady;
-  world.renderer = renderer; world.name = name;
+  world.renderer = renderer; world.name = name; window.__rendererName = name;
 
   bootLog('Loading models…', 0.55);
   const { preloadGLB, GLB } = await import('./glb.js');

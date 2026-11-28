@@ -186,3 +186,7 @@ body[data-race=Mantis] #sidebar .pbtn.dis img { opacity: 0.6; filter: none; }
 .hm-banner { z-index: 27; } .hm-banner h2 { font-size: clamp(26px, 4vw, 52px); }
 #tip.hm-tip { position: fixed; }
 #mmPings { overflow: visible; }
+
+/* debug HUD: hidden in the normal build. ?debug=1 shows the AI thought panel; ?debug=1 or ?fps=1 shows the renderer line. */
+html:not(.debug) #thought, html:not(.debug) #thoughtToggle { display: none !important; }
+html:not(.debug):not(.fps) #dbgline { display: none !important; }

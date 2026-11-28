@@ -25,7 +25,7 @@ export class UI {
   constructor(g) {
     this.g = g; this.ov = $('overlay'); this.octx = this.ov.getContext('2d');
     this.mm = $('minimap'); this.mctx = this.mm.getContext('2d'); this.t = 0; this.mmT = 0;
-    $('renderer').textContent = g.rendererName;
+    $('renderer').textContent = g.rendererName; window.__rendererName = g.rendererName;
     this.race = (g.slots[g.me] && g.slots[g.me].race) || 'BlueAvian'; this.kit = KIT[this.race] || 'avian';
     document.body.dataset.race = this.race; document.documentElement.dataset.race = this.kit; // kit tokens key off <html data-race="avian|reptilian|nordic|mantis">
     { const R = g.raceOf(g.me); $('raceName').textContent = R.name; $('emblem').src = `assets/ui/emblems/${this.kit}_64.png`; }
@@ -166,7 +166,8 @@ export class UI {
       this.selKey = key;
     }
     if (html) $('selinfo').innerHTML = html;
-    $('thoughtBody').innerHTML = (g.slots.length > 2 ? g.slots.map((s, i) => `<span style="color:${TEAM_CSS[i]}">■ ${s.name}${g.teams[i].alive ? '' : ' ✖'}</span>`).join(' ') + '<br>' : '') + (g.commander.thoughtHTML || '');
+    const thought = (g.slots.length > 2 ? g.slots.map((s, i) => `<span style="color:${TEAM_CSS[i]}">■ ${s.name}${g.teams[i].alive ? '' : ' ✖'}</span>`).join(' ') + '<br>' : '') + (g.commander.thoughtHTML || '');
+    $('thoughtBody').innerHTML = thought; window.__thoughtHTML = thought;
   }
   drawMinimap() {
     const g = this.g, c = this.mctx, W = 200, s = W / MAP, P = v => [(v.x + MAP / 2) * s, (v.z + MAP / 2) * s];
