@@ -4,7 +4,9 @@
 // geometry and get their own cached materials. If anything fails the game keeps its procedural models.
 import { THREE } from './T.js';
 import { defaultTier } from './post.js';
-export const GLB = { ok: false, error: null, models: {}, singleInstance: null, tris: {}, ktx2: false, meshopt: false, v2: {}, tierSuffix: '_lq' };
+let settleKTX2;
+export const GLB = { ok: false, error: null, models: {}, singleInstance: null, tris: {}, ktx2: false, meshopt: false, v2: {}, tierSuffix: '_lq', ktx2Ready: new Promise(r => { settleKTX2 = r; }) };
+function doneKTX2() { if (settleKTX2) { const s = settleKTX2; settleKTX2 = null; s(GLB.ktx2Loader || null); } }
 const MATS = {}; let SkelUtils = null;
 
 const DEFS = { // key -> file, target footprint (world units, max of x/z extent), extra yaw
@@ -120,9 +122,14 @@ export async function preloadGLB(renderer) {
       const [{ MeshoptDecoder }, { KTX2Loader }] = await Promise.all([import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/loaders/KTX2Loader.js')]);
       loader.setMeshoptDecoder(MeshoptDecoder);
       const ktx2 = new KTX2Loader().setTranscoderPath(BASIS);
-      if (renderer) { if (renderer.isWebGPURenderer && ktx2.detectSupportAsync) await ktx2.detectSupportAsync(renderer); else ktx2.detectSupport(renderer); }
+      if (renderer) {
+        // detectSupport is enough for WebGLRenderer and for WebGPURenderer's WebGL2 backend; detectSupportAsync is for a real WebGPU backend.
+        const gpu = renderer.isWebGPURenderer && renderer.backend && renderer.backend.isWebGPUBackend;
+        if (gpu && ktx2.detectSupportAsync) await ktx2.detectSupportAsync(renderer); else ktx2.detectSupport(renderer);
+      }
       loader.setKTX2Loader(ktx2); GLB.ktx2 = true; GLB.ktx2Loader = ktx2; GLB.meshopt = true;
     } catch (e) { console.warn('[glb] KTX2/meshopt unavailable:', e.message); }
+    finally { doneKTX2(); }
     try { SkelUtils = await import('three/addons/utils/SkeletonUtils.js'); } catch (e) { console.warn('[glb] SkeletonUtils unavailable: animated models fall back to procedural', e.message); }
     try { GLB.tierSuffix = renderer && defaultTier(renderer) === 'High' ? '_hq' : '_lq'; } catch (e) { /* keep _lq */ }
     try { EVENTS = (await (await fetch('assets/models/anim_events.json')).json()).units || {}; } catch (e) { EVENTS = {}; }
@@ -130,7 +137,7 @@ export async function preloadGLB(renderer) {
     const bad = res.filter(r => r.status === 'rejected'); if (bad.length) console.warn('[glb] some models failed', bad.map(b => b.reason && b.reason.message));
     GLB.ok = GLB.singleInstance === true && Object.keys(GLB.models).length > 0;
     if (!GLB.ok) { GLB.error = GLB.singleInstance === false ? 'GLTFLoader returned objects from a different three.js instance' : 'no models loaded'; GLB.models = {}; }
-  } catch (e) { GLB.error = e.message; console.warn('[glb] disabled, using procedural models:', e); }
+  } catch (e) { GLB.error = e.message; console.warn('[glb] disabled, using procedural models:', e); doneKTX2(); }
   console.log('[glb]', GLB.ok ? `ready: ${Object.keys(GLB.models).length} models, single three instance` : 'disabled: ' + GLB.error);
   return GLB.ok;
 }

@@ -6,6 +6,7 @@ import { GLB } from './glb.js';
 const LAYERS = ['grass', 'dirt', 'rock', 'sand'], TILE = [0.1, 0.11, 0.085, 0.07]; // ~1 repeat per 9-14 world units
 
 export async function loadLayers() {
+  if (!GLB.ktx2Loader && GLB.ktx2Ready) await GLB.ktx2Ready; // boot may start the match before preload finishes; upgrade to splat once detectSupport has run
   const L = GLB.ktx2Loader; if (!L) throw new Error('no KTX2 loader');
   const tx = await Promise.all(LAYERS.map(n => L.loadAsync(`assets/terrain/alien_${n}_color.ktx2`)));
   for (const t of tx) { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; }

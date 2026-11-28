@@ -19,7 +19,7 @@ function bootLog(msg, frac) {
 
 async function boot() {
   profile.load();
-  const world = { renderer: null, name: '', menu3d: null, glbReady: Promise.resolve(false) };
+  let settleGlb; const world = { renderer: null, name: '', menu3d: null, glbReady: new Promise(r => { settleGlb = r; }) };
 
   const startGame = async (opts) => {
     const { renderer, name } = await world.rendererReady;
@@ -80,7 +80,8 @@ async function boot() {
   bootLog('Loading models…', 0.55);
   const { preloadGLB, GLB } = await import('./glb.js');
   window.GLB = GLB;
-  world.glbReady = Promise.race([preloadGLB(renderer), new Promise(r => setTimeout(r, 20000))]);
+  // Resolve the same promise startGame already awaits — never replace it with a later one, or an early click can see the stale initial promise and spawn the match before the KTX2 loader exists.
+  Promise.race([preloadGLB(renderer), new Promise(r => setTimeout(r, 20000))]).then(v => settleGlb(v), () => settleGlb(false));
   world.glbReady.then(() => bootLog('Models ready', 0.9));
 
   if (!/[?&]menu3d=0\b/.test(location.search)) {
