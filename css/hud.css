@@ -117,7 +117,6 @@ body[data-race=Mantis] #sidebar .pbtn:not(.dis) .name, body[data-race=Mantis] #s
   body[data-race=Mantis] #sidebar .pbtn .cost { top: 4px; right: 4px; padding: 0 3px; font-size: 10px; line-height: 12px; }
   body[data-race=Mantis] #sidebar .pbtn .name.long { font-size: 8.5px; letter-spacing: -0.04em; }
 }
-}
 body[data-race=Mantis] #sidebar .pbtn.dis,
 body[data-race=Mantis] #sidebar .pbtn.dis:hover,
 body[data-race=Mantis] #sidebar .pbtn.dis:active { filter: none; transform: none; box-shadow: none; }
