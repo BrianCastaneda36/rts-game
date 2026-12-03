@@ -34,7 +34,18 @@ export class Menu {
     let acc = 0, why = '', tmr = null;
     profile.listeners.push((n, reason) => { acc += n; why = reason; clearTimeout(tmr); tmr = setTimeout(() => { toast(`+${acc} ★ ${why}`); acc = 0; }, 350); this.refresh(); });
     $('menu').classList.remove('hidden'); this.refresh();
-    if (profile.daily().available) this.dailyT = setTimeout(() => { this.dailyT = null; if (!$('menu').classList.contains('hidden')) this.daily(); }, 400);
+    // daily reward: the modal only opens once the menu has sat untouched for 3 s, so it never swallows a quick Single Player
+    // click (it used to pop up 400 ms after the menu appeared, right under the player's first click); the 🎁 dot shows it meanwhile
+    if (profile.daily().available) {
+      let quiet = performance.now(); const poke = () => { quiet = performance.now(); };
+      addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
+      const done = () => { this.dailyT = null; removeEventListener('pointerdown', poke, true); removeEventListener('keydown', poke, true); };
+      const tick = () => { this.dailyT = setTimeout(() => {
+        if ($('menu').classList.contains('hidden') || window.__sfStarting) return done();
+        if (performance.now() - quiet >= 3000) { done(); this.daily(); } else tick();
+      }, 500); };
+      tick();
+    }
   }
   refresh() {
     const d = profile.data, dl = profile.daily();
