@@ -136,9 +136,10 @@ export class Commander {
     const g = this.g, t = this.team, tm = g.teams[t], Q = tm.queues, age = tm.age || 0;
     // Hive Queen once Interstellar is reached: save for it (limit 1 alive -> 1-2 over a match); only a threatened base with a thin guard breaks the saving
     const queenUp = g.producer(t, 'factory') && !g.unitWhy(t, 'queen');
-    this.queenSave = false;
+    this.queenSave = false; if (!queenUp || tm.credits >= UNIT.queen.cost) this.queenSaveT = null; // the save window restarts once she is bought
     if (queenUp) {
       if (tm.credits >= UNIT.queen.cost) { if (g.enqueue(t, 'queen')) n--; }
+      else if (this.decisive || this.thinOre() || g.time - (this.queenSaveT ??= g.time) > (g.fast ? 40 : 90)) { /* committed push, mined-out map, or saving too long: keep producing and buy her when affordable */ }
       else { this.queenSave = true; const guard = g.units(t).filter(u => u.type !== 'harvester').length; n = g.threatNear(t) > 0 && guard < 8 ? Math.min(n, 1) : 0; }
     }
     // anti-air floor: up to 4 living Rocketeers (no Riflemen); queued ones count so one tick cannot overshoot, losses are replaced only while the enemy fields air
@@ -154,6 +155,7 @@ export class Commander {
       g.enqueue(t, 'swarmling'); if (Math.random() < 0.6) g.enqueue(t, 'swarmling'); // everything beyond the AA floor is Swarmlings, queued in pairs
     }
   }
+  thinOre() { const g = this.g, left = g.ore.reduce((a, o) => a + Math.max(0, o.amount), 0); return left < (this.oreMax ??= Math.max(left, 1)) * 0.35; }
   raceSub(type) { // swap generic picks for this race's own units
     const g = this.g, race = g.slots[this.team] && g.slots[this.team].race, r = Math.random();
     if (race === 'Nordic' && type === 'rifle' && r < 0.6) return 'berserker';
