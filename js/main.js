@@ -29,7 +29,7 @@ async function boot() {
     const races = [...new Set(opts.slots.map(s => s.race).filter(r => RNAME[r]))];
     world.wantRaces = races; if (world.prioritize) world.prioritize(races, true); // the match's races jump the model queue
     audio.preloadGame(); // combat + unit sounds (UI sounds were loaded on the first click)
-    world.matchStarted = true;
+    world.matchStarted = true; if (world.mp4Prefetch) world.mp4Prefetch.abort(); // an unfinished cutscene prefetch must not compete with the clip's own stream
     for (const href of ['js/game.js', 'js/touch.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); } // fetch the game's module closure while the cutscene plays (no evaluation yet)
     if (opts.mode === 'sp') { // opening cinematic, then the chosen race's intro (each skippable with Skip / Esc / tap)
       await playCutscene(INTRO);
@@ -122,6 +122,23 @@ async function boot() {
   preloadGLB(renderer, first, !!world.matchStarted).then(v => { world.glbSettled = true; settleGlb(v); }, () => { world.glbSettled = true; settleGlb(false); });
   world.glbReady.then(() => bootLog('Models streaming', 0.6));
   world.glbReady.then(() => GLB.allReady).then(() => { if (!document.body.classList.contains('ingame')) bootLog('Ready', 1); audio.preloadGame(); });
+  // cutscene prefetch: once the models are in and the menu is idle, fetch the opening cinematic and the selected race's intro
+  // in full so the service worker keeps them (it then answers the video's range requests from cache: warm visits download
+  // nothing). Only with a controlling SW (otherwise it would be a second download), and abandoned the moment a match starts
+  // (the clip then streams from the network as before). Existing clips only.
+  const mp4Fetch = async files => { // sequential, skips what the SW already holds; stops on abort
+    if (!navigator.serviceWorker || !navigator.serviceWorker.controller || world.matchStarted || !window.caches) return;
+    const ac = world.mp4Prefetch || (world.mp4Prefetch = new AbortController());
+    for (const f of files) {
+      if (world.matchStarted || ac.signal.aborted) break; const u = 'assets/cutscenes/' + f;
+      try { if (await caches.match(new URL(u, location.href).pathname)) continue; await (await fetch(u, { signal: ac.signal })).arrayBuffer(); } catch (e) { break; }
+    }
+  };
+  const raceClip = () => { const sel = document.getElementById('raceSel'), R = sel && RACES[sel.value]; return R && R.clip ? [R.clip] : []; };
+  world.glbReady.then(() => GLB.allReady).then(() => new Promise(r => setTimeout(r, 1500))).then(() => {
+    mp4Fetch([INTRO.file, ...raceClip()]);
+    const sel = document.getElementById('raceSel'); if (sel) sel.addEventListener('change', () => mp4Fetch(raceClip())); // a newly picked race's intro
+  });
 
   // The 3D menu scene (terrain + props) is a 4-5 s main-thread task: build it only after every model has streamed and the
   // thread is idle, and never once a match has been started (the hero image stays until then).

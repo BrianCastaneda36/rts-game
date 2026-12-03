@@ -4,9 +4,9 @@
 //  - app shell (js/css/fonts/icons) in CACHE: precached at install, cache-first. CACHE is bumped on EVERY deploy (~200 KB gz re-fetch).
 //  - assets/ (models, KTX2, sfx, ui art) in ASSETS: cache-first and it SURVIVES deploys, so a return visit after a deploy
 //    re-downloads only the shell. ASSETS must be bumped whenever a file under assets/ is replaced in place under the same
-//    name (or give the new file a new name / ?v= query). Video and range requests bypass the SW entirely.
+//    name (or give the new file a new name / ?v= query). Cutscene MP4s: the page prefetches the opening + chosen race clip in full into ASSETS; the SW then answers the video's range requests from that copy (206 slices); anything not cached and every other range request goes to the network.
 //  - versioned CDN libraries (three.js@0.170.0, PeerJS): cache-first in ASSETS (immutable URLs)
-const CACHE = 'starfall-v11';
+const CACHE = 'starfall-v12';
 const ASSETS = 'irondom-assets-v1'; // bump when any assets/ file changes in place
 const SHELL = ['./', './index.html', './style.css', './css/hud.css', './css/hud-motion.css', './css/menu.css', './manifest.json', './icons/starfall-32.png', './icons/starfall-192.png', './icons/starfall-512.png',
   './assets/fonts/Rajdhani-SemiBold.woff2', './assets/fonts/Rajdhani-Bold.woff2', './assets/fonts/Orbitron-VariableFont_wght.woff2', './assets/fonts/Exo2-VariableFont_wght.woff2', './assets/sfx/manifest.json',
@@ -16,18 +16,34 @@ const SHELL = ['./', './index.html', './style.css', './css/hud.css', './css/hud-
 const SHELL_SET = new Set(SHELL.map(u => new URL(u, self.location).pathname));
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== ASSETS).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+// cutscene MP4s fully cached in ASSETS (by the page's prefetch); the set is rebuilt whenever the worker starts
+const MP4S = new Set(); caches.open(ASSETS).then(c => c.keys()).then(ks => { for (const k of ks) { const p = new URL(k.url).pathname; if (p.endsWith('.mp4')) MP4S.add(p); } }).catch(() => {});
+async function mp4Range(req, url) {
+  const hit = await (await caches.open(ASSETS)).match(url.pathname); if (!hit) { MP4S.delete(url.pathname); return fetch(req); }
+  const range = req.headers.get('range'); if (!range) return hit;
+  const buf = await hit.arrayBuffer(), size = buf.byteLength, m = /bytes=(\d*)-(\d*)/.exec(range) || [];
+  let s = m[1] ? +m[1] : 0, en = m[2] ? +m[2] : size - 1; if (!m[1] && m[2]) { s = Math.max(0, size - +m[2]); en = size - 1; }
+  en = Math.min(en, size - 1); if (s >= size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+  return new Response(buf.slice(s, en + 1), { status: 206, statusText: 'Partial Content', headers: { 'Content-Type': 'video/mp4', 'Content-Range': `bytes ${s}-${en}/${size}`, 'Content-Length': String(en - s + 1), 'Accept-Ranges': 'bytes' } });
+}
 const put = (req, res, name = CACHE) => { if (res && res.ok && res.status === 200 && res.type !== 'opaque') { const cp = res.clone(); caches.open(name).then(c => c.put(req, cp)); } return res; };
 const cacheFirst = (req, name = CACHE) => caches.open(name).then(c => c.match(req)).then(hit => hit || fetch(req).then(res => put(req, res, name)));
 self.addEventListener('fetch', e => {
-  const req = e.request; if (req.method !== 'GET' || req.headers.has('range')) return; // media range requests (cutscene video) go straight to the network
+  const req = e.request; if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.origin === location.origin && url.pathname.endsWith('.mp4')) { // cutscenes: range requests are answered from a fully cached copy, else straight to the network
+    if (MP4S.has(url.pathname)) { e.respondWith(mp4Range(req, url)); return; }
+    if (!req.headers.has('range')) { e.respondWith(fetch(req).then(res => { if (res.ok && res.status === 200) { const cp = res.clone(); e.waitUntil(caches.open(ASSETS).then(c => c.put(url.pathname, cp)).then(() => MP4S.add(url.pathname)).catch(() => {})); } return res; })); } // the page's prefetch (full GET)
+    return;
+  }
+  if (req.headers.has('range')) return; // other range requests go straight to the network
   if (url.hostname === 'cdn.jsdelivr.net') { e.respondWith(cacheFirst(req, ASSETS)); return; }
   if (url.origin !== location.origin) return;
   if (req.mode === 'navigate') { // the page comes from the SAME cache as its JS/CSS, so one visit never mixes two builds
     e.respondWith(caches.open(CACHE).then(c => c.match('./index.html')).then(hit => hit || fetch(req).then(res => put(req, res))).catch(() => fetch(req)));
     return;
   }
-  if (url.pathname.endsWith('/sw.js') || /\.mp4$|\.webm$/.test(url.pathname)) return;
+  if (url.pathname.endsWith('/sw.js') || /\.webm$/.test(url.pathname)) return;
   const asset = url.pathname.includes('/assets/') && !url.pathname.endsWith('/manifest.json');
   if (!asset && !SHELL_SET.has(url.pathname)) { e.respondWith(fetch(req).then(res => put(req, res)).catch(() => caches.match(req))); return; } // anything not in the shell list: network-first
   e.respondWith(cacheFirst(req, asset ? ASSETS : CACHE).catch(() => caches.match(req)));
