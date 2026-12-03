@@ -30,6 +30,7 @@ const PROJ = { bullet: { speed: 70, size: 0.15, color: 0xffee88, boom: 0.6 }, ro
 export function setNextId(n) { NEXT_ID = Math.max(NEXT_ID, n); }
 export const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
+export const ORE_REGROW = 3; // credits/s per field at full strength (centre field); near-base fields get 20% (0.6/s). One harvester mines 35/s
 export class Game {
   constructor(renderer, rendererName, opts = {}) {
     // deferred extras (HDRI, splat layers, ford art): start shortly after the first playable frames, when the main thread is idle
@@ -109,11 +110,34 @@ export class Game {
       const x = f.x + Math.cos(a) * rr, z = f.z + Math.sin(a) * rr;
       const m = makeOre(this.ore.length); m.position.set(x, heightAt(x, z) - 0.05, z);
       m.rotation.set(0, Math.random() * 6.28, 0); this.scene.add(m);
-      this.ore.push({ pos: m.position, amount: 500, max: 500, mesh: m });
+      this.ore.push({ pos: m.position, amount: 500, max: 500, mesh: m, field: ORE_FIELDS.indexOf(f) });
+    }
+    this.initOreFields();
+  }
+  // Regrowing ore: each field slowly refills its crystals (also re-seeding mined-out ones). Strongest at the contested
+  // centre, weakest next to the bases; every field regrows slower than one harvester mines (35/s while scooping).
+  initOreFields() {
+    const near = f => Math.min(...BASES.map(b => Math.hypot(f.x - b.x, f.z - b.z)));
+    this.oreFields = ORE_FIELDS.map((f, i) => ({ x: f.x, z: f.z, i, rate: ORE_REGROW * Math.max(0.2, Math.min(1, (near(f) - 30) / 50)), growing: false, n: this.ore.filter(o => o.field === i).length }));
+    this.oreRegrowT = 0;
+  }
+  regrowOre(dt) {
+    if (!this.oreFields || (this.oreRegrowT += dt) < 1) return; const step = this.oreRegrowT; this.oreRegrowT = 0;
+    for (const F of this.oreFields) {
+      // grow crystals that still have ore; only when none are left does one mined-out crystal re-seed (concentrated, so harvesters
+      // aren't lured into hopping between dozens of near-empty crystals)
+      let cr = this.ore.filter(o => o.field === F.i && o.amount > 0 && o.amount < o.max);
+      if (!cr.length) { const z = this.ore.find(o => o.field === F.i && o.amount <= 0 && !this.oreBlocked(o)); cr = z ? [z] : []; }
+      F.growing = cr.length > 0; if (!cr.length) continue;
+      const each = F.rate * step / cr.length;
+      for (const o of cr) { const was = o.amount; o.amount = Math.min(o.max, o.amount + each); o.mesh.scale.setScalar(0.4 + 0.6 * o.amount / o.max); if (was <= 0 && o.amount > 0 && !o.mesh.parent) this.scene.add(o.mesh); }
     }
   }
+  oreBlocked(o) { for (const e of this.entities) if (e.isBuilding && !e.dead && Math.hypot(e.pos.x - o.pos.x, e.pos.z - o.pos.z) < (e.r || 2) + 1) return true; return false; } // never regrow under a building
   initOre(list) {
-    list.forEach(([x, z, amt], i) => { const m = makeOre(i); m.position.set(x, heightAt(x, z) - 0.05, z); m.rotation.y = Math.random() * 6.28; m.scale.setScalar(0.4 + 0.6 * amt / 500); this.scene.add(m); this.ore.push({ pos: m.position, amount: amt, max: 500, mesh: m }); });
+    const fieldOf = (x, z) => { let bi = 0, bd = 1e9; ORE_FIELDS.forEach((f, i) => { const d = Math.hypot(x - f.x, z - f.z); if (d < bd) { bd = d; bi = i; } }); return bi; };
+    list.forEach(([x, z, amt], i) => { const m = makeOre(i); m.position.set(x, heightAt(x, z) - 0.05, z); m.rotation.y = Math.random() * 6.28; m.scale.setScalar(0.4 + 0.6 * amt / 500); if (amt > 0) this.scene.add(m); this.ore.push({ pos: m.position, amount: amt, max: 500, mesh: m, field: fieldOf(x, z) }); });
+    this.initOreFields();
   }
   oreList() { return this.ore.map(o => [+o.pos.x.toFixed(2), +o.pos.z.toFixed(2), Math.round(o.amount)]); }
   raceOf(t) { return RACES[this.slots[t] && this.slots[t].race] || RACES.BlueAvian; }
@@ -646,6 +670,7 @@ export class Game {
   pushDmg(t, amt) { this.dmgNums.push({ x: t.pos.x + (Math.random() - .5), y: t.pos.y + (t.isBuilding ? 4 : 2), z: t.pos.z + (Math.random() - .5), amt: Math.round(amt), t: 0, big: amt >= 30 }); if (this.dmgNums.length > 60) this.dmgNums.shift(); }
   awardPoints(n, why) { this.matchPoints += n; profile.add(n, why); }
   update(dt) {
+    this.regrowOre(dt);
     this.time += dt;
     this.nav.sync(this.entities); this.nav.budget = 6;
     for (const e of this.entities) if (!e.dead) { if (e.isBuilding) this.updateBuilding(e, dt); else this.updateUnit(e, dt); }
@@ -743,7 +768,7 @@ export class Game {
     for (const e of this.entities) if (!seen.has(e.id) && !e.dead) { e.dead = true; this.scene.remove(e.mesh); this.selected.delete(e); }
     this.wonderLeft = m.teams.map(x => x[5] ?? -1);
     m.teams.forEach(([cr, alive, earned, qs, age], i) => { const t = this.teams[i]; if (!t) return; if ((age || 0) > (t.age || 0)) this.ageUp(i, true, age); t.credits = cr; t.alive = !!alive; t.earned = earned; t.queues.barracks = qs[0].map(([type, tt]) => ({ type, t: tt })); t.queues.factory = qs[1].map(([type, tt]) => ({ type, t: tt })); });
-    m.ore.forEach((amt, i) => { const o = this.ore[i]; if (!o) return; o.amount = amt; if (amt <= 0) { if (o.mesh.parent) this.scene.remove(o.mesh); } else o.mesh.scale.setScalar(0.4 + 0.6 * amt / o.max); });
+    m.ore.forEach((amt, i) => { const o = this.ore[i]; if (!o) return; const was = o.amount; o.amount = amt; if (amt <= 0) { if (o.mesh.parent) this.scene.remove(o.mesh); } else { o.mesh.scale.setScalar(0.4 + 0.6 * amt / o.max); if (!o.mesh.parent) this.scene.add(o.mesh); } if (this.oreFields && amt > was) { const F = this.oreFields[o.field]; if (F) F.growing = true; } });
     this.time = m.time;
   }
   // host: a client left -> its team is taken over by an AI commander

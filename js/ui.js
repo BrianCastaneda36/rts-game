@@ -174,6 +174,10 @@ export class UI {
     const g = this.g, c = this.mctx, W = 200, s = W / MAP, P = v => [(v.x + MAP / 2) * s, (v.z + MAP / 2) * s];
     c.drawImage(this.base, 0, 0);
     c.fillStyle = '#ffd23a'; for (const o of g.ore) { if (o.amount <= 0) continue; const [x, y] = P(o.pos); c.fillRect(x - 1, y - 1, 2, 2); }
+    if (g.oreFields) { // regrowing fields: a pulsing ring, brighter and wider where regrowth is stronger (centre)
+      const ph = 0.5 + 0.5 * Math.sin(performance.now() / 420);
+      for (const F of g.oreFields) { if (!F.growing) continue; const [x, y] = P(F), k = F.rate / Math.max(...g.oreFields.map(f => f.rate)); c.strokeStyle = `rgba(120,255,200,${(0.45 + 0.5 * k) * (0.55 + 0.45 * ph)})`; c.lineWidth = 1 + k; c.beginPath(); c.arc(x, y, 9 * s * (1.05 + 0.12 * ph) + 1, 0, Math.PI * 2); c.stroke(); }
+    }
     if (g.fog) g.fog.drawMinimap(c, W);
     for (const e of g.entities) { // race emblem shapes (circle/diamond/shield/hexagon) in the team colour, not plain dots
       if (e.dead || e.fogHidden) continue; const [x, y] = P(e.pos), col = g.selected.has(e) ? '#ffffff' : TEAM_CSS[e.team], kit = KIT[g.slots[e.team] && g.slots[e.team].race] || 'avian';
