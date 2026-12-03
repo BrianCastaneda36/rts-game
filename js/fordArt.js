@@ -1,14 +1,11 @@
-// Shallow-ford overlay, foam lips, decorative stepping stones (Med/High), and wake ripples.
+// Shallow-ford overlay (one baked RGBA plane), decorative stepping stones, and wake ripples.
 // Art from assets/ford/ (Game Designer Bot kit). Stones are visual only: they never enter the nav grid or raycasts.
 import { THREE } from './T.js';
 import { GLB } from './glb.js';
 import { FORD, fordAmt, MAP } from './terrain.js';
 
-const SHALLOW_Y = -1.21, FOAM_Y = -1.185, RIPPLE_Y = -1.16;
+const SHALLOW_Y = -1.21, RIPPLE_Y = -1.16;
 const PLANE_W = 32, PLANE_D = 20;
-const TILE = 8;
-const DEEP = 0x1B4A63, SHALLOW = 0x3A9AAA;
-const DEEP_RGB = [0x1b / 255, 0x4a / 255, 0x63 / 255], SHALLOW_RGB = [0x3a / 255, 0x9a / 255, 0xaa / 255];
 const RIPPLE_CAP = 24, RIPPLE_FPS = 12, RIPPLE_FRAMES = 16, RIPPLE_PERIOD = 0.4;
 const RIPPLE_DUR = RIPPLE_FRAMES / RIPPLE_FPS;
 const BASE = 'assets/ford/';
@@ -23,47 +20,47 @@ async function tex(loader, file, opts) {
   return t;
 }
 
-function shallowMaterial(renderer, maps) {
-  const { color, normal, rough, edge } = maps;
-  color.repeat.set(PLANE_W / TILE, PLANE_D / TILE);
-  normal.repeat.set(PLANE_W / TILE, PLANE_D / TILE);
-  rough.repeat.set(PLANE_W / TILE, PLANE_D / TILE);
-  edge.wrapS = THREE.RepeatWrapping; edge.wrapT = THREE.ClampToEdgeWrapping;
+function overlayMaterial(renderer, baked, normal) {
+  // Baked RGBA is 1:1 on the 32x20 plane (clamp, no tile). The normal is tiling-only lighting.
+  baked.colorSpace = THREE.SRGBColorSpace;
+  baked.wrapS = baked.wrapT = THREE.ClampToEdgeWrapping;
+  baked.repeat.set(1, 1); baked.offset.set(0, 0);
+  normal.colorSpace = THREE.NoColorSpace;
+  normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
+  normal.repeat.set(4, 2.5);
+  // WebGPU node materials can sample the bake with raw uv() and still use the tiled normal.
+  // WebGL MeshStandardMaterial applies the normal's repeat (4, 2.5) to the albedo as well,
+  // which retiled this bake's edge foam/alpha (sand showing through in bands). MeshBasicMaterial
+  // keeps the authored look (the bake already has caustics, foam and the fade).
   if (renderer.isWebGPURenderer && THREE.MeshStandardNodeMaterial) {
-    const { texture, uv, vec2, vec3, float, mix } = THREE;
+    const { texture, uv } = THREE;
     const m = new THREE.MeshStandardNodeMaterial({
-      roughness: 0.10, metalness: 0.08, transparent: true, depthWrite: false,
-      envMapIntensity: 1.3, normalScale: new THREE.Vector2(0.28, 0.28)
+      transparent: true, depthWrite: false, roughness: 0.10, metalness: 0.08,
+      envMapIntensity: 1.3, normalScale: new THREE.Vector2(0.28, 0.28), normalMap: normal
     });
-    const mk = texture(edge, uv().mul(vec2(PLANE_W / TILE, 1))).r;
-    const tint = mix(vec3(...DEEP_RGB), vec3(...SHALLOW_RGB), mk);
-    m.colorNode = texture(color, uv().mul(vec2(PLANE_W / TILE, PLANE_D / TILE))).rgb.mul(tint);
-    m.opacityNode = mix(float(0.82), float(0.62), mk);
-    m.normalMap = normal; // texture.offset is animated in update(); NodeMaterial respects the map's UV transform
-    m.roughnessMap = rough;
-    m.customProgramCacheKey = () => 'fordShallowTSL';
+    const samp = texture(baked, uv());
+    m.colorNode = samp.rgb;
+    m.opacityNode = samp.a;
     return m;
   }
-  const m = new THREE.MeshStandardMaterial({
-    color: SHALLOW, map: color, normalMap: normal, roughnessMap: rough,
-    roughness: 0.10, metalness: 0.08, transparent: true, opacity: 1,
-    depthWrite: false, normalScale: new THREE.Vector2(0.28, 0.28), envMapIntensity: 1.3
+  return new THREE.MeshBasicMaterial({
+    map: baked, transparent: true, depthWrite: false, toneMapped: true, fog: true
   });
-  m.onBeforeCompile = sh => {
-    sh.uniforms.tEdge = { value: edge };
-    sh.vertexShader = 'varying vec2 vFordUv;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vFordUv = uv;');
-    sh.fragmentShader = 'uniform sampler2D tEdge; varying vec2 vFordUv;\n' + sh.fragmentShader.replace('#include <map_fragment>',
-      `#include <map_fragment>
-      {
-        float mk = texture2D(tEdge, vec2(vFordUv.x * ${PLANE_W / TILE}.0, vFordUv.y)).r;
-        vec3 deepC = vec3(${DEEP_RGB[0]}, ${DEEP_RGB[1]}, ${DEEP_RGB[2]});
-        vec3 shallC = vec3(${SHALLOW_RGB[0]}, ${SHALLOW_RGB[1]}, ${SHALLOW_RGB[2]});
-        diffuseColor.rgb *= mix(deepC, shallC, mk) / max(shallC, vec3(1e-4));
-        diffuseColor.a = mix(0.82, 0.62, mk);
-      }`);
-  };
-  m.customProgramCacheKey = () => 'fordShallow';
-  return m;
+}
+
+function loadImageTexture(url, opts) {
+  return new Promise((resolve, reject) => {
+    const loader = new THREE.TextureLoader();
+    loader.load(url, t => {
+      t.colorSpace = opts.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.wrapS = opts.wrapS != null ? opts.wrapS : THREE.ClampToEdgeWrapping;
+      t.wrapT = opts.wrapT != null ? opts.wrapT : THREE.ClampToEdgeWrapping;
+      if (opts.repeat) t.repeat.set(opts.repeat[0], opts.repeat[1]);
+      t.anisotropy = 8; t.needsUpdate = true;
+      t.flipY = true; // PNG via TextureLoader; KTX2 loader leaves flipY false
+      resolve(t);
+    }, undefined, reject);
+  });
 }
 
 export class FordArt {
@@ -76,29 +73,20 @@ export class FordArt {
   }
   async _load() {
     if (GLB.ktx2Ready) await GLB.ktx2Ready;
-    const L = GLB.ktx2Loader; if (!L) throw new Error('no KTX2 loader');
-    const [color, normal, rough, foam, edge, ripple] = await Promise.all([
-      tex(L, 'ford_shallow_color.ktx2', { srgb: true }),
-      tex(L, 'ford_shallow_normal.ktx2', { srgb: false }),
-      tex(L, 'ford_shallow_rough.ktx2', { srgb: false }),
-      tex(L, 'ford_foam_strip.ktx2', { srgb: true, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, repeat: [PLANE_W / TILE, 1] }),
-      tex(L, 'ford_edge_mask.ktx2', { srgb: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }),
+    const L = GLB.ktx2Loader;
+    // Baked overlay is a PNG (copied as-is). The normal stays KTX2 and tiles for lighting only.
+    const baked = await loadImageTexture(BASE + 'ford_overlay_baked.png', { srgb: true, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
+    if (!L) throw new Error('no KTX2 loader');
+    const [normal, ripple] = await Promise.all([
+      tex(L, 'ford_shallow_normal.ktx2', { srgb: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, repeat: [4, 2.5] }),
       tex(L, 'ford_ripple_sheet.ktx2', { srgb: true, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping })
     ]);
-    this.normalMap = normal; this.rippleTex = ripple;
+    this.normalMap = normal; this.rippleTex = ripple; this.bakedMap = baked;
     const geo = new THREE.PlaneGeometry(PLANE_W, PLANE_D, 32, 16);
-    const shallow = new THREE.Mesh(geo, shallowMaterial(this.g.renderer, { color, normal, rough, edge }));
+    const shallow = new THREE.Mesh(geo, overlayMaterial(this.g.renderer, baked, normal));
     shallow.rotation.x = -Math.PI / 2; shallow.position.set(FORD.x, SHALLOW_Y, FORD.z);
     shallow.receiveShadow = true; shallow.renderOrder = 3; shallow.raycast = () => {};
     this.group.add(shallow); this.shallow = shallow;
-    const foamMat = new THREE.MeshBasicMaterial({
-      map: foam, color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -1, toneMapped: false
-    });
-    const foamMesh = new THREE.Mesh(geo, foamMat);
-    foamMesh.rotation.x = -Math.PI / 2; foamMesh.position.set(FORD.x, FOAM_Y, FORD.z);
-    foamMesh.renderOrder = 4; foamMesh.raycast = () => {};
-    this.group.add(foamMesh); this.foam = foamMesh;
     if (this.g.fog && this.g.fog.mat) {
       // UVs must sample the world fog map in the same convention as the lake fog plane (uv.y = 0 at +Z), not 0-1 over this 32x20 patch.
       const fg = geo.clone(), pos = fg.attributes.position, uv = fg.attributes.uv;
