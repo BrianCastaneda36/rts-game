@@ -8,35 +8,50 @@ import { RACES } from './races.js';
 function bootLog(msg, frac) {
   performance.mark('boot:' + msg);
   console.log('[boot]', (performance.now() / 1000).toFixed(2) + 's', msg);
-  const el = document.getElementById('bootProg');
-  if (!el) return;
-  if (frac >= 1) { el.hidden = true; return; }
-  el.hidden = false;
-  const bar = el.querySelector('.bootProg-bar'), lab = el.querySelector('.bootProg-msg');
-  if (bar && frac != null) bar.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
-  if (lab) lab.textContent = msg;
+  for (const id of ['bootProg', 'loadScreen']) {
+    const el = document.getElementById(id); if (!el) continue;
+    if (frac >= 1) { el.hidden = true; continue; }
+    if (id === 'bootProg') el.hidden = false;
+    const bar = el.querySelector('.bootProg-bar'), lab = el.querySelector('.bootProg-msg');
+    if (bar && frac != null) bar.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
+    if (lab) lab.textContent = msg;
+  }
 }
+const RNAME = { BlueAvian: 'Blue Avian', Reptilian: 'Reptilian', Nordic: 'Nordic', Mantis: 'Mantis' };
 
 async function boot() {
   profile.load();
   let settleGlb; const world = { renderer: null, name: '', menu3d: null, glbReady: new Promise(r => { settleGlb = r; }) };
 
   const startGame = async (opts) => {
-    const { renderer, name } = await world.rendererReady;
-    if (world.menu3d) { world.menu3d.dispose(); world.menu3d = null; }
+    const ls = document.getElementById('loadScreen'); if (ls) ls.hidden = false;
+    bootLog('Starting match…', 0.05);
+    const races = [...new Set(opts.slots.map(s => s.race).filter(r => RNAME[r]))];
+    world.wantRaces = races; if (world.prioritize) world.prioritize(races, true); // the match's races jump the model queue
+    audio.preloadGame(); // combat + unit sounds (UI sounds were loaded on the first click)
+    world.matchStarted = true;
+    for (const href of ['js/game.js', 'js/touch.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); } // fetch the game's module closure while the cutscene plays (no evaluation yet)
     if (opts.mode === 'sp') { // opening cinematic, then the chosen race's intro (each skippable with Skip / Esc / tap)
       await playCutscene(INTRO);
       const R = RACES[opts.slots[opts.me || 0].race], clip = R && CLIPS.find(c => c.file === R.clip); if (clip) await playCutscene(clip);
     }
-    bootLog('Loading models…', 0.85);
+    if (ls) ls.hidden = false;
+    if (!world.renderer) bootLog('Downloading the 3D engine…', 0.2);
+    const { renderer, name } = await world.rendererReady;
+    if (world.menu3d) { world.menu3d.dispose(); world.menu3d = null; }
+    if (!world.glbSettled) bootLog('Loading ' + races.map(r => RNAME[r]).join(' + ') + ' essentials…', 0.45);
     await world.glbReady;
+    bootLog('Building the battlefield…', 0.7);
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); // paint the stage name before the heavy constructor
     const { Game } = await import('./game.js');
     document.body.classList.add('ingame');
     const game = new Game(renderer, name, opts);
     window.game = game;
+    bootLog('Compiling shaders…', 0.9);
     const { Touch } = await import('./touch.js'); game.touch = new Touch(game);
     renderer.setAnimationLoop(() => game.frame());
-    bootLog('Ready', 1);
+    const done = () => { if (ls) ls.hidden = true; bootLog('Ready', 1); };
+    (function wait() { if (!game.pipePending) done(); else setTimeout(wait, 50); })();
     return game;
   };
 
@@ -78,19 +93,29 @@ async function boot() {
   world.renderer = renderer; world.name = name; window.__rendererName = name;
 
   bootLog('Loading models…', 0.55);
-  const { preloadGLB, GLB } = await import('./glb.js');
+  const { preloadGLB, GLB, prioritizeRaces, onGLBProgress } = await import('./glb.js');
   window.GLB = GLB;
+  world.prioritize = prioritizeRaces;
+  const sel = document.getElementById('raceSel'), first = world.wantRaces || (sel && RNAME[sel.value] ? [sel.value] : []);
+  onGLBProgress((d, n) => { const ls = document.getElementById('loadScreen'); if (!document.body.classList.contains('ingame') && world.glbSettled && (!ls || ls.hidden)) bootLog(`Streaming models ${d}/${n}`, 0.6 + 0.4 * d / n); });
   // Resolve the same promise startGame already awaits — never replace it with a later one, or an early click can see the stale initial promise and spawn the match before the KTX2 loader exists.
-  Promise.race([preloadGLB(renderer), new Promise(r => setTimeout(r, 20000))]).then(v => settleGlb(v), () => settleGlb(false));
-  world.glbReady.then(() => bootLog('Models ready', 0.9));
+  // glbReady = loaders + essentials only; every other model streams in the background (GLB.allReady).
+  // no timeout: on a slow link the match waits on the load screen with real progress instead of starting without models
+  preloadGLB(renderer, first, !!world.matchStarted).then(v => { world.glbSettled = true; settleGlb(v); }, () => { world.glbSettled = true; settleGlb(false); });
+  world.glbReady.then(() => bootLog('Models streaming', 0.6));
+  world.glbReady.then(() => GLB.allReady).then(() => { if (!document.body.classList.contains('ingame')) bootLog('Ready', 1); audio.preloadGame(); });
 
+  // The 3D menu scene (terrain + props) is a 4-5 s main-thread task: build it only after every model has streamed and the
+  // thread is idle, and never once a match has been started (the hero image stays until then).
   if (!/[?&]menu3d=0\b/.test(location.search)) {
-    bootLog('Preparing the 3D scene…', 0.65);
-    try {
+    world.glbReady.then(() => GLB.allReady).then(() => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 3000 }) : setTimeout(r, 200))).then(async () => {
+      if (world.matchStarted) return;
+      bootLog('Preparing the 3D scene…', 0.99);
       const { MenuScene } = await import('./menu3d.js');
+      if (world.matchStarted) return;
       world.menu3d = window.__m3 = new MenuScene(renderer, world.glbReady);
-    } catch (e) { console.warn('[menu3d] fallback to the hero image:', e); }
+      if (!document.body.classList.contains('ingame')) bootLog('Ready', 1);
+    }).catch(e => console.warn('[menu3d] fallback to the hero image:', e));
   }
-  world.glbReady.then(() => bootLog('Ready', 1));
 }
 boot().catch(e => { console.error(e); const l = document.getElementById('loading') || document.getElementById('bootProg'); if (l) l.textContent = 'Failed: ' + e.message; });

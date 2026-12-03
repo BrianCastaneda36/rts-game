@@ -90,6 +90,8 @@ export const RACE_FOR_UNIT = { rifle: 'Nordic', rocket: 'BlueAvian', tank: 'Rept
 const MUSIC = { menu: null, calm: null, battle: null };
 const AMB = ['BlueAvian', 'Reptilian', 'Nordic', 'Mantis'].map(r => `AMB_${r}_Base_Loop_01`);
 
+const isUI = d => d.files.length > 0 && d.files.every(f => f.startsWith('UI_'));
+const isLazy = d => d.files.some(f => f.startsWith('DIS_') || f.startsWith('AMB_'));
 class AudioManager {
   constructor() {
     this.vol = { master: 0.8, sfx: 0.9, music: 0.8, ambient: 0.6 };
@@ -134,7 +136,14 @@ class AudioManager {
     if (this.ctx) { this.duckG.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.05 : 0.4); this.mduck.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? 0.08 : 0.6); }
   }
   // ---------- loading ----------
-  preload() { for (const n in DEFS) this.load(n); for (const f of AMB) this.loadFile(f); for (const f of Object.values(MUSIC)) if (f) this.loadFile(f); if (this.wantMusic) this.music(this.wantMusic); }
+  // Staged loading (Sound Board Specialist's audit): first click = the UI_* set only (~27 files, ~240 KB);
+  // combat + unit sounds when the models are ready or a match starts (preloadGame); base ambience in startAmbient();
+  // disasters / weather (DIS_*, AMB_*) the first time each plays; music streams through an <audio> element.
+  preload() { for (const n in DEFS) if (isUI(DEFS[n])) this.load(n); if (this.wantGame) this.preloadGame(); if (this.wantMusic) this.music(this.wantMusic); }
+  preloadGame() {
+    this.wantGame = true; if (!this.ctx || this.gameLoaded) return; this.gameLoaded = true;
+    for (const n in DEFS) { const d = DEFS[n]; if (!isUI(d) && !isLazy(d)) this.load(n); }
+  }
   // ---------- music: gapless looping buffers, crossfaded ----------
   async music(name, fade = 2.5) {
     this.wantMusic = name; if (!this.ctx) return;
@@ -142,13 +151,15 @@ class AudioManager {
     const old = this.cur; this.cur = { name };
     if (old && old.src) this.fadeOut(old, fade);
     if (!name || !MUSIC[name]) return; // track not assigned yet: silent
-    const b = await this.loadFile(MUSIC[name]); if (!b || this.cur.name !== name || this.cur.src) return;
-    const src = this.ctx.createBufferSource(); src.buffer = b; src.loop = true;
+    // streamed, not decoded: a 3-5 min track would be ~50 MB of PCM and would wait for the whole file
+    const el = new Audio(); el.src = BASE + MUSIC[name] + this.ext; el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+    const src = this.ctx.createMediaElementSource(el);
     const gn = this.ctx.createGain(), t = this.ctx.currentTime; gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(0.7, t + fade);
-    src.connect(gn); gn.connect(this.bus.music); src.start(t); Object.assign(this.cur, { src, gn });
+    src.connect(gn); gn.connect(this.bus.music); Object.assign(this.cur, { src, gn, el });
+    el.play().catch(e => console.warn('[audio] music', name, e.message));
     this.stats['music_' + name] = (this.stats['music_' + name] || 0) + 1;
   }
-  fadeOut(v, fade = 1.5) { try { const t = this.ctx.currentTime; v.gn.gain.cancelScheduledValues(t); v.gn.gain.setValueAtTime(v.gn.gain.value, t); v.gn.gain.linearRampToValueAtTime(0, t + fade); v.src.stop(t + fade + 0.05); } catch (e) {} }
+  fadeOut(v, fade = 1.5) { try { const t = this.ctx.currentTime; v.gn.gain.cancelScheduledValues(t); v.gn.gain.setValueAtTime(v.gn.gain.value, t); v.gn.gain.linearRampToValueAtTime(0, t + fade); if (v.el) setTimeout(() => { v.el.pause(); v.el.removeAttribute('src'); v.el.load(); }, (fade + 0.05) * 1000); else v.src.stop(t + fade + 0.05); } catch (e) {} }
   stopMusic(fade = 1.5) { this.wantMusic = null; if (this.cur && this.cur.src && this.ctx) this.fadeOut(this.cur, fade); this.cur = null; this.inGame = false; }
   combat() { this.lastCombat = performance.now(); }
   startGameMusic() { this.inGame = true; this.lastCombat = -1e9; this.music('calm'); }
@@ -180,7 +191,7 @@ class AudioManager {
     const { g, pan } = d.ui && !pos ? { g: 1, pan: 0 } : this.spatial(pos); if (g <= 0) return null;
     let b;
     const fl = d.opt ? d.files.filter(x => this.avail && this.avail.has(x)) : d.files; if (!fl.length) return null;
-    const f = fl[Math.floor(Math.random() * fl.length)]; b = this.buf[f]; if (!b) { this.loadFile(f); return null; }
+    const f = fl[Math.floor(Math.random() * fl.length)]; b = this.buf[f]; if (!b) { const t0 = now; this.loadFile(f).then(x => { if (x && !opt._late && this.ctx.currentTime - t0 < 1.5) this.play(name, pos, { ...opt, _late: true }); }); return null; } // first use of a lazy sound: play it once decoded
     const src = this.ctx.createBufferSource(); src.buffer = b;
     const rate = opt.rate || (d.rate ? d.rate[0] + Math.random() * (d.rate[1] - d.rate[0]) : 0.94 + Math.random() * 0.12);
     src.playbackRate.value = rate; src.loop = !!opt.loop;

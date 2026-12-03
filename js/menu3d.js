@@ -17,7 +17,7 @@ export class MenuScene {
     this.terrain = new Terrain(s);
     this.cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 400);
     this.C = new THREE.Vector3(-46, 0, 46); this.C.y = heightAt(this.C.x, this.C.z); // a base clearing near the map corner
-    glbReady.then(() => this.populate()).catch(() => {});
+    glbReady.then(() => GLB.allReady).then(() => this.populate()).catch(() => {}); // after every streamed model (the match's races load first)
     this.onResize = () => { this.cam.aspect = innerWidth / innerHeight; this.r.setSize(innerWidth, innerHeight); this.frameT = 0; };
     addEventListener('resize', this.onResize); this.onResize();
     this.r.setAnimationLoop(() => this.frame());

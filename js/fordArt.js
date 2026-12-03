@@ -68,7 +68,7 @@ export class FordArt {
     this.g = g; this.group = new THREE.Group(); this.group.name = 'fordArt';
     this.stones = new THREE.Group(); this.stones.name = 'fordStones'; this.stones.visible = true;
     this.ripples = []; this.nextRipple = new Map(); this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.ready = this._load().catch(e => console.warn('[ford] art unavailable', e && e.message));
+    this.ready = new Promise(r => (g.later || (fn => fn()))(() => r(this._load()))).catch(e => console.warn('[ford] art unavailable', e && e.message)); // deferred until after the first playable frames
     g.scene.add(this.group); g.scene.add(this.stones);
   }
   async _load() {

@@ -12,6 +12,11 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>Iron Dominion - three.js RTS</title>
+<link rel="modulepreload" href="js/main.js">
+<link rel="preload" href="assets/fonts/Rajdhani-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Exo2-VariableFont_wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/ui/menu/menu_background.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="css/hud.css">
 <link rel="stylesheet" href="css/hud-motion.css">
@@ -23,17 +28,31 @@
 // all resolve to the same instance: three.webgpu.js when a WebGPU adapter exists (as in the official three.js WebGPU
 // examples), otherwise three.module.js for the WebGLRenderer path.
 (async () => {
+  // Never block the boot on navigator.gpu.requestAdapter(): the answer is remembered from the last visit (re-checked in the
+  // background), and a first visit waits at most 250 ms before taking the WebGL build.
   let gpu = false;
-  const q = location.search, forceGL = /[?&]webgl=1\b/.test(q), forceGpuGL = /[?&]gpuwebgl=1\b/.test(q);
+  const q = location.search, forceGL = /[?&]webgl=1\b/.test(q), forceGpuGL = /[?&]gpuwebgl=1\b/.test(q), KEYG = 'sf_gpu_adapter';
+  const probe = () => navigator.gpu ? navigator.gpu.requestAdapter().then(a => !!a, () => false) : Promise.resolve(false);
   if (forceGpuGL) gpu = true; // debug: three.webgpu.js build on its WebGL2 backend — skip requestAdapter, it can hang on some GPUs
-  else if (!forceGL) {
-    try { if (navigator.gpu) gpu = !!(await navigator.gpu.requestAdapter()); } catch (e) { gpu = false; }
+  else if (!forceGL && navigator.gpu) {
+    let known = null; try { known = localStorage.getItem(KEYG); } catch (e) {}
+    if (known === '1' || known === '0') { gpu = known === '1'; probe().then(v => { try { localStorage.setItem(KEYG, v ? '1' : '0'); } catch (e) {} }); }
+    else { gpu = await Promise.race([probe(), new Promise(r => setTimeout(() => r(false), 250))]); probe().then(v => { try { localStorage.setItem(KEYG, v ? '1' : '0'); } catch (e) {} }); }
   }
   const V = 'https://cdn.jsdelivr.net/npm/three@0.170.0/', build = V + (gpu ? 'build/three.webgpu.js' : 'build/three.module.js');
   window.__THREE_BUILD = gpu ? 'webgpu' : 'webgl';
   const im = document.createElement('script'); im.type = 'importmap';
   im.textContent = JSON.stringify({ imports: { 'three': build, 'three/webgpu': build, 'three/tsl': build, 'three/addons/': V + 'examples/jsm/' } });
   document.head.appendChild(im);
+  for (const href of [build, V + 'examples/jsm/loaders/GLTFLoader.js', V + 'examples/jsm/loaders/KTX2Loader.js', V + 'examples/jsm/libs/meshopt_decoder.module.js']) { // fetch the engine while the menu paints
+    const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; l.crossOrigin = 'anonymous'; document.head.appendChild(l);
+  }
+  for (const [href, as] of [['assets/models/anim_events.json', 'fetch'], ['assets/models/L1_planetfall_drop_beacon.glb', 'fetch'], [V + 'examples/jsm/libs/basis/basis_transcoder.js', 'fetch'], [V + 'examples/jsm/libs/basis/basis_transcoder.wasm', 'fetch']]) { // model-loader inputs start at ~0.3 s instead of after the JS chain
+    const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = href; l.crossOrigin = 'anonymous'; document.head.appendChild(l);
+  }
+  for (const href of [V + 'examples/jsm/utils/BufferGeometryUtils.js', V + 'examples/jsm/utils/SkeletonUtils.js', V + 'examples/jsm/libs/ktx-parse.module.js', V + 'examples/jsm/libs/zstddec.module.js', V + 'examples/jsm/utils/WorkerPool.js']) {
+    const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; l.crossOrigin = 'anonymous'; document.head.appendChild(l);
+  }
   const boot = () => { const m = document.createElement('script'); m.type = 'module'; m.src = 'js/main.js'; document.head.appendChild(m); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true }); else boot(); // body may not exist yet (no await happens without WebGPU)
 })();
@@ -92,5 +111,6 @@
 </div>
 <div id="modal" class="hidden"><div class="modal-card"><button class="close" id="modalClose">✕</button><div id="modalBody"></div></div></div>
 <div id="loading">Loading three.js...</div>
+<div id="loadScreen" hidden><div class="ls-inner"><div class="ls-title">IRON DOMINION</div><span class="bootProg-msg">Starting match…</span><div class="bootProg-track"><i class="bootProg-bar"></i></div></div></div>
 </body>
 </html>

@@ -32,6 +32,9 @@ export const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Game {
   constructor(renderer, rendererName, opts = {}) {
+    // deferred extras (HDRI, splat layers, ford art): start shortly after the first playable frames, when the main thread is idle
+    this._later = []; this.later = f => { this._later.push(f); };
+    setTimeout(() => { const run = () => { for (const f of this._later.splice(0)) try { f(); } catch (e) { console.warn('[later]', e); } this.later = f => f(); }; window.requestIdleCallback ? requestIdleCallback(run, { timeout: 1500 }) : run(); }, 600);
     this.renderer = renderer; this.rendererName = rendererName;
     this.mode = opts.mode || 'sp'; this.me = opts.me || 0; this.net = opts.net || null;
     this.slots = opts.slots || [{ team: 0, human: true, name: 'You', ups: profile.data.upgrades }, { team: 1, human: false, name: 'AI' }];
@@ -52,8 +55,8 @@ export class Game {
     // 6b lighting: CC0 HDRI sky (Poly Haven kloppenheim_06_puresky, 256x128, ground hemisphere painted dark) for IBL
     // reflections; warm low key light (~45 deg, longer readable shadows) + cool fill from the opposite side
     scene.environment = skyEnv(); if ('environmentIntensity' in scene) scene.environmentIntensity = 0.55;
-    import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync('assets/env/sky_kloppenheim06_256.hdr'))
-      .then(t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = t; this.envHDR = t; }).catch(e => console.warn('[env] HDRI unavailable, painted sky kept', e.message));
+    this.later(() => import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync('assets/env/sky_kloppenheim06_256.hdr')) // deferred: the painted sky covers the first seconds
+      .then(t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = t; this.envHDR = t; }).catch(e => console.warn('[env] HDRI unavailable, painted sky kept', e.message)));
     this.hemi = new THREE.HemisphereLight(0xbcd4ff, 0x4a4434, 0.55); scene.add(this.hemi);
     this.fill = new THREE.DirectionalLight(0x9db8ff, 0.6); this.fill.position.set(-60, 50, -45); scene.add(this.fill);
     const sun = this.sun = new THREE.DirectionalLight(0xffdcb0, 3.3); sun.position.set(70, 85, 50); this.sunOff = new THREE.Vector3(70, 85, 50);
@@ -71,7 +74,7 @@ export class Game {
       .finally(() => { this.pipePending = false; this.setQuality(this.quality, true); });
     this.terrain = new Terrain(scene); this.anims = new AnimSystem(this);
     this.pgrid = new PlacementGrid(scene, heightAt); this.terrain.bakedMat = this.terrain.mesh.material; // 6c: splat terrain swaps in once its layers load
-    loadLayers().then(tx => { this.terrain.splatMat = makeSplatMaterial(renderer, this.terrain.bakedMat, tx); this.applyTerrainTier(); }).catch(e => console.warn('[terrain] splat layers unavailable, baked albedo kept', e.message));
+    this.later(() => loadLayers().then(tx => { this.terrain.splatMat = makeSplatMaterial(renderer, this.terrain.bakedMat, tx); this.applyTerrainTier(); }).catch(e => console.warn('[terrain] splat layers unavailable, baked albedo kept', e.message))); // deferred: baked albedo first
     this.nav = new Nav(); // navigation grid (after the terrain, which may add craters)
     BASES.slice(0, this.slots.length).forEach(b => { // L1 Planetfall drop beacon: decor behind each start (toward the map corner)
       const m = decorMesh('lm_planetfall'); if (!m) return; const x = b.x + Math.sign(b.x) * 10, z = b.z + Math.sign(b.z) * 10;
@@ -92,6 +95,7 @@ export class Game {
     this.matchPoints = 0; this.kills = 0;
     this.fog = new Fog(this); // 6f fog of war (local player; computed per client)
     this.fordArt = new FordArt(this);
+    import('./glb.js').then(({ onGLBModel }) => onGLBModel(k => { if (/^(turret|aa|wall|gate)_/.test(k)) this.swapDefenseModels([k]); })); // models that stream in after the match started
     this.ui = new UI(this);
     this.bindInput();
     window.addEventListener('resize', () => this.resize()); this.resize();
@@ -806,7 +810,7 @@ export class Game {
   swapDefenseModels(keys) { // replace the GLB part of standing turrets with the newly loaded tier, keeping its transform
     import('./glb.js').then(({ glbMesh }) => { let n = 0;
       for (const e of this.entities) {
-        if (e.dead || !e.isBuilding || e.type !== 'turret') continue; const race = (this.slots[e.team] && this.slots[e.team].race) || 'BlueAvian', key = 'turret_' + race; if (!keys.includes(key)) continue;
+        if (e.dead || !e.isBuilding || !/^(turret|aaturret|wall|gate)$/.test(e.type)) continue; const race = (this.slots[e.team] && this.slots[e.team].race) || 'BlueAvian', key = (e.type === 'aaturret' ? 'aa' : e.type) + '_' + race; if (!keys.includes(key)) continue;
         let old = null; e.mesh.traverse(o => { if (!old && o.userData.model) old = o; }); if (!old || !old.parent) continue;
         const m = glbMesh(key); if (!m) continue; m.userData.model = true; m.position.copy(old.position); m.quaternion.copy(old.quaternion); m.scale.copy(old.scale); m.visible = old.visible;
         old.parent.add(m); old.parent.remove(old); n++;

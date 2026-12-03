@@ -15,7 +15,7 @@ export class Menu {
     const info = () => { const R = RACES[rs.value]; $('raceInfo').innerHTML = R ? `<b>${R.icon} ${R.name}</b>: ${R.perk}<br><i>${R.lore}</i>` : 'A random race each match.'; };
     // 6f race cards (ui_kit/menu art as-is); the hidden <select> stays the single source of truth
     const CARDS = [['BlueAvian', 'avian'], ['Reptilian', 'reptilian'], ['Nordic', 'nordic'], ['Mantis', 'mantis']], rc = $('raceCards');
-    rc.innerHTML = CARDS.map(([v, k], i) => `<button class="race-card" role="radio" data-race="${v}" data-kit="${k}" style="--i:${i}" aria-label="${esc(RACES[v] ? RACES[v].name : v)}"><img src="assets/ui/menu/card_${k}.png" alt="" draggable="false"><span class="rc-glow"></span></button>`).join('')
+    rc.innerHTML = CARDS.map(([v, k], i) => `<button class="race-card" role="radio" data-race="${v}" data-kit="${k}" style="--i:${i}" aria-label="${esc(RACES[v] ? RACES[v].name : v)}"><img src="assets/ui/menu/card_${k}.webp" alt="" draggable="false"><span class="rc-glow"></span></button>`).join('')
       + `<button class="race-card rc-random" role="radio" data-race="random" style="--i:4" aria-label="Random race"><span>RANDOM</span></button>`;
     const mark = () => { for (const b of rc.children) { const on = b.dataset.race === rs.value; b.classList.toggle('is-selected', on); b.setAttribute('aria-checked', on); } rc.classList.toggle('has-pick', rs.value !== 'random'); };
     rc.onclick = e => { const b = e.target.closest('.race-card'); if (!b) return; rs.value = b.dataset.race; rs.dispatchEvent(new Event('change')); };

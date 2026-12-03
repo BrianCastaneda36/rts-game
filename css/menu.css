@@ -2,7 +2,7 @@
    Motion per UI_MOTION_SPEC: cards stagger in at 60ms; hover lifts 6px + scales 1.03 with the race accent glow;
    on select the other cards dim to 40%; the chosen card expands into the intro. Reduced motion: fades only. */
 #menu { background: transparent; flex-direction: row; gap: clamp(12px, 2vw, 32px); padding: clamp(10px, 2vw, 32px); align-items: safe center; }
-#menuHero { position: fixed; inset: 0; z-index: -1; background: #0b1018 url(../assets/ui/menu/menu_background.png) center / cover no-repeat; transition: opacity var(--t-slow) var(--ease-out); pointer-events: none; }
+#menuHero { position: fixed; inset: 0; z-index: -1; background: #0b1018 url(../assets/ui/menu/menu_background.png) center / cover no-repeat; background-image: image-set(url(../assets/ui/menu/menu_background.webp) type("image/webp"), url(../assets/ui/menu/menu_background.png) type("image/png")); transition: opacity var(--t-slow) var(--ease-out); pointer-events: none; }
 #menuHero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,8,12,.15), rgba(5,8,12,.55)); }
 body.menu3d-live #menuHero { background-image: none; background-color: transparent; }
 #menu .menu-card { margin: auto 0; flex: 0 0 auto; background: rgba(10,14,20,.82); backdrop-filter: blur(6px); }
@@ -47,3 +47,12 @@ body.menu3d-live #menuHero { background-image: none; background-color: transpare
 #bootProg .bootProg-msg { display: block; font: 600 12px Rajdhani, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #9fb0bf; margin-bottom: 6px; }
 #bootProg .bootProg-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
 #bootProg .bootProg-bar { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #5aa9d6, #9fd6ff); transition: width .25s linear; }
+
+/* match loading screen: shown from the Single Player click until the first playable frame, with the real stage name */
+#loadScreen { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #16222f 0%, #070b10 70%); }
+#loadScreen[hidden] { display: none; }
+#loadScreen .ls-inner { width: min(560px, 82vw); text-align: center; }
+#loadScreen .ls-title { font: 800 clamp(28px, 5vw, 52px) Orbitron, sans-serif; letter-spacing: .12em; color: #e9f2f8; margin-bottom: 28px; }
+#loadScreen .bootProg-msg { display: block; font: 600 14px Rajdhani, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #9fb0bf; margin-bottom: 8px; }
+#loadScreen .bootProg-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+#loadScreen .bootProg-bar { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #5aa9d6, #9fd6ff); transition: width .25s linear; }

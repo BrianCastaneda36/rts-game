@@ -5,7 +5,8 @@
 import { THREE } from './T.js';
 import { defaultTier } from './post.js';
 let settleKTX2;
-export const GLB = { ok: false, error: null, models: {}, singleInstance: null, tris: {}, ktx2: false, meshopt: false, v2: {}, tierSuffix: '_lq', ktx2Ready: new Promise(r => { settleKTX2 = r; }) };
+export const GLB = { ok: false, error: null, models: {}, singleInstance: null, tris: {}, ktx2: false, meshopt: false, v2: {}, tierSuffix: '_lq', ktx2Ready: new Promise(r => { settleKTX2 = r; }),
+  done: 0, total: 0, allLoaded: false, failed: {}, _kp: {}, _listeners: [], _progress: [] };
 function doneKTX2() { if (settleKTX2) { const s = settleKTX2; settleKTX2 = null; s(GLB.ktx2Loader || null); } }
 const MATS = {}; let SkelUtils = null;
 
@@ -114,10 +115,47 @@ function measureStride(scene, clip, ev, k) {
 }
 let EVENTS = {};
 const BASIS = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/'; // transcoder from the same three version
-export async function preloadGLB(renderer) {
+// Streaming loader: preloadGLB() sets up the loaders and the essentials (the Planetfall beacon placed at every start), then
+// streams every other model in the background, 3 at a time. LQ v2 files first everywhere; setQuality('High') swaps in _hq later.
+// startGame() moves the match's races to the front of the queue (prioritizeRaces) instead of waiting for all 25 models.
+const ESSENTIAL = ['lm_planetfall'];
+const QUEUE = []; let active = 0; const CONC = 3;
+export const RACE_KEYS = r => ({ BlueAvian: ['orb'], Reptilian: ['shifter'], Nordic: ['berserker'], Mantis: ['swarmling', 'queen'] }[r] || [])
+  .concat(['turret_', 'aa_', 'wall_', 'gate_'].map(p => p + r));
+function want(k, front) {
+  if (!DEFS[k]) return Promise.resolve(false);
+  if (GLB._kp[k]) { if (front) { const i = QUEUE.findIndex(j => j.k === k); if (i > 0) QUEUE.unshift(...QUEUE.splice(i, 1)); } return GLB._kp[k]; }
+  let res; const p = GLB._kp[k] = new Promise(r => { res = r; }); const job = { k, res };
+  if (front) QUEUE.unshift(job); else QUEUE.push(job); GLB.total++; pump(); return p;
+}
+function pump() {
+  while (active < CONC && QUEUE.length && GLB._loader) {
+    const ji = GLB.hold ? QUEUE.findIndex(j => GLB.hold.has(j.k)) : 0; if (ji < 0) break; // in a match: other races' models stay queued
+    const j = QUEUE.splice(ji, 1)[0]; active++;
+    loadOne(GLB._loader, GLB._merge, j.k, DEFS[j.k])
+      .then(() => {
+        if (GLB.singleInstance === false) { GLB.ok = false; GLB.error = 'GLTFLoader returned objects from a different three.js instance'; GLB.models = {}; }
+        else if (GLB.models[j.k]) for (const f of GLB._listeners) try { f(j.k); } catch (e) { console.warn('[glb] listener', e); }
+      }, e => { GLB.failed[j.k] = e.message; console.warn('[glb] model failed', j.k, e.message); })
+      .finally(() => { active--; GLB.done++; for (const f of GLB._progress) try { f(GLB.done, GLB.total, j.k); } catch (e) {} j.res(!!GLB.models[j.k]); pump(); });
+  }
+}
+export function ensureGLB(keys) { return Promise.all(keys.map(k => want(k, true))); }
+export function prioritizeRaces(races, matchOnly = false) {
+  const ks = [...new Set(races.flatMap(RACE_KEYS))]; for (const k of [...ks].reverse()) want(k, true);
+  if (matchOnly) { // a match started: load only its races (+ shared landmarks); the other races' models are never fetched
+    const keep = [...ESSENTIAL, ...ks, 'lm_colony', 'lm_interstellar', 'lm_dominion'].filter(k => DEFS[k]);
+    GLB.hold = new Set(keep); GLB.matchReady = Promise.all(keep.map(k => want(k, false))); pump();
+  }
+  return ks;
+}
+export function onGLBModel(f) { GLB._listeners.push(f); }
+export function onGLBProgress(f) { GLB._progress.push(f); }
+
+export async function preloadGLB(renderer, firstRaces = [], matchOnly = false) {
   try {
     const [{ GLTFLoader }, { mergeGeometries }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/BufferGeometryUtils.js')]);
-    const loader = new GLTFLoader(); GLB._loader = loader; GLB._merge = mergeGeometries;
+    const loader = new GLTFLoader();
     try { // compressed assets: meshopt geometry + KTX2 (Basis) textures, for v2 GLBs dropped in by path
       const [{ MeshoptDecoder }, { KTX2Loader }] = await Promise.all([import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/loaders/KTX2Loader.js')]);
       loader.setMeshoptDecoder(MeshoptDecoder);
@@ -131,19 +169,27 @@ export async function preloadGLB(renderer) {
     } catch (e) { console.warn('[glb] KTX2/meshopt unavailable:', e.message); }
     finally { doneKTX2(); }
     try { SkelUtils = await import('three/addons/utils/SkeletonUtils.js'); } catch (e) { console.warn('[glb] SkeletonUtils unavailable: animated models fall back to procedural', e.message); }
-    try { GLB.tierSuffix = renderer && defaultTier(renderer) === 'High' ? '_hq' : '_lq'; } catch (e) { /* keep _lq */ }
+    GLB.tierSuffix = '_lq'; // LQ first on every tier; the in-match setQuality('High') upgrades the v2 turrets in the background
     try { EVENTS = (await (await fetch('assets/models/anim_events.json')).json()).units || {}; } catch (e) { EVENTS = {}; }
-    const res = await Promise.allSettled(Object.entries(DEFS).map(([k, d]) => loadOne(loader, mergeGeometries, k, d)));
-    const bad = res.filter(r => r.status === 'rejected'); if (bad.length) console.warn('[glb] some models failed', bad.map(b => b.reason && b.reason.message));
-    GLB.ok = GLB.singleInstance === true && Object.keys(GLB.models).length > 0;
-    if (!GLB.ok) { GLB.error = GLB.singleInstance === false ? 'GLTFLoader returned objects from a different three.js instance' : 'no models loaded'; GLB.models = {}; }
-  } catch (e) { GLB.error = e.message; console.warn('[glb] disabled, using procedural models:', e); doneKTX2(); }
-  console.log('[glb]', GLB.ok ? `ready: ${Object.keys(GLB.models).length} models, single three instance` : 'disabled: ' + GLB.error);
+    GLB._merge = mergeGeometries; GLB._loader = loader; GLB.ok = true;
+    const ess = ensureGLB(ESSENTIAL);
+    if (firstRaces.length || matchOnly) prioritizeRaces(firstRaces, matchOnly);
+    for (const k of Object.keys(DEFS)) want(k, false); // stream the rest
+    GLB.allReady = Promise.all(Object.keys(DEFS).map(k => GLB._kp[k])).then(() => {
+      GLB.allLoaded = true; window.__glbAllDone = true;
+      const bad = Object.keys(GLB.failed); if (bad.length) console.warn('[glb] some models failed', bad);
+      if (!Object.keys(GLB.models).length && GLB.ok) { GLB.ok = false; GLB.error = 'no models loaded'; }
+      console.log('[glb]', GLB.ok ? `all ${Object.keys(GLB.models).length} models streamed, single three instance` : 'disabled: ' + GLB.error);
+    });
+    await ess;
+    if (GLB.singleInstance === false) GLB.ok = false;
+  } catch (e) { GLB.error = e.message; GLB.ok = false; console.warn('[glb] disabled, using procedural models:', e); doneKTX2(); GLB.allReady = Promise.resolve(); GLB.allLoaded = true; }
+  console.log('[glb]', GLB.ok ? 'essentials ready, streaming the rest' : 'disabled: ' + GLB.error);
   return GLB.ok;
 }
 
 // quality tier changed mid-match: load (or reuse) the other v2 turret variant; returns the keys whose model changed
-export function setGLBTier(tier) { return (GLB._tierP = (GLB._tierP || Promise.resolve()).then(() => tierSwap(tier), () => tierSwap(tier))); } // serialised: fast toggles never interleave
+export function setGLBTier(tier) { const go = () => Promise.resolve(GLB.hold ? GLB.matchReady : GLB.allReady).then(() => tierSwap(tier)); return (GLB._tierP = (GLB._tierP || Promise.resolve()).then(go, go)); } // HQ only after every LQ model has streamed // serialised: fast toggles never interleave
 async function tierSwap(tier) {
   const suf = tier === 'High' ? '_hq' : '_lq', prev = GLB.tierSuffix; if (suf === prev || !GLB._loader || !GLB.ok) return [];
   GLB.tierSuffix = suf; const C = GLB.tierCache ||= {}, changed = [];

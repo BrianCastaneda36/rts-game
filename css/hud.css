@@ -1,8 +1,8 @@
 /* step 6e: AAA HUD (port of /workspace/aaa_research/hud_mockup + /workspace/ui_kit 9-slice frames). Layout scale --s = innerHeight/1080 (set by ui.js). */
-@font-face { font-family: Rajdhani; src: url(../assets/fonts/Rajdhani-SemiBold.ttf); font-weight: 600; font-display: swap; }
-@font-face { font-family: Rajdhani; src: url(../assets/fonts/Rajdhani-Bold.ttf); font-weight: 700; font-display: swap; }
-@font-face { font-family: Orbitron; src: url(../assets/fonts/Orbitron-VariableFont_wght.ttf); font-weight: 400 900; font-display: swap; }
-@font-face { font-family: "Exo 2"; src: url(../assets/fonts/Exo2-VariableFont_wght.ttf); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: Rajdhani; src: url(../assets/fonts/Rajdhani-SemiBold.woff2) format('woff2'), url(../assets/fonts/Rajdhani-SemiBold.ttf) format('truetype'); font-weight: 600; font-display: swap; }
+@font-face { font-family: Rajdhani; src: url(../assets/fonts/Rajdhani-Bold.woff2) format('woff2'), url(../assets/fonts/Rajdhani-Bold.ttf) format('truetype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: Orbitron; src: url(../assets/fonts/Orbitron-VariableFont_wght.woff2) format('woff2'), url(../assets/fonts/Orbitron-VariableFont_wght.ttf) format('truetype'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Exo 2"; src: url(../assets/fonts/Exo2-VariableFont_wght.woff2) format('woff2'), url(../assets/fonts/Exo2-VariableFont_wght.ttf) format('truetype'); font-weight: 100 900; font-display: swap; }
 :root { --s: 1; --u: calc(1px * var(--s)); --text: #e9f2f8; --text-dim: #9fb0bf; --good: #63e38a; --shield: #7fc7ff; --warn: #ffcf3f; --bad: #ff4d5e;
   --fs-xs: max(12px, calc(13 * var(--u))); --fs-sm: max(14px, calc(15 * var(--u))); --fs-md: max(15px, calc(18 * var(--u))); --fs-lg: max(18px, calc(24 * var(--u))); }
 body { --accent: #2fb8ff; --accent-2: #a6e1ff; --stroke: transparent; }
