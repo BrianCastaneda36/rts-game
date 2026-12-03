@@ -96,7 +96,7 @@ export class Game {
     this.matchPoints = 0; this.kills = 0;
     this.fog = new Fog(this); // 6f fog of war (local player; computed per client)
     this.fordArt = new FordArt(this);
-    import('./glb.js').then(({ onGLBModel }) => onGLBModel(k => { if (/^(turret|aa|wall|gate)_/.test(k)) this.swapDefenseModels([k]); })); // models that stream in after the match started
+    import('./glb.js').then(({ onGLBModel }) => onGLBModel(k => { if (/^(turret|aa|wall|gate)_/.test(k)) this.swapDefenseModels([k]); else if (!k.startsWith('lm_')) this.swapUnitModels(); })); // models that stream in after the match started
     this.ui = new UI(this);
     this.bindInput();
     window.addEventListener('resize', () => this.resize()); this.resize();
@@ -832,6 +832,22 @@ export class Game {
     try { for (let i = 0; i < 2; i++) (this.pipe ? this.pipe.render() : this.renderer.render(this.scene, this.camera)); } catch (e) { /* shader warmup; measure starts clean */ }
     import('./glb.js').then(m => m.setGLBTier(q)).then(keys => keys && keys.length && this.swapDefenseModels(keys)).catch(e => console.warn('[glb] tier swap', e)); // v2 turrets: _hq on High, _lq otherwise (live)
     if (!silent) { try { localStorage.setItem('irondom_quality', q); } catch (e) { /* ignore */ } this.ui.flash && this.ui.flash(`Quality: ${q}`); }
+  }
+  // a race model streamed in after the match started: units trained before it get the GLB body now (same root object, so
+  // e.pos, selection ring, shield bubble and the shifter's disguise stay; procedural children are replaced, a UnitAnim is attached)
+  swapUnitModels() { let n = 0;
+    for (const e of this.entities) {
+      if (e.dead || e.isBuilding || e.mesh.userData.glb) continue;
+      const nm = makeMesh(e.type, e.team, e.def.r, e.def.tier || 0); if (!nm.userData.glb) continue;
+      const ud = e.mesh.userData, keep = new Set([ud.ring, ud.shield, ud.disguise].filter(Boolean));
+      for (const c of [...e.mesh.children]) if (!keep.has(c)) e.mesh.remove(c);
+      for (const c of [...nm.children]) if (c !== nm.userData.ring) e.mesh.add(c);
+      ud.glb = true; if (nm.userData.animSrc) ud.animSrc = nm.userData.animSrc; if (nm.userData.height) ud.height = nm.userData.height;
+      if (ud.disguise) { ud.real = e.mesh.children.filter(c => c !== ud.disguise && c !== ud.ring); for (const c of ud.real) c.visible = !e.disguised; }
+      if (ud.animSrc) { const an = ud.anim = new UnitAnim(ud.animSrc, e.type); an.onEvent = (hook, ev, pos) => this.animEvent(hook, pos); }
+      n++;
+    }
+    this.unitSwaps = (this.unitSwaps || 0) + n;
   }
   swapDefenseModels(keys) { // replace the GLB part of standing turrets with the newly loaded tier, keeping its transform
     import('./glb.js').then(({ glbMesh }) => { let n = 0;

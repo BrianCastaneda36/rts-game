@@ -441,7 +441,7 @@ function makeRing(team, r) {
 } // game-provided builder for race-specific pieces (defenses)
 export function makeMesh(type, team, r = 1, tier = 0) {
   const g = geo(); let root = HOOK && HOOK(type, team);
-  if (root) { const ring = makeRing(team, r); root.add(ring); root.userData.ring = ring; return root; }
+  if (root) { const ring = makeRing(team, r); root.add(ring); root.userData.ring = ring; root.userData.glb = true; return root; }
   root = new THREE.Group();
   const T = pbr('team' + team + (type === 'tank' || type === 'cy' || type === 'factory' || type.startsWith('lm_') ? 'c' : ''));
   switch (type) {
