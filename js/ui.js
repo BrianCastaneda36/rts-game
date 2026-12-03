@@ -213,12 +213,13 @@ export class UI {
     if (win === null) { // local player did not take part (AI-only / spectator): name the winning race instead of VICTORY/DEFEAT
       const sl = this.g.slots[winner], R = sl && RACES[sl.race];
       m.style.color = winner >= 0 ? TEAM_CSS[winner] : '#ddd';
-      m.innerHTML = (winner >= 0 ? `${(R ? R.name : this.g.teamName(winner)).toUpperCase()} WINS` : 'DRAW') + `<div class="endpts">${winner >= 0 ? this.g.teamName(winner) : 'No team left standing'}</div><button onclick="location.reload()">Main menu</button>`;
+      m.innerHTML = SF_LOGO + (winner >= 0 ? `${(R ? R.name : this.g.teamName(winner)).toUpperCase()} WINS` : 'DRAW') + `<div class="endpts">${winner >= 0 ? this.g.teamName(winner) : 'No team left standing'}</div><button onclick="location.reload()">Main menu</button>`;
       return;
     }
     m.style.color = win ? '#7f7' : '#f66';
-    m.innerHTML = (win ? 'VICTORY' : 'DEFEAT') + `<div class="endpts">+${pts} points earned · ${this.g.kills} kills</div><button onclick="location.reload()">Main menu</button>`;
+    m.innerHTML = SF_LOGO + (win ? 'VICTORY' : 'DEFEAT') + `<div class="endpts">+${pts} points earned · ${this.g.kills} kills</div><button onclick="location.reload()">Main menu</button>`;
   }
 
 }
+const SF_LOGO = '<div class="sf-logo sf-end" role="img" aria-label="STARFALL"><div class="sf-in"><picture><source srcset="assets/branding/starfall_logo.webp" type="image/webp"><img src="assets/branding/starfall_logo_2048.png" alt="" width="1600" height="325" decoding="async"></picture><span class="sf-sweep" aria-hidden="true"></span></div></div>';
 function ghostAt(G, now) { const dt = now - G.t0; if (dt < 150) return G.from; const k = Math.min(1, (dt - 150) / 400); return G.from + (G.to - G.from) * (1 - Math.pow(1 - k, 3)); }

@@ -62,7 +62,12 @@ async function boot() {
   document.getElementById('btnCutscenes').onclick = () => openList();
   const loadEl = document.getElementById('loading'); if (loadEl) loadEl.remove();
   bootLog('Loading 3D engine…', 0.08);
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW registration failed', e));
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const hadSW = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(r => hadSW && r.update()).catch(e => console.warn('SW registration failed', e)); // explicit update check: Chrome's navigation soft-update can lag a whole visit
+    // a newer build took control (deploy): reload into it while still on the menu; mid-match it waits for the next visit
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !world.matchStarted && !document.body.classList.contains('ingame') && !window.__sfReloading) { window.__sfReloading = true; location.reload(); } });
+  }
 
   world.rendererReady = (async () => {
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));

@@ -7,15 +7,24 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Iron Dominion">
+<meta name="apple-mobile-web-app-title" content="Starfall">
+<meta name="application-name" content="Starfall">
+<meta name="description" content="Starfall: a real-time strategy game in your browser. Four alien races, AI rivals, disasters and multiplayer.">
+<meta property="og:title" content="Starfall">
+<meta property="og:description" content="A real-time strategy game in your browser. Four alien races, AI rivals, disasters and multiplayer.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://briancastaneda36.github.io/rts-game/">
+<meta property="og:image" content="https://briancastaneda36.github.io/rts-game/icons/starfall-512.png">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
-<title>Iron Dominion - three.js RTS</title>
+<link rel="icon" href="icons/starfall-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icons/starfall-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/starfall-192.png">
+<title>Starfall - real-time strategy</title>
 <link rel="modulepreload" href="js/main.js">
 <link rel="preload" href="assets/fonts/Rajdhani-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Exo2-VariableFont_wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/ui/menu/menu_background.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="preload" href="assets/branding/starfall_logo.webp" as="image" type="image/webp">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="css/hud.css">
@@ -95,7 +104,7 @@
   <div id="menuHero" aria-hidden="true"></div>
   <div id="raceCards" role="radiogroup" aria-label="Race"></div>
   <div class="menu-card">
-    <h1>IRON DOMINION</h1>
+    <h1 class="sf-h1"><span class="sr-only">STARFALL</span><div class="sf-logo sf-menu" role="img" aria-label="STARFALL"><div class="sf-in"><picture><source srcset="assets/branding/starfall_logo.webp" type="image/webp"><img src="assets/branding/starfall_logo_2048.png" alt="" width="1600" height="325" decoding="async"></picture><span class="sf-sweep" aria-hidden="true"></span></div></div></h1>
     <div class="menu-stats"><span>★ <b id="menuPoints">0</b> points</span><span>🔥 streak <b id="menuStreak">0</b></span><span id="menuRecord"></span></div>
     <div class="menu-race"><label class="race-sel-l">Race <select id="raceSel"><option value="random">🎲 Random</option><option value="BlueAvian">🪶 Blue Avians</option><option value="Reptilian">🦎 Reptilians</option><option value="Nordic">🪓 Nordics</option><option value="Mantis">🦗 Mantis Beings</option></select></label><div id="raceInfo"></div></div>
     <div class="menu-row"><label>AI opponents <select id="aiCount"><option>1</option><option>2</option><option>3</option></select></label></div>
@@ -112,6 +121,6 @@
 </div>
 <div id="modal" class="hidden"><div class="modal-card"><button class="close" id="modalClose">✕</button><div id="modalBody"></div></div></div>
 <div id="loading">Loading three.js...</div>
-<div id="loadScreen" hidden><div class="ls-inner"><div class="ls-title">IRON DOMINION</div><span class="bootProg-msg">Starting match…</span><div class="bootProg-track"><i class="bootProg-bar"></i></div></div></div>
+<div id="loadScreen" hidden><div class="ls-inner"><div class="ls-title"><div class="sf-logo sf-load" role="img" aria-label="STARFALL"><div class="sf-in"><picture><source srcset="assets/branding/starfall_logo.webp" type="image/webp"><img src="assets/branding/starfall_logo_2048.png" alt="" width="1600" height="325" decoding="async"></picture><span class="sf-sweep" aria-hidden="true"></span></div></div></div><span class="bootProg-msg">Starting match…</span><div class="bootProg-track"><i class="bootProg-bar"></i></div></div></div>
 </body>
 </html>

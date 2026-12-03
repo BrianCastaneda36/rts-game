@@ -1,7 +1,7 @@
 {
-  "name": "Iron Dominion RTS",
-  "short_name": "Iron Dominion",
-  "description": "three.js real-time strategy with AI, disasters and multiplayer",
+  "name": "Starfall",
+  "short_name": "Starfall",
+  "description": "Starfall: real-time strategy in the browser with four alien races, AI, disasters and multiplayer",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
@@ -9,7 +9,8 @@
   "background_color": "#0b1018",
   "theme_color": "#0e141c",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "icons/starfall-32.png", "sizes": "32x32", "type": "image/png", "purpose": "any" },
+    { "src": "icons/starfall-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/starfall-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

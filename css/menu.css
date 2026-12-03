@@ -52,7 +52,27 @@ body.menu3d-live #menuHero { background-image: none; background-color: transpare
 #loadScreen { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 40%, #16222f 0%, #070b10 70%); }
 #loadScreen[hidden] { display: none; }
 #loadScreen .ls-inner { width: min(560px, 82vw); text-align: center; }
-#loadScreen .ls-title { font: 800 clamp(28px, 5vw, 52px) Orbitron, sans-serif; letter-spacing: .12em; color: #e9f2f8; margin-bottom: 28px; }
+#loadScreen .ls-title { margin: 0 auto 28px; display: flex; justify-content: center; }
 #loadScreen .bootProg-msg { display: block; font: 600 14px Rajdhani, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #9fb0bf; margin-bottom: 8px; }
 #loadScreen .bootProg-track { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
 #loadScreen .bootProg-bar { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #5aa9d6, #9fd6ff); transition: width .25s linear; }
+
+/* STARFALL wordmark (brand kit): WebP (PNG fallback) + CSS light sweep clipped to the logo alpha. The art's meteor head and
+   trail sit left of the letters (letters span x 400-1833 of 2048), so .sf-in shifts left by 4.5% to centre the LETTERS. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sf-logo { position: relative; aspect-ratio: 1600 / 325; animation: sf-settle 3s cubic-bezier(.2,.7,.2,1) both; }
+.sf-logo .sf-in { position: absolute; inset: 0; transform: translateX(-4.5%); }
+.sf-logo picture, .sf-logo img { display: block; width: 100%; height: 100%; }
+.sf-logo img { filter: drop-shadow(0 0 18px rgba(255,170,70,.25)); }
+.sf-sweep { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(105deg, transparent 40%, rgba(255,240,210,0) 44%, rgba(255,240,210,.85) 50%, rgba(255,240,210,0) 56%, transparent 60%);
+  background-size: 250% 100%; background-repeat: no-repeat;
+  -webkit-mask: url(../assets/branding/starfall_logo.webp) center / 100% 100% no-repeat; mask: url(../assets/branding/starfall_logo.webp) center / 100% 100% no-repeat;
+  animation: sf-sweep 1.2s ease-in-out .6s both, sf-sweep 1.2s ease-in-out 4.6s infinite; }
+@keyframes sf-settle { from { transform: scale(1.06); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1); } }
+@keyframes sf-sweep { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+@media (prefers-reduced-motion: reduce) { .sf-logo, .sf-sweep { animation: none; } }
+.menu-card h1.sf-h1 { margin: 0 0 8px; background: none; -webkit-background-clip: initial; background-clip: initial; line-height: 0; }
+.sf-menu { width: min(100%, 440px); margin: 0 auto; }
+.sf-load { width: min(78vw, 900px); }
+.sf-end { width: min(60vw, 520px); margin: 0 auto 10px; animation: none; }
