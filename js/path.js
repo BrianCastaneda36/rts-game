@@ -118,7 +118,7 @@ export class Nav {
     if (!nv || moved || nv.ver !== this.ver || !nv.pts) {
       if (this.budget <= 0) return nv && nv.pts ? nv.pts[nv.i] : p;
       this.budget--; const r = this.find(u.pos.x, u.pos.z, p.x, p.z, team);
-      nv = u.nav = { gx: p.x, gz: p.z, ver: this.ver, pts: r ? r.pts : [{ x: p.x, z: p.z }], i: 0, lastProg: time, bestD: 1e9 };
+      nv = u.nav = { gx: p.x, gz: p.z, ver: this.ver, pts: r ? r.pts : [{ x: p.x, z: p.z }], complete: r ? r.complete : false, i: 0, lastProg: time, bestD: 1e9 };
     }
     const pts = nv.pts;
     while (nv.i < pts.length - 1 && Math.hypot(pts[nv.i].x - u.pos.x, pts[nv.i].z - u.pos.z) < 1.0) { nv.i++; nv.bestD = 1e9; }

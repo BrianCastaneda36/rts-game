@@ -29,8 +29,34 @@ export class Commander {
   // decisive pushes: once the army clearly out-values the focus (or the game runs long), gather everything at a rally
   // point, then attack production -> Construction Yard -> everything else as one wave; waves grow each time;
   // reinforcements gather in groups before joining instead of trickling in
+  // Decisive push (closing out a won game). Only after the opening (7 min; 3 with ?fast=1), so early pressure on a human is
+  // unchanged: when this AI's army has clearly out-valued the focus team's army + turrets for ~15 s, it commits everything
+  // (flyers too) to one push that never retreats, keeps the same focus until that team is eliminated, and walks the target
+  // list production -> Construction Yard -> every other structure -> every last unit. Late in the game the bar drops.
+  decisiveTick() {
+    const g = this.g, t = this.team;
+    if (g.time < (g.fast ? 160 : 360)) return;
+    if (this.decisive && (this.decisive.focus !== this.focus || !g.teams[this.decisive.focus]?.alive)) { this.decisive = null; this.advT = 0; }
+    if (this.focus == null || !g.teams[this.focus]?.alive) this.pickFocus(); const o = this.focus; if (o == null) return;
+    const mine = g.armyValue(t), army = g.armyValue(o), def = g.buildings(o).reduce((a, e) => a + (e.def.turret && !e.constructing ? e.def.cost * e.hp / e.maxHp : 0), 0), theirs = army + def * 0.35;
+    const late = g.time > (g.fast ? 380 : 660), bar = late ? 1.25 : 1.8, strong = mine >= (late ? 300 : 500) && mine >= bar * theirs + 150 || army < 80 && mine >= 300 + def * 0.25; // an army-less focus only has its turrets
+    this.advT = strong ? (this.advT || 0) + 1 : Math.max(0, (this.advT || 0) - 2); // called once a second
+    if (!this.decisive && this.advT >= 15) { this.decisive = { focus: o, since: g.time }; this.gather = null; this.log && this.log.push(`[${Math.round(g.time)}s] decisive push on team ${o}`); }
+    else if (this.decisive && mine < 0.8 * theirs && mine < 400) { this.decisive = null; this.advT = 0; } // the push was broken: back to normal play
+  }
   pushTick() {
-    const g = this.g, t = this.team; if (this.focus == null || !g.teams[this.focus]?.alive) this.pickFocus(); if (this.focus == null) return;
+    const g = this.g, t = this.team; this.decisiveTick(); if (this.focus == null || !g.teams[this.focus]?.alive) this.pickFocus(); if (this.focus == null) return;
+    if (this.decisive) { // all in: every unit not already in the push (raiders, assault waves, flyers, stragglers) joins it
+      let push = this.waves.find(w => w.kind === 'push');
+      for (const w of this.waves) if (w !== push && w.kind !== 'wonder') this.disband(w);
+      const all = g.units(t).filter(u => u.type !== 'harvester' && !u.wave);
+      if (!push) { const tg = this.pushTarget(); if (tg && all.length) { this.startWave(all, tg, false, 'push'); this.pushes = (this.pushes || 0) + 1; } return; }
+      if (all.length) { for (const u of all) { u.wave = push; push.units.push(u); push.groups[0].units.push(u); } push.startN = Math.max(push.startN, push.units.length); this.issue(push); }
+      if (push.state === 'regroup') { push.state = 'march'; for (const grp of push.groups) grp.wp = null; this.issue(push); }
+      if (g.time > (this.retargetT || 0)) { this.retargetT = g.time + 6; const c = centroid(push.units), nt = this.pushTarget(c); for (const grp of push.groups) grp.wp = null; // straight at the target (flank waypoints can sit somewhere unreachable)
+        if (nt && nt !== push.target && (push.target.team !== this.focus || prio(nt) < prio(push.target))) push.target = nt; this.issue(push); } // re-issue: moving targets, stuck units
+      return;
+    }
     const idle = this.idleArmy().filter(u => !u.def.fly || u.type === 'orb'), push = this.waves.find(w => w.kind === 'push');
     const total = g.units(t).filter(u => u.type !== 'harvester').length, size = Math.min(30, 5 + 3 * (this.pushes || 0), Math.max(4, Math.ceil(total * 0.8))), mine = g.armyValue(t), theirs = g.armyValue(this.focus) + 1, late = g.time > (g.fast ? 300 : 600);
     const adv = mine / (theirs + 250);
@@ -52,7 +78,7 @@ export class Commander {
   pushTarget(from) { // production first (it rebuilds the army), then the Construction Yard, then anything of the focus team, then anyone
     const g = this.g, o = this.focus, c = from || g.basePos(this.team), live = g.entities.filter(e => !e.dead && e.team === o);
     const near = arr => arr.reduce((b, e) => !b || d2(e.pos, c) < d2(b.pos, c) ? e : b, null);
-    return near(live.filter(e => e.type === 'factory' || e.type === 'barracks')) || near(live.filter(e => e.type === 'cy')) || near(live.filter(e => e.isBuilding && !e.def.seg)) || near(live) || near(g.entities.filter(e => !e.dead && e.team !== this.team));
+    return near(live.filter(e => e.type === 'factory' || e.type === 'barracks')) || near(live.filter(e => e.type === 'cy')) || near(live.filter(e => e.isBuilding && !e.def.seg)) || near(live.filter(e => !e.isBuilding)) || near(live) || near(g.entities.filter(e => !e.dead && e.team !== this.team));
   }
   features() {
     const g = this.g, t = this.team, mine = g.armyValue(t), theirs = g.armyValue(this.enemy), ratio = (mine + 100) / (theirs + 100), pw = g.power(t);
@@ -65,7 +91,7 @@ export class Commander {
   }
   think() {
     const g = this.g, tm = g.teams[this.team];
-    if (this.focus == null || !g.teams[this.focus].alive || Math.random() < 0.1) this.pickFocus();
+    if (this.focus == null || !g.teams[this.focus].alive || (!this.decisive && Math.random() < 0.1)) this.pickFocus();
     const reward = Math.max(-3, Math.min(3, ((tm.dealt - this.prev.dealt) - (tm.taken - this.prev.taken)) / 400 + (tm.earned - this.prev.earned) / 1000));
     this.prev = { dealt: tm.dealt, taken: tm.taken, earned: tm.earned };
     const adv = this.brain.learn(reward);
@@ -91,7 +117,7 @@ export class Commander {
   produce(d, n) {
     const g = this.g, t = this.team;
     const minArmy = 3 + 2 * (g.teams[t].age || 0);
-    if (this.saveFor && (g.threatNear(t) <= 0 || g.units(t).filter(u => u.type !== 'harvester').length >= minArmy) && g.teams[t].credits < g.costOf(t, this.saveFor) + 400) return; // saving up; only spend when the base is threatened and the guard is thin
+    if (this.saveFor && !this.decisive && (g.threatNear(t) <= 0 || g.units(t).filter(u => u.type !== 'harvester').length >= minArmy) && g.teams[t].credits < g.costOf(t, this.saveFor) + 400) return; // saving up; only spend when the base is threatened and the guard is thin
     const race = g.slots[t] && g.slots[t].race;
     if (race === 'Mantis') return this.produceMantis(n); // swarm doctrine: ~70%+ Swarmlings, 4 anti-air, a Hive Queen once unlocked
     if (race === 'BlueAvian' && g.producer(t, 'factory') && !g.unitWhy(t, 'orb') && Math.random() < 0.35 && g.teams[t].queues.factory.length < 3 && g.enqueue(t, 'orb')) n--; // more Orb Gliders
@@ -152,6 +178,7 @@ export class Commander {
       case 'defend': {
         const threat = g.threatNear(t), base = g.basePos(t);
         if (threat > 0) {
+          if (this.decisive && threat < 6) { this.produce(d, 1); break; } // committed push: turrets and new units hold the base
           for (const w of this.waves) if ((w.kind !== 'push' || threat > w.units.length * 0.6) && Math.random() < 0.5) this.disband(w);
           if (this.gather && threat > 4) this.gather = null;
           for (const u of this.idleArmy()) { u.moveTo = new THREE.Vector3(base.x + (Math.random() - .5) * 20, 0, base.z + (Math.random() - .5) * 20); u.moveSet = g.time; u.attackMove = true; }
@@ -191,7 +218,7 @@ export class Commander {
     const mid = new THREE.Vector3().lerpVectors(base, target.pos, 0.55);
     let px = -(target.pos.z - base.z), pz = target.pos.x - base.x; const L = Math.hypot(px, pz) || 1; px /= L; pz /= L;
     const wp = s => new THREE.Vector3(Math.max(-85, Math.min(85, mid.x + px * 30 * s)), 0, Math.max(-85, Math.min(85, mid.z + pz * 30 * s)));
-    const w = { kind, target, units: units.slice(), startN: units.length, state: 'march', groups: [], id: ++this.waveCount };
+    const w = { kind, target, units: units.slice(), startN: units.length, state: 'march', groups: [], id: ++this.waveCount, t0: g.time };
     if (split) { const h = Math.ceil(units.length / 2); w.groups.push({ units: units.slice(0, h), wp: wp(1) }, { units: units.slice(h), wp: wp(-1) }); w.split = true; }
     else w.groups.push({ units: units.slice(), wp: Math.random() < 0.25 ? wp(Math.random() < 0.5 ? 1 : -1) : null });
     for (const u of units) u.wave = w;
@@ -237,10 +264,10 @@ export class Commander {
       }
       // waypoint progress
       let reissue = false;
-      for (const grp of w.groups) if (grp.wp && grp.units.filter(u => d2(u.pos, grp.wp) < 12).length >= grp.units.length * 0.5) { grp.wp = null; reissue = true; }
+      for (const grp of w.groups) if (grp.wp && (grp.units.filter(u => d2(u.pos, grp.wp) < 12).length >= grp.units.length * 0.5 || g.time - (w.t0 || 0) > 45 || grp.units.filter(u => u.nav && u.nav.complete === false).length > grp.units.length * 0.5)) { grp.wp = null; reissue = true; } // reached, too slow, or unreachable: head for the target
       // pull back to regroup when losing badly
       const alive = w.units.length / w.startN, local = g.countNear(c, 20, this.enemy, false) + 1;
-      if (w.kind === 'push' ? alive < 0.25 && w.units.length / local < 0.5 : (alive < 0.45 || w.units.length / local < 0.5) && Math.random() < 0.3 * (0.5 + this.traits.caution)) {
+      if (w.kind === 'push' && this.decisive) { /* committed: no regroup */ } else if (w.kind === 'push' ? alive < 0.25 && w.units.length / local < 0.5 : (alive < 0.45 || w.units.length / local < 0.5) && Math.random() < 0.3 * (0.5 + this.traits.caution)) {
         const base = g.basePos(this.team), rally = new THREE.Vector3().lerpVectors(base, c, 0.35);
         w.state = 'regroup'; w.regroupUntil = g.time + 12 + Math.random() * 10;
         for (const u of w.units) { u.target = null; u.moveTo = new THREE.Vector3(rally.x + (Math.random() - .5) * 8, 0, rally.z + (Math.random() - .5) * 8); u.moveSet = g.time; u.attackMove = false; }
@@ -274,7 +301,8 @@ export class Commander {
     } else if (lm && age >= 1 && g.reqWhy(t, lm) && g.countType(t, 'factory') < 1) type = 'factory';
     if (age >= 3 && !g.reqWhy(t, 'wonder') && (!thin || tm.credits >= BUILD.wonder.cost)) { type = 'wonder'; if (tm.credits < BUILD.wonder.cost) this.saveFor = 'wonder'; } // race for the Wonder
     if (type && BUILD[type].age && age < BUILD[type].age) return; // wait until the age is reached
-    if (this.fortify()) return;
+    if (this.decisive && type !== 'power' && !(type === 'wonder' && tm.credits >= BUILD.wonder.cost)) return; // committed: credits go to units
+    if (!thin && this.fortify()) return;
     const econ = type === 'factory' || (type && BUILD[type].landmark) || type === 'wonder' || BUILD[this.saveFor || 'power'].landmark; // tech/aging comes first unless the base is under attack
     { const dt = this.defenseType(); if (dt && type !== 'power' && (!econ || g.threatNear(t) > 0) && (dt === 'aaturret' || !this.saveFor && (!type || type === BUILD_ORDER[this.boIndex] || g.countType(t, 'turret') < 1) || this.saveFor && tm.credits > BUILD[this.saveFor].cost + BUILD[dt].cost)) type = dt; }
     if (!type) {
@@ -284,6 +312,7 @@ export class Commander {
       else if (Math.random() < 0.08 && g.countType(t, 'vault') < 1 && g.has(t, 'refinery')) type = 'vault';
       else return;
     }
+    if (thin && g.threatNear(t) <= 0 && (BUILD[type].turret || type === 'vault' || type === 'refinery')) return; // mined-out map: credits go to the army, not more static defence or refineries
     const reserve = this.strategy === 'build_army' && !BUILD[type].landmark ? 300 : 0;
     if (tm.credits < g.costOf(t, type) + reserve) { if (['factory', 'refinery', 'wonder', 'aaturret'].includes(type) || BUILD[type].landmark) this.saveFor = type; return; } // stop spending on units until it is affordable
     if (!g.reqMet(t, type)) return;
@@ -318,4 +347,5 @@ export class Commander {
   }
 }
 function d2(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
+function prio(e) { return !e || e.dead ? 9 : e.type === 'factory' || e.type === 'barracks' ? 0 : e.type === 'cy' ? 1 : e.isBuilding && !e.def.seg ? 2 : !e.isBuilding ? 3 : 4; }
 function centroid(us) { const c = { x: 0, z: 0 }; for (const u of us) { c.x += u.pos.x / us.length; c.z += u.pos.z / us.length; } return c; }
