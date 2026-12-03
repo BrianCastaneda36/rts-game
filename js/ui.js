@@ -80,7 +80,7 @@ export class UI {
       const b = document.createElement('div'); b.className = 'btn pbtn order';
       const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = ki ? `assets/ui/icons/${ki}.png` : this.portraits[type];
       const img = src ? `<img src="${src}" alt="" draggable="false">` : ''; b.dataset.type = type; b.classList.add('hm-btn');
-      b.innerHTML = `${img}<div class="clock"></div><div class="hm-cooldown"></div><span class="name">${def.name}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
+      b.innerHTML = `${img}<div class="clock"></div><div class="hm-cooldown"></div><span class="name${def.name.length > 14 ? ' long' : ''}">${def.name}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
       b.onclick = () => { const cost = (UNIT[type] ? this.g.tdefs[this.g.me].unit[type] : this.g.bdef(this.g.me, type)).cost; if (this.g.teams[this.g.me].credits < cost) { const K = HMK(); if (K) K.denyShake(b.querySelector('.cost')); audio.play('place_deny'); } onClick(); }; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
       if (UNIT[type] && UNIT[type].race) b.classList.add('race');
       $(parent).appendChild(b); this.btns[type] = b;
