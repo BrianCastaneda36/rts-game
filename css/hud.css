@@ -99,7 +99,7 @@ body > .hm-delta { z-index: 40; font-size: var(--fs-md); }
 .pbtn.race img { box-shadow: inset 0 0 0 2px var(--accent); }
 .btn.locked::after { z-index: 5; }
 #ageBtns .pbtn { border: 0; box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 25%, transparent); }
-/* Mantis command card: kit contrast. Labels #FF8A2A on #1D130B. Name wash reaches #000000e6 at 55%; cost backing rgba(0,0,0,.85). Disabled: #FFC890 labels/costs at 85% (portrait stays full-colour at 60%); glow and hover are removed rather than dropping text contrast. Enabled and disabled names/costs get a 2px black text-shadow outline. */
+/* Mantis command card: kit contrast. Labels #FF8A2A on #1D130B. Names sit on their own solid plate rgba(0,0,0,.92); cost backing rgba(0,0,0,.85). Disabled: #FFC890 labels/costs at full opacity, portrait desaturated at 60%; glow and hover are removed rather than dropping text contrast. Enabled and disabled names/costs get a 2px black text-shadow outline. */
 body[data-race=Mantis] #sidebar .hdr,
 body[data-race=Mantis] #sidebar .hdr small,
 body[data-race=Mantis] #sidebar .pbtn,
@@ -109,7 +109,7 @@ body[data-race=Mantis] #sidebar .pbtn .q { color: #FF8A2A; }
 body[data-race=Mantis] #sidebar .pbtn .name,
 body[data-race=Mantis] #sidebar .pbtn .cost { text-shadow: 0 0 2px #000, 0 1px 1px #000; }
 body[data-race=Mantis] #sidebar .pbtn { background: #1D130B; }
-body[data-race=Mantis] #sidebar .pbtn .name { background: linear-gradient(transparent, #000000e6 55%); }
+body[data-race=Mantis] #sidebar .pbtn .name { background: rgba(0, 0, 0, .92); padding: 1px 2px 2px; left: 6px; right: 6px; bottom: 6px; letter-spacing: -0.01em; } /* own tight solid plate (like the cost backing): no portrait pixels behind the letters */
 body[data-race=Mantis] #sidebar .pbtn .cost { background: rgba(0, 0, 0, .85); }
 body[data-race=Mantis] #sidebar .pbtn.dis,
 body[data-race=Mantis] #sidebar .pbtn.dis:hover,
@@ -119,8 +119,8 @@ body[data-race=Mantis] #sidebar .pbtn.dis:active::before { border-image-source: 
 body[data-race=Mantis] #sidebar .pbtn.dis .hm-glow { opacity: 0; }
 body[data-race=Mantis] #sidebar .pbtn.dis .name,
 body[data-race=Mantis] #sidebar .pbtn.dis .cost,
-body[data-race=Mantis] #sidebar .pbtn.dis .q { color: #FFC890; opacity: 0.85; }
-body[data-race=Mantis] #sidebar .pbtn.dis img { opacity: 0.6; filter: none; }
+body[data-race=Mantis] #sidebar .pbtn.dis .q { color: #FFC890; opacity: 1; } /* disabled text is never dimmed (~12:1 on the plate) */
+body[data-race=Mantis] #sidebar .pbtn.dis img { opacity: 0.6; filter: grayscale(1); } /* disabled reads through the desaturated portrait + the disabled border */
 /* tooltip */
 #tip { position: fixed; z-index: 30; width: calc(340 * var(--u)); max-width: 80vw; pointer-events: none; font-size: var(--fs-sm); left: 0; top: 0; }
 #tip h3 { margin: 0 0 2px; font-family: "Exo 2", sans-serif; font-size: var(--fs-md); font-weight: 700; display: flex; justify-content: space-between; gap: 10px; }
