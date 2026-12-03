@@ -24,9 +24,10 @@ export class Menu {
     // a match is being started from the moment of the click (the race-card launch animation runs first): main.js must not
     // reload into a freshly installed build now, or the click is lost
     const starting = () => { window.__sfStarting = true; };
-    $('btnSP').onclick = () => { starting(); this.single(); };
-    $('btnHost').onclick = () => { starting(); this.host(); };
-    $('btnJoin').onclick = () => { starting(); this.join(); };
+    const go = async (kind, fn) => { if (window.__sfEnsureFresh && await window.__sfEnsureFresh(kind)) return; starting(); fn(); };
+    $('btnSP').onclick = () => { go('sp', () => this.single()); };
+    $('btnHost').onclick = () => { go('host', () => this.host()); };
+    $('btnJoin').onclick = () => { go('join', () => this.join()); };
     $('joinCode').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
     $('btnShop').onclick = () => this.shop();
     $('btnDaily').onclick = () => this.daily();

@@ -88,3 +88,6 @@ body.menu3d-live #menuHero { background-image: none; background-color: transpare
   .menu-card .menu-vol { margin-top: 4px; }
   .menu-card #bootProg { margin-top: 6px; }
 }
+
+#sfUpdating { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(7, 11, 16, .82); color: #e9f2f8; font: 700 22px Rajdhani, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+#sfUpdating[hidden] { display: none; }

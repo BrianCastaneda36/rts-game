@@ -20,6 +20,19 @@
 <link rel="icon" href="icons/starfall-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/starfall-192.png">
 <title>Starfall - real-time strategy</title>
+<meta name="sf-build" content="starfall-v20">
+<script>
+window.__SF_BUILD = 'starfall-v20';
+// kick a waiting/installing worker as early as possible (the module boot does the reload / autostart)
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.getRegistration().then(r => {
+    if (!r) return;
+    const ping = w => { if (w) w.postMessage({ type: 'SKIP_WAITING' }); };
+    ping(r.waiting); ping(r.installing);
+    r.addEventListener('updatefound', () => ping(r.installing));
+  }).catch(() => {});
+}
+</script>
 <link rel="modulepreload" href="js/main.js">
 <link rel="preload" href="assets/fonts/Rajdhani-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Exo2-VariableFont_wght.woff2" as="font" type="font/woff2" crossorigin>
@@ -121,6 +134,7 @@
 </div>
 <div id="modal" class="hidden"><div class="modal-card"><button class="close" id="modalClose">✕</button><div id="modalBody"></div></div></div>
 <div id="loading">Loading three.js...</div>
+<div id="sfUpdating" hidden>Updating…</div>
 <div id="loadScreen" hidden><div class="ls-inner"><div class="ls-title"><div class="sf-logo sf-load" role="img" aria-label="STARFALL"><div class="sf-in"><picture><source srcset="assets/branding/starfall_logo.webp" type="image/webp"><img src="assets/branding/starfall_logo_2048.png" alt="" width="1600" height="325" decoding="async"></picture><span class="sf-sweep" aria-hidden="true"></span></div></div></div><span class="bootProg-msg">Starting match…</span><div class="bootProg-track"><i class="bootProg-bar"></i></div></div></div>
 </body>
 </html>

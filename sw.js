@@ -6,7 +6,7 @@
 //    re-downloads only the shell. ASSETS must be bumped whenever a file under assets/ is replaced in place under the same
 //    name (or give the new file a new name / ?v= query). Cutscene MP4s: the page prefetches the opening + chosen race clip in full into ASSETS; the SW then answers the video's range requests from that copy (206 slices); anything not cached and every other range request goes to the network.
 //  - versioned CDN libraries (three.js@0.170.0, PeerJS): cache-first in ASSETS (immutable URLs)
-const CACHE = 'starfall-v19';
+const CACHE = 'starfall-v20';
 const ASSETS = 'irondom-assets-v1'; // bump when any assets/ file changes in place
 const SHELL = ['./', './index.html', './style.css', './css/hud.css', './css/hud-motion.css', './css/menu.css', './manifest.json', './icons/starfall-32.png', './icons/starfall-192.png', './icons/starfall-512.png',
   './assets/fonts/Rajdhani-SemiBold.woff2', './assets/fonts/Rajdhani-Bold.woff2', './assets/fonts/Orbitron-VariableFont_wght.woff2', './assets/fonts/Exo2-VariableFont_wght.woff2', './assets/sfx/manifest.json',
@@ -16,6 +16,11 @@ const SHELL = ['./', './index.html', './style.css', './css/hud.css', './css/hud-
 const SHELL_SET = new Set(SHELL.map(u => new URL(u, self.location).pathname));
 self.addEventListener('install', e => { self.skipWaiting(); /* take over as soon as this worker is installed, not only if a page posts a message */ e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {}))))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== ASSETS).map(k => caches.delete(k)))).then(() => self.clients.claim())); }); /* drop every old shell cache; keep irondom-assets-v1 */
+self.addEventListener('message', e => {
+  const t = e.data && (e.data.type || e.data);
+  if (t === 'SKIP_WAITING') self.skipWaiting();
+  if (t === 'GET_VERSION') { const msg = { type: 'VERSION', version: CACHE }; if (e.ports && e.ports[0]) e.ports[0].postMessage(msg); else if (e.source) e.source.postMessage(msg); }
+});
 // cutscene MP4s fully cached in ASSETS (by the page's prefetch); the set is rebuilt whenever the worker starts
 const MP4S = new Set(); caches.open(ASSETS).then(c => c.keys()).then(ks => { for (const k of ks) { const p = new URL(k.url).pathname; if (p.endsWith('.mp4')) MP4S.add(p); } }).catch(() => {});
 async function mp4Range(req, url) {
