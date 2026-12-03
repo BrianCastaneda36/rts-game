@@ -21,9 +21,12 @@ export class Menu {
     rc.onclick = e => { const b = e.target.closest('.race-card'); if (!b) return; rs.value = b.dataset.race; rs.dispatchEvent(new Event('change')); };
     rs.onchange = () => { d.race = rs.value; profile.save(); info(); mark(); }; info(); mark();
     requestAnimationFrame(() => rc.classList.add('is-in'));
-    $('btnSP').onclick = () => this.single();
-    $('btnHost').onclick = () => this.host();
-    $('btnJoin').onclick = () => this.join();
+    // a match is being started from the moment of the click (the race-card launch animation runs first): main.js must not
+    // reload into a freshly installed build now, or the click is lost
+    const starting = () => { window.__sfStarting = true; };
+    $('btnSP').onclick = () => { starting(); this.single(); };
+    $('btnHost').onclick = () => { starting(); this.host(); };
+    $('btnJoin').onclick = () => { starting(); this.join(); };
     $('joinCode').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
     $('btnShop').onclick = () => this.shop();
     $('btnDaily').onclick = () => this.daily();

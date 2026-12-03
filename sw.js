@@ -6,7 +6,7 @@
 //    re-downloads only the shell. ASSETS must be bumped whenever a file under assets/ is replaced in place under the same
 //    name (or give the new file a new name / ?v= query). Video and range requests bypass the SW entirely.
 //  - versioned CDN libraries (three.js@0.170.0, PeerJS): cache-first in ASSETS (immutable URLs)
-const CACHE = 'starfall-v6';
+const CACHE = 'starfall-v7';
 const ASSETS = 'irondom-assets-v1'; // bump when any assets/ file changes in place
 const SHELL = ['./', './index.html', './style.css', './css/hud.css', './css/hud-motion.css', './css/menu.css', './manifest.json', './icons/starfall-32.png', './icons/starfall-192.png', './icons/starfall-512.png',
   './assets/fonts/Rajdhani-SemiBold.woff2', './assets/fonts/Rajdhani-Bold.woff2', './assets/fonts/Orbitron-VariableFont_wght.woff2', './assets/fonts/Exo2-VariableFont_wght.woff2', './assets/sfx/manifest.json',

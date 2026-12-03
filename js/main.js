@@ -66,7 +66,7 @@ async function boot() {
     const hadSW = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').then(r => hadSW && r.update()).catch(e => console.warn('SW registration failed', e)); // explicit update check: Chrome's navigation soft-update can lag a whole visit
     // a newer build took control (deploy): reload into it while still on the menu; mid-match it waits for the next visit
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !world.matchStarted && !document.body.classList.contains('ingame') && !window.__sfReloading) { window.__sfReloading = true; location.reload(); } });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW && !window.__sfStarting && !world.matchStarted && !document.body.classList.contains('ingame') && !window.__sfReloading) { window.__sfReloading = true; location.reload(); } });
   }
 
   world.rendererReady = (async () => {
