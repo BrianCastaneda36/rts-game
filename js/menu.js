@@ -24,7 +24,12 @@ export class Menu {
     // a match is being started from the moment of the click (the race-card launch animation runs first): main.js must not
     // reload into a freshly installed build now, or the click is lost
     const starting = () => { window.__sfStarting = true; };
-    const go = async (kind, fn) => { if (window.__sfEnsureFresh && await window.__sfEnsureFresh(kind)) return; starting(); fn(); };
+    const stashAutostart = kind => { // set this first, before anything else: whichever reload wins can resume the match
+      const opts = { race: ($('raceSel') || {}).value, aiCount: ($('aiCount') || {}).value, disasters: !!($('disastersOn') || {}).checked, name: ($('playerName') || {}).value };
+      sessionStorage.setItem('sf_autostart', kind || 'sp'); sessionStorage.setItem('sf_autoopts', JSON.stringify(opts));
+      window.__sfIgnoreSkipUntil = performance.now() + 800; // the click (and its pointerup / keyup) must never skip a cutscene
+    };
+    const go = async (kind, fn) => { stashAutostart(kind); if (window.__sfEnsureFresh && await window.__sfEnsureFresh(kind)) return; starting(); fn(); };
     $('btnSP').onclick = () => { go('sp', () => this.single()); };
     $('btnHost').onclick = () => { go('host', () => this.host()); };
     $('btnJoin').onclick = () => { go('join', () => this.join()); };

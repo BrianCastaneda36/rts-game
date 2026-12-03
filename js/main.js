@@ -24,16 +24,20 @@ async function boot() {
   let settleGlb; const world = { renderer: null, name: '', menu3d: null, glbReady: new Promise(r => { settleGlb = r; }) };
 
   const startGame = async (opts) => {
-    const ls = document.getElementById('loadScreen'); if (ls) ls.hidden = false;
+    const ls = document.getElementById('loadScreen'); if (ls) ls.hidden = false; const _up = document.getElementById('sfUpdating'); if (_up) _up.hidden = true;
     bootLog('Starting match…', 0.05);
     const races = [...new Set(opts.slots.map(s => s.race).filter(r => RNAME[r]))];
     world.wantRaces = races; world.ownRace = opts.slots[opts.me || 0].race; if (world.prioritize) world.prioritize(races, true, world.ownRace); // the match's races jump the model queue
     // combat + unit sounds are fetched once the first frame is up (audio.preloadGame below): at 5 Mbps they would compete with the loaders for the first seconds
     world.matchStarted = true; if (world.mp4Prefetch) world.mp4Prefetch.abort(); // an unfinished cutscene prefetch must not compete with the clip's own stream
     for (const href of ['js/game.js', 'js/touch.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); } // fetch the game's module closure while the cutscene plays (no evaluation yet)
-    if (opts.mode === 'sp') { // opening cinematic, then the chosen race's intro (each skippable with Skip / Esc / tap)
-      await playCutscene(INTRO);
-      const R = RACES[opts.slots[opts.me || 0].race], clip = R && CLIPS.find(c => c.file === R.clip); if (clip) await playCutscene(clip);
+    if (opts.mode === 'sp') { // opening cinematic once (localStorage), then this race's intro once; already-seen clips are skipped. An update autostart skips only clips the player has already seen.
+      const seen = k => { try { return !!localStorage.getItem(k); } catch (e) { return false; } };
+      const mark = k => { try { localStorage.setItem(k, '1'); } catch (e) {} };
+      if (!seen('sf_seen_intro')) { const r = await playCutscene(INTRO); if (r !== 'error') mark('sf_seen_intro'); }
+      const race = opts.slots[opts.me || 0].race, rkey = 'sf_seen_race_' + race;
+      const R = RACES[race], clip = R && CLIPS.find(c => c.file === R.clip);
+      if (clip && !seen(rkey)) { const r = await playCutscene(clip); if (r !== 'error') mark(rkey); }
     }
     if (ls) ls.hidden = false;
     if (!world.renderer) bootLog('Downloading the 3D engine…', 0.2);
@@ -48,6 +52,7 @@ async function boot() {
     document.body.classList.add('ingame');
     const game = new Game(renderer, name, opts);
     window.game = game;
+    try { sessionStorage.removeItem('sf_autostart'); sessionStorage.removeItem('sf_autoopts'); } catch (e) {}
     bootLog('Compiling shaders…', 0.9);
     const { Touch } = await import('./touch.js'); game.touch = new Touch(game);
     renderer.setAnimationLoop(() => game.frame());
@@ -90,41 +95,63 @@ async function boot() {
     });
     const showUpdating = () => { const el = document.getElementById('sfUpdating'); if (el) el.hidden = false; };
     const reloadOnce = () => {
-      // never mid-match; at most one auto-reload per session (an autostart flag may ride along)
-      if (world.matchStarted || document.body.classList.contains('ingame')) return;
+      // never mid-match; a start already in flight reloads only because sf_autostart was stashed at click time
+      if (window.game || document.body.classList.contains('ingame')) return;
       if (window.__sfReloading) return;
       if (sessionStorage.getItem('sf_reloaded') === '1' && !sessionStorage.getItem('sf_autostart')) return;
       window.__sfReloading = true; sessionStorage.setItem('sf_reloaded', '1'); location.reload();
     };
     const watch = r => {
-      const kick = () => { pingSkip(r.waiting); pingSkip(r.installing); };
-      kick();
-      r.addEventListener('updatefound', () => { kick(); if (r.installing) r.installing.addEventListener('statechange', kick); });
+      if (!r) return;
+      // ping the worker object itself on every state change (r.waiting can still be null at the 'installed' instant)
+      const arm = w => { if (!w || w.__sfArmed) return; w.__sfArmed = true; pingSkip(w); w.addEventListener('statechange', () => pingSkip(w)); };
+      arm(r.installing); arm(r.waiting); pingSkip(r.waiting); pingSkip(r.installing);
+      r.addEventListener('updatefound', () => arm(r.installing));
     };
-    // a newer build took control: reload an idle menu into it; mid-match it waits for the next visit
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW || sessionStorage.getItem('sf_autostart')) reloadOnce(); });
-    navigator.serviceWorker.register('sw.js').then(r => { if (hadSW) r.update(); watch(r); }).catch(e => console.warn('SW registration failed', e));
-    // match-start click: if a new worker is waiting/installing, or the controlling SW's build is not this page's, don't start on stale JS
+    // only an update (there was already a controlling worker) reloads; a first visit's claim must not, even if a click already stashed sf_autostart
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) reloadOnce(); });
+    navigator.serviceWorker.register('sw.js').then(r => { if (!r) return; if (hadSW) r.update(); watch(r); }).catch(e => console.warn('SW registration failed', e));
+    // only a controlling worker means this is an update (a first visit's installing SW is not stale)
     window.__sfEnsureFresh = async kind => {
-      if (!navigator.serviceWorker) return false;
-      const r = await navigator.serviceWorker.getRegistration();
-      const ver = await askVersion(navigator.serviceWorker.controller);
-      const stale = !!(r && (r.waiting || r.installing)) || !!(ver && window.__SF_BUILD && ver !== window.__SF_BUILD);
+      if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return false;
+      let r = await navigator.serviceWorker.getRegistration();
+      let ver = await askVersion(navigator.serviceWorker.controller);
+      // a first visit's still-installing worker is not an update; only a newer worker (or a version mismatch) is stale
+      const isStale = () => !!(r && (r.waiting || (r.installing && r.active))) || !!(ver && window.__SF_BUILD && ver !== window.__SF_BUILD);
+      let stale = isStale();
+      if (!stale && r && hadSW && performance.now() < 15000) { // a deploy's new sw.js may still be in flight right after this load
+        await new Promise(resolve => {
+          const t = setTimeout(resolve, 2000);
+          r.addEventListener('updatefound', () => { clearTimeout(t); resolve(); }, { once: true });
+          if (r.update) r.update().then(() => { clearTimeout(t); resolve(); }).catch(() => { clearTimeout(t); resolve(); });
+        });
+        r = (await navigator.serviceWorker.getRegistration()) || r;
+        ver = await askVersion(navigator.serviceWorker.controller);
+        stale = isStale();
+      }
       if (!stale) return false;
-      if (sessionStorage.getItem('sf_reloaded') === '1') return false; // already reloaded once this session: don't loop, start on whatever we have
+      if (sessionStorage.getItem('sf_reloaded') === '1') return false; // already reloaded once this session: don't loop
       showUpdating();
-      const opts = { race: (document.getElementById('raceSel') || {}).value, aiCount: (document.getElementById('aiCount') || {}).value, disasters: !!(document.getElementById('disastersOn') || {}).checked, name: (document.getElementById('playerName') || {}).value };
-      sessionStorage.setItem('sf_autostart', kind || 'sp'); sessionStorage.setItem('sf_autoopts', JSON.stringify(opts));
       if (r) { pingSkip(r.waiting); pingSkip(r.installing); pingSkip(navigator.serviceWorker.controller); r.update && r.update(); }
+      let claimed = false;
+      const iv = setInterval(() => { // keep poking a waiting worker; skipWaiting at install is not always enough
+        navigator.serviceWorker.getRegistration().then(reg => { if (reg) { pingSkip(reg.waiting); pingSkip(reg.installing); } }).catch(() => {});
+      }, 400);
       await new Promise(resolve => {
-        const t = setTimeout(resolve, 4000);
-        navigator.serviceWorker.addEventListener('controllerchange', () => { clearTimeout(t); resolve(); }, { once: true });
+        const t = setTimeout(resolve, 12000);
+        navigator.serviceWorker.addEventListener('controllerchange', () => { claimed = true; clearTimeout(t); resolve(); }, { once: true });
       });
-      reloadOnce();
-      return true;
+      clearInterval(iv);
+      const ver2 = await askVersion(navigator.serviceWorker.controller);
+      // a new controlling worker's version differs from this page's __SF_BUILD: reload into that shell
+      if (claimed || (ver2 && window.__SF_BUILD && ver2 !== window.__SF_BUILD)) {
+        reloadOnce();
+        return true;
+      }
+      console.warn('[sw] update still pending after 12s; starting on controlling build', ver2);
+      return false; // start on whatever is still controlling
     };
   }
-
 
   world.rendererReady = (async () => {
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));

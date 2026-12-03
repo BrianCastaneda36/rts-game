@@ -24,8 +24,17 @@ function build() {
     <button class="cs-skip">Skip ▶▶</button><div class="cs-list hidden"></div>`;
   document.body.appendChild(root);
   video = root.querySelector('video'); cap = root.querySelector('.cs-cap'); listEl = root.querySelector('.cs-list');
-  root.querySelector('.cs-skip').addEventListener('click', e => { e.stopPropagation(); stop(); });
-  video.addEventListener('click', () => stop());           // tap / click video = skip
+  const canSkip = e => {
+    if (!playing || root.classList.contains('hidden') || listEl.dataset.open === '1') return false;
+    if (performance.now() < (root._skipAfter || 0)) return false; // ignore skip input for the first ~0.5 s of each clip
+    if (performance.now() < (window.__sfIgnoreSkipUntil || 0)) return false; // the Single Player click (and its pointerup / keyup) must not skip
+    if (e && e.timeStamp && root._startedAt && e.timeStamp < root._startedAt) return false;
+    return true;
+  };
+  const trySkip = e => { if (!canSkip(e)) { if (e && e.cancelable) { e.preventDefault(); e.stopPropagation(); } return; } if (e) { e.preventDefault(); e.stopPropagation(); } stop(); };
+  root.querySelector('.cs-skip').addEventListener('click', e => { e.stopPropagation(); trySkip(e); });
+  root.addEventListener('pointerdown', trySkip);
+  root.addEventListener('click', trySkip);
   video.addEventListener('ended', () => stop('ended'));
   video.addEventListener('error', () => { console.warn('Cutscene failed to load', video.src); stop('error'); });
   window.addEventListener('keydown', e => {
@@ -33,7 +42,9 @@ function build() {
       if (e.code === 'KeyC' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) openList();
       return;
     }
-    if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); playing ? stop() : closeList(); }
+    if (listEl.dataset.open === '1') { if (e.code === 'Escape') { e.preventDefault(); closeList(); } return; }
+    if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+    trySkip(e);
   }, true);
 }
 function stop(reason = 'skipped') { // resolves playCutscene() with 'ended' | 'skipped' | 'error'
@@ -49,9 +60,11 @@ export function playCutscene(clip) {
   return new Promise(resolve => {
     if (playing) stop();
     done = resolve; playing = true; window.dispatchEvent(new CustomEvent('cutscene', { detail: 'start' }));
+    root._startedAt = performance.now(); root._skipAfter = root._startedAt + 500;
     root.classList.remove('hidden'); listEl.classList.add('hidden');
     video.style.display = ''; root.querySelector('.cs-skip').style.display = '';
     cap.textContent = clip.title || '';
+    root.querySelector('.cs-skip').textContent = 'Skip ▶▶';
     video.muted = false; video.src = BASE + clip.file;
     video.play().catch(() => { video.muted = true; video.play().catch(() => stop('error')); }); // autoplay policy fallback
   });
