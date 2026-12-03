@@ -1,7 +1,7 @@
 import { BUILD, UNIT, TEAM_CSS, TEAM_NAMES, AGES, LANDMARKS } from './defs.js';
 import { audio } from './audio.js';
 import { profile } from './profile.js';
-import { renderPortraits, BIO } from './portraits.js';
+import { portraitQueue, BIO } from './portraits.js';
 import { RACES } from './races.js';
 import { MAP, heightAt, colorAt } from './terrain.js';
 // Motion Designer's HUD motion kit (js/hud-motion.js, classic script -> window.HudMotion); no-ops if it failed to load
@@ -31,7 +31,8 @@ export class UI {
     { const R = g.raceOf(g.me); $('raceName').textContent = R.name; $('emblem').src = `assets/ui/emblems/${this.kit}_64.png`; }
     this.scale(); addEventListener('resize', () => this.scale());
     this.bindTips(); this.hpSeen = new WeakMap(); this.atkT = -99; this.selKey = '';
-    this.portraits = renderPortraits(g.renderer, g.me, t => t === 'tank' ? (g.tdefs[g.me].unit.tank.tier || 0) : 0);
+    this.portraitQ = portraitQueue(g.renderer, g.me, t => t === 'tank' ? (g.tdefs[g.me].unit.tank.tier || 0) : 0); this.portraits = this.portraitQ.out; // filled a few per frame by Game.frame()
+    this.portraitQ.onDone = () => { for (const b of document.querySelectorAll('.pbtn[data-type]')) if (!b.querySelector('img') && this.portraits[b.dataset.type]) b.insertAdjacentHTML('afterbegin', `<img src="${this.portraits[b.dataset.type]}" alt="" draggable="false">`); this.selKey = ''; };
     this.makeBase(); this.makeButtons(); this.bindMinimap(); this.drawMinimap();
     { const K = HMK(); if (K) { K.hudBoot($('hud')).then(() => K.slideUpCommandCard($('sidebar'), { buttons: '.pbtn', cols: 6 })); } audio.play('hud_boot'); setTimeout(() => audio.play('minimap_scan'), 400); } // draw once now: slow first frames (WebGL2 backend warm-up) left it blank
   }

@@ -661,6 +661,7 @@ export class Game {
   }
   frame() {
     if (!this.fps) this.fps = new FpsMeter(this);
+    if (this.ui && this.ui.portraitQ && this.ui.portraitQ.pending.length && this.time > 0.3) this.ui.portraitQ.step(2); // same rAF as the game render below: never presents a portrait frame
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     const paused = this.mode === 'sp' && cutscenePlaying(); // single player pauses for age cutscenes; multiplayer keeps running
     const reps = FAST && this.mode === 'sp' ? 4 : 1; // ?fast=1 test flag: 4x single-player game speed

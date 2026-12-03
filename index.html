@@ -32,11 +32,12 @@
   // background), and a first visit waits at most 250 ms before taking the WebGL build.
   let gpu = false;
   const q = location.search, forceGL = /[?&]webgl=1\b/.test(q), forceGpuGL = /[?&]gpuwebgl=1\b/.test(q), KEYG = 'sf_gpu_adapter';
-  const probe = () => navigator.gpu ? navigator.gpu.requestAdapter().then(a => !!a, () => false) : Promise.resolve(false);
+  const probe = () => navigator.gpu ? navigator.gpu.requestAdapter().then(a => { if (a) window.__gpuProbe = a; return !!a; }, () => false) : Promise.resolve(false); // keep the adapter referenced: a GC'd probe adapter can take the shared GPU instance down ("valid external Instance reference no longer exists")
   if (forceGpuGL) gpu = true; // debug: three.webgpu.js build on its WebGL2 backend — skip requestAdapter, it can hang on some GPUs
   else if (!forceGL && navigator.gpu) {
     let known = null; try { known = localStorage.getItem(KEYG); } catch (e) {}
-    if (known === '1' || known === '0') { gpu = known === '1'; probe().then(v => { try { localStorage.setItem(KEYG, v ? '1' : '0'); } catch (e) {} }); }
+    if (/[?&]webgpu=1\b/.test(q)) gpu = await probe(); // debug: wait for the real answer
+    else if (known === '1' || known === '0') { gpu = known === '1'; probe().then(v => { try { localStorage.setItem(KEYG, v ? '1' : '0'); } catch (e) {} }); }
     else { gpu = await Promise.race([probe(), new Promise(r => setTimeout(() => r(false), 250))]); probe().then(v => { try { localStorage.setItem(KEYG, v ? '1' : '0'); } catch (e) {} }); }
   }
   const V = 'https://cdn.jsdelivr.net/npm/three@0.170.0/', build = V + (gpu ? 'build/three.webgpu.js' : 'build/three.module.js');

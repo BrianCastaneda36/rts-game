@@ -30,6 +30,49 @@ export const BIO = {
   lm_dominion: { role: 'Landmark · advances to Galactic Dominion', text: 'A stepped citadel crowned by a singing crystal obelisk. Seat of a galactic empire: longer-range weapons, hardened units and Tank Mk III.' },
 };
 
+// Portraits render a few per frame from Game.frame() (portraitQueue().step), right before the game's own render in the same
+// rAF, so the canvas never presents a portrait-sized frame. Startup no longer pays for all of them (2.3 s on SwiftShader).
+export function portraitQueue(renderer, team, tierOf = () => 0, size = 160) {
+  const out = {}, types = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion', 'vault', 'orb', 'shifter', 'berserker', 'swarmling', 'queen', 'wonder', 'turret', 'aaturret', 'wall', 'gate'];
+  let scene = null, cam = null;
+  const q = { out, pending: types.slice(), done: false, onDone: null };
+  q.step = (n = 2) => {
+    if (!q.pending.length) return;
+    const prevSize = new THREE.Vector2(); renderer.getSize(prevSize); const prevPR = renderer.getPixelRatio();
+    const prevClear = new THREE.Color(); renderer.getClearColor(prevClear); const prevAlpha = renderer.getClearAlpha();
+    if (!scene) {
+      scene = new THREE.Scene(); scene.environment = skyEnv();
+      scene.add(new THREE.HemisphereLight(0xdfeaff, 0x30281e, 1.1));
+      const key = new THREE.DirectionalLight(0xfff0dc, 3.2); key.position.set(4, 6, 5); scene.add(key);
+      const rim = new THREE.DirectionalLight(0x9fc8ff, 2.2); rim.position.set(-5, 3, -6); scene.add(rim);
+      cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+    }
+    try {
+      renderer.setPixelRatio(1); renderer.setSize(size, size, false); renderer.setClearColor(0x000000, 0);
+      for (const type of q.pending.splice(0, n)) out[type] = shot(renderer, scene, cam, type, team, tierOf, size);
+    } catch (e) { console.warn('Portrait rendering failed', e); q.pending.length = 0; }
+    renderer.setPixelRatio(prevPR); renderer.setSize(prevSize.x, prevSize.y, false); renderer.setClearColor(prevClear, prevAlpha);
+    if (!q.pending.length && !q.done) { q.done = true; if (q.onDone) q.onDone(); }
+  };
+  return q;
+}
+function shot(renderer, scene, cam, type, team, tierOf, size) {
+      const m = makeMesh(type, team, 1, tierOf(type)); m.remove(m.userData.ring); m.rotation.y = -0.6; scene.add(m);
+      const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+      const R = Math.max(sz.x, sz.y, sz.z) * 0.62, dist = R / Math.tan(THREE.MathUtils.degToRad(15));
+      cam.position.set(c.x + dist * 0.55, c.y + dist * 0.42, c.z + dist * 0.72); cam.lookAt(c.x, c.y - sz.y * 0.05, c.z);
+      renderer.render(scene, cam);
+      const cv = document.createElement('canvas'); cv.width = cv.height = size; const x = cv.getContext('2d');
+      const tc = TEAM_CSS[team] || TEAM_CSS[0], g = x.createRadialGradient(size * 0.5, size * 0.42, 4, size * 0.5, size * 0.5, size * 0.75);
+      g.addColorStop(0, '#3a4c60'); g.addColorStop(0.55, '#16202c'); g.addColorStop(1, '#05080c'); x.fillStyle = g; x.fillRect(0, 0, size, size);
+      x.globalAlpha = 0.22; x.fillStyle = tc; x.fillRect(0, 0, size, size); x.globalAlpha = 1;
+      x.strokeStyle = 'rgba(255,255,255,0.05)'; for (let i = 0; i < size; i += 8) { x.beginPath(); x.moveTo(0, i); x.lineTo(size, i); x.stroke(); }
+      x.drawImage(renderer.domElement, 0, 0, size, size);
+      const v = x.createRadialGradient(size / 2, size / 2, size * 0.35, size / 2, size / 2, size * 0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.65)'); x.fillStyle = v; x.fillRect(0, 0, size, size);
+      x.strokeStyle = tc; x.lineWidth = 3; x.strokeRect(1.5, 1.5, size - 3, size - 3);
+      const url = cv.toDataURL('image/png'); scene.remove(m); return url;
+}
+
 export function renderPortraits(renderer, team, tierOf = () => 0, size = 160) {
   const out = {}, types = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion', 'vault', 'orb', 'shifter', 'berserker', 'swarmling', 'queen', 'wonder', 'turret', 'aaturret', 'wall', 'gate'];
   const prevSize = new THREE.Vector2(); renderer.getSize(prevSize); const prevPR = renderer.getPixelRatio();

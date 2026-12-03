@@ -41,6 +41,7 @@ async function boot() {
     if (world.menu3d) { world.menu3d.dispose(); world.menu3d = null; }
     if (!world.glbSettled) bootLog('Loading ' + races.map(r => RNAME[r]).join(' + ') + ' essentials…', 0.45);
     await world.glbReady;
+    if (world.terrainBake) { bootLog('Loading the battlefield textures…', 0.62); await world.terrainBake; }
     bootLog('Building the battlefield…', 0.7);
     await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); // paint the stage name before the heavy constructor
     const { Game } = await import('./game.js');
@@ -82,6 +83,17 @@ async function boot() {
       renderer = new THREE.WebGLRenderer({ antialias: true });
       name = 'WebGL';
     }
+    if (renderer.isWebGPURenderer) { // device loss is unrecoverable for this renderer: report it once, and swallow the async pipeline rejections that follow
+      const prev = renderer.onDeviceLost && renderer.onDeviceLost.bind(renderer);
+      renderer.onDeviceLost = info => {
+        if (window.__gpuLost) return; window.__gpuLost = true; console.warn('[gpu] WebGPU device lost (' + (info && info.message) + '); reload the page to recover');
+        renderer.setAnimationLoop(null); // every later GPU call would throw
+        const d = document.createElement('div'); d.id = 'gpuLost'; d.style.cssText = 'position:fixed;inset:auto 0 40% 0;margin:auto;width:max-content;z-index:2000;padding:14px 20px;background:#0b1018e6;border:1px solid #5aa9d6;border-radius:8px;color:#e9f2f8;font:600 15px Rajdhani,sans-serif;text-align:center';
+        d.innerHTML = 'The graphics device was lost. <button style="margin-left:10px;font:inherit;padding:4px 12px;cursor:pointer">Reload</button>'; d.querySelector('button').onclick = () => location.reload(); document.body.appendChild(d);
+      };
+      addEventListener('unhandledrejection', e => { if (window.__gpuLost && e.reason && /GPU(Pipeline|Validation)?Error|OperationError/.test(e.reason.name || '')) e.preventDefault(); });
+      void prev;
+    }
     const coarse = matchMedia('(pointer: coarse)').matches;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2));
     document.getElementById('view').appendChild(renderer.domElement);
@@ -100,6 +112,7 @@ async function boot() {
   onGLBProgress((d, n) => { const ls = document.getElementById('loadScreen'); if (!document.body.classList.contains('ingame') && world.glbSettled && (!ls || ls.hidden)) bootLog(`Streaming models ${d}/${n}`, 0.6 + 0.4 * d / n); });
   // Resolve the same promise startGame already awaits — never replace it with a later one, or an early click can see the stale initial promise and spawn the match before the KTX2 loader exists.
   // glbReady = loaders + essentials only; every other model streams in the background (GLB.allReady).
+  world.terrainBake = import('./terrain.js').then(m => m.preloadTerrainBake()).catch(() => null); // pre-baked terrain textures (750 KB) instead of a 1-5 s JS bake at match start
   // no timeout: on a slow link the match waits on the load screen with real progress instead of starting without models
   preloadGLB(renderer, first, !!world.matchStarted).then(v => { world.glbSettled = true; settleGlb(v); }, () => { world.glbSettled = true; settleGlb(false); });
   world.glbReady.then(() => bootLog('Models streaming', 0.6));

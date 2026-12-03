@@ -69,7 +69,19 @@ const nearBase = (x, z) => Math.min(...BASES.map(b => Math.hypot(x - b.x, z - b.
 const nearOre = (x, z) => Math.min(...ORE_FIELDS.map(o => Math.hypot(x - o.x, z - o.z)));
 
 // Bake a high-resolution albedo map: grass / dirt / rock-on-slopes / sand near water, with noise breakup.
-function bakeAlbedo(S = 2048) {
+// The albedo + splat/macro masks are deterministic, so they ship pre-baked (assets/terrain/baked_*; regenerate with
+// /workspace/qa/loadspeed/prebake.py after changing heightAt/bakeAlbedo/BASES/ORE_FIELDS). The JS bake (4.6 s on SwiftShader) is the fallback, or ?bake=1.
+let PREBAKED = null;
+export function preloadTerrainBake() {
+  if (PREBAKED || /[?&]bake=1\b/.test(location.search)) return Promise.resolve(PREBAKED);
+  const base = 'assets/terrain/', mask = f => new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).loadAsync(base + f).then(bm => {
+    const x = new THREE.Texture(bm); x.flipY = false; x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.needsUpdate = true; return x; });
+  return Promise.all([new THREE.TextureLoader().loadAsync(base + 'baked_albedo_2048.webp'), mask('baked_splat_512.png'), mask('baked_macro_512.png')]).then(([t, spl, mac]) => {
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.userData.splat = spl; t.userData.macro = mac; return (PREBAKED = t);
+  }).catch(e => { console.warn('[terrain] pre-baked albedo unavailable, baking in JS', e && e.message); return null; });
+}
+export function bakeAlbedo(S = 2048) {
   const G = 512, hg = new Float32Array((G + 1) * (G + 1));
   for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) hg[j * (G + 1) + i] = heightAt(-HALF + i / G * MAP, -HALF + j / G * MAP);
   const H = (gx, gz) => { gx = Math.max(0, Math.min(G - 0.001, gx)); gz = Math.max(0, Math.min(G - 0.001, gz)); const i = gx | 0, j = gz | 0, fx = gx - i, fz = gz - j, k = j * (G + 1) + i;
@@ -138,7 +150,7 @@ export class Terrain {
     for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
     geo.computeVertexNormals();
     const gn = groundNormal();
-    this.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: bakeAlbedo(), normalMap: gn, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.94, metalness: 0, envMapIntensity: 0.5 }));
+    this.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: PREBAKED || bakeAlbedo(), normalMap: gn, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.94, metalness: 0, envMapIntensity: 0.5 }));
     this.mesh.receiveShadow = true;
     scene.add(this.mesh);
     // skirt / outer ground so the map edge never shows sky
