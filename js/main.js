@@ -27,8 +27,8 @@ async function boot() {
     const ls = document.getElementById('loadScreen'); if (ls) ls.hidden = false;
     bootLog('Starting match…', 0.05);
     const races = [...new Set(opts.slots.map(s => s.race).filter(r => RNAME[r]))];
-    world.wantRaces = races; if (world.prioritize) world.prioritize(races, true); // the match's races jump the model queue
-    audio.preloadGame(); // combat + unit sounds (UI sounds were loaded on the first click)
+    world.wantRaces = races; world.ownRace = opts.slots[opts.me || 0].race; if (world.prioritize) world.prioritize(races, true, world.ownRace); // the match's races jump the model queue
+    // combat + unit sounds are fetched once the first frame is up (audio.preloadGame below): at 5 Mbps they would compete with the loaders for the first seconds
     world.matchStarted = true; if (world.mp4Prefetch) world.mp4Prefetch.abort(); // an unfinished cutscene prefetch must not compete with the clip's own stream
     for (const href of ['js/game.js', 'js/touch.js']) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); } // fetch the game's module closure while the cutscene plays (no evaluation yet)
     if (opts.mode === 'sp') { // opening cinematic, then the chosen race's intro (each skippable with Skip / Esc / tap)
@@ -40,7 +40,7 @@ async function boot() {
     const { renderer, name } = await world.rendererReady;
     if (world.menu3d) { world.menu3d.dispose(); world.menu3d = null; }
     if (!world.glbSettled) bootLog('Loading ' + races.map(r => RNAME[r]).join(' + ') + ' essentials…', 0.45);
-    await world.glbReady;
+    await world.glbReady; if (window.GLB && GLB.ownReady) await Promise.race([GLB.ownReady, new Promise(r => setTimeout(r, 20000))]); // gate on essentials + the player's own race; the AI races' models stream in during the match
     if (world.terrainBake) { bootLog('Loading the battlefield textures…', 0.62); await world.terrainBake; }
     bootLog('Building the battlefield…', 0.7);
     await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); // paint the stage name before the heavy constructor
@@ -52,6 +52,7 @@ async function boot() {
     const { Touch } = await import('./touch.js'); game.touch = new Touch(game);
     renderer.setAnimationLoop(() => game.frame());
     const done = () => { if (ls) ls.hidden = true; bootLog('Ready', 1); };
+    setTimeout(() => { if (window.GLB && GLB.releaseHold) GLB.releaseHold(); audio.preloadGame(); }, 0); // the first frame is queued: the rest of the match's models and the combat sounds may stream now
     (function wait() { if (!game.pipePending) done(); else setTimeout(wait, 50); })();
     return game;
   };
@@ -119,7 +120,7 @@ async function boot() {
   // glbReady = loaders + essentials only; every other model streams in the background (GLB.allReady).
   world.terrainBake = import('./terrain.js').then(m => m.preloadTerrainBake()).catch(() => null); // pre-baked terrain textures (750 KB) instead of a 1-5 s JS bake at match start
   // no timeout: on a slow link the match waits on the load screen with real progress instead of starting without models
-  preloadGLB(renderer, first, !!world.matchStarted).then(v => { world.glbSettled = true; settleGlb(v); }, () => { world.glbSettled = true; settleGlb(false); });
+  preloadGLB(renderer, first, !!world.matchStarted, world.ownRace).then(v => { world.glbSettled = true; settleGlb(v); }, () => { world.glbSettled = true; settleGlb(false); });
   world.glbReady.then(() => bootLog('Models streaming', 0.6));
   world.glbReady.then(() => GLB.allReady).then(() => { if (!document.body.classList.contains('ingame')) bootLog('Ready', 1); audio.preloadGame(); });
   // cutscene prefetch: once the models are in and the menu is idle, fetch the opening cinematic and the selected race's intro

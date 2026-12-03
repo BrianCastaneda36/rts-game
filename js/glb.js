@@ -141,18 +141,23 @@ function pump() {
   }
 }
 export function ensureGLB(keys) { return Promise.all(keys.map(k => want(k, true))); }
-export function prioritizeRaces(races, matchOnly = false) {
-  const ks = [...new Set(races.flatMap(RACE_KEYS))]; for (const k of [...ks].reverse()) want(k, true);
+export function prioritizeRaces(races, matchOnly = false, own = null) {
+  const DEF_RE = /^(turret|aa|wall|gate)_/, ks = [...new Set(races.flatMap(RACE_KEYS))], oks = RACE_KEYS(own || races[0]).filter(k => !DEF_RE.test(k)); // gate on the own race's unit bodies only; its defences (built minutes in) stream right after the first frame // the player's own race jumps the queue; the AI races' models stream after it (units made earlier are swapped in when theirs land)
+  for (const k of [...oks].reverse()) want(k, true);
+  GLB.ownReady = Promise.all(oks.map(k => want(k, true)));
+  for (const k of ks) want(k, false);
   if (matchOnly) { // a match started: load only its races (+ shared landmarks); the other races' models are never fetched
-    const keep = [...ESSENTIAL, ...ks, 'lm_colony', 'lm_interstellar', 'lm_dominion'].filter(k => DEFS[k]);
-    GLB.hold = new Set(keep); GLB.matchReady = Promise.all(keep.map(k => want(k, false))); pump();
+    const keep = [...ESSENTIAL, ...oks, ...ks, 'lm_colony', 'lm_interstellar', 'lm_dominion'].filter(k => DEFS[k]);
+    GLB.hold = new Set([...ESSENTIAL, ...oks].filter(k => DEFS[k])); // first only what the first frame needs: essentials + the player's own race ...
+    GLB.releaseHold = () => { GLB.releaseHold = null; for (const k of keep) GLB.hold.add(k); pump(); }; // ... the AI races' models and the age landmarks start streaming once the match is on screen (units made before then are swapped in)
+    GLB.matchReady = Promise.all(keep.map(k => want(k, false))); pump();
   }
   return ks;
 }
 export function onGLBModel(f) { GLB._listeners.push(f); }
 export function onGLBProgress(f) { GLB._progress.push(f); }
 
-export async function preloadGLB(renderer, firstRaces = [], matchOnly = false) {
+export async function preloadGLB(renderer, firstRaces = [], matchOnly = false, own = null) {
   try {
     const [{ GLTFLoader }, { mergeGeometries }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/BufferGeometryUtils.js')]);
     const loader = new GLTFLoader();
@@ -174,7 +179,7 @@ export async function preloadGLB(renderer, firstRaces = [], matchOnly = false) {
     GLB._merge = mergeGeometries; GLB._loader = loader; GLB.ok = true;
     pump(); // a match may have queued every model before the loader existed (4 races = all 25 keys, so no later want() would pump): start them now
     const ess = ensureGLB(ESSENTIAL);
-    if (firstRaces.length || matchOnly) prioritizeRaces(firstRaces, matchOnly);
+    if (firstRaces.length || matchOnly) prioritizeRaces(firstRaces, matchOnly, own);
     for (const k of Object.keys(DEFS)) want(k, false); // stream the rest
     GLB.allReady = Promise.all(Object.keys(DEFS).map(k => GLB._kp[k])).then(() => {
       GLB.allLoaded = true; window.__glbAllDone = true;
