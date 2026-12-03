@@ -24,7 +24,8 @@ body[data-race=Mantis]{--k-panel-f:url(../assets/ui/kit/mantis/panel_fill.svg);-
 .kp::after { border-image: var(--kbd) var(--kb) fill / calc(var(--kb) * var(--u)) stretch; z-index: -1; }
 .kp-panel { --kb: 40; --kf: var(--k-panel-f); --kbd: var(--k-panel-b); padding: calc(26 * var(--u)) calc(30 * var(--u)); }
 .kp-bar { --kb: 22; --kf: var(--k-bar-f); --kbd: var(--k-bar-b); padding: 0 calc(24 * var(--u)); }
-.kp-cmd { --kb: 44; --kf: var(--k-cmd-f); --kbd: var(--k-cmd-b); padding: calc(36 * var(--u)) calc(34 * var(--u)) calc(30 * var(--u)); }
+.kp-cmd { --kb: 44; --kf: var(--k-cmd-f); --kbd: var(--k-cmd-b); padding: calc(36 * var(--u)) calc(34 * var(--u)) calc(30 * var(--u)) calc(42 * var(--u)); } /* extra left pad: the Age header's A was clipped by the frame corner at 1366x768 */
+#sidebar.kp-cmd { padding: calc(36 * var(--u)) calc(34 * var(--u)) calc(30 * var(--u)) calc(44 * var(--u)); } /* beats style.css #sidebar{padding:8px} so AGE's A clears the corner */
 .kp-mm { --kb: 48; --kf: var(--k-mm-f); --kbd: var(--k-mm-b); padding: calc(20 * var(--u)); }
 .kp-tip { --kb: 26; --kf: var(--k-tip-f); --kbd: var(--k-tip-b); padding: calc(18 * var(--u)) calc(22 * var(--u)); }
 body[data-race=Mantis] .kp::after { filter: drop-shadow(0 0 0.5px #ffc890); }
@@ -109,12 +110,12 @@ body[data-race=Mantis] #sidebar .pbtn .q { color: #FF8A2A; }
 body[data-race=Mantis] #sidebar .pbtn .name,
 body[data-race=Mantis] #sidebar .pbtn .cost { text-shadow: 0 0 2px #000, 0 1px 1px #000; }
 body[data-race=Mantis] #sidebar .pbtn { background: #1D130B; }
-body[data-race=Mantis] #sidebar .pbtn .name { background: rgba(0, 0, 0, .92); padding: 1px 5px 2px; left: 6px; right: 6px; bottom: 6px; letter-spacing: -0.01em; text-wrap: balance; } /* own tight solid plate (like the cost backing): no portrait pixels behind the letters */
-body[data-race=Mantis] #sidebar .pbtn .cost { background: rgba(0, 0, 0, .92); padding: 1px 4px; top: 6px; right: 6px; }
+body[data-race=Mantis] #sidebar .pbtn .name { background: rgba(0, 0, 0, .95); padding: 1px 5px 2px; left: 8px; right: 8px; bottom: 8px; letter-spacing: -0.01em; text-wrap: balance; } /* own tight solid plate (like the cost backing): no portrait pixels behind the letters */
+body[data-race=Mantis] #sidebar .pbtn .cost { background: rgba(0, 0, 0, .95); padding: 1px 4px; top: 8px; right: 8px; }
 body[data-race=Mantis] #sidebar .pbtn:not(.dis) .name, body[data-race=Mantis] #sidebar .pbtn:not(.dis) .cost { color: #FF9A3C; } /* a touch lighter than the kit orange #FF8A2A so enabled names and costs hold 7:1 under protanopia */
 @media (max-width: 1500px) { /* small buttons (1366x768, ~45 px): 10 px names on a plate that spans the button inside the frame, 10 px costs one line tall, so two-line names never run under the cost and 'Rocketeer' / 'Swarmling' fit */
-  body[data-race=Mantis] #sidebar .pbtn .name { left: 4px; right: 4px; bottom: 4px; padding: 1px 0 2px; font-size: 10px; line-height: 1.05; letter-spacing: -0.03em; }
-  body[data-race=Mantis] #sidebar .pbtn .cost { top: 4px; right: 4px; padding: 0 3px; font-size: 10px; line-height: 12px; }
+  body[data-race=Mantis] #sidebar .pbtn .name { left: 6px; right: 6px; bottom: 6px; padding: 1px 2px 2px; font-size: 10px; line-height: 1.05; letter-spacing: -0.03em; }
+  body[data-race=Mantis] #sidebar .pbtn .cost { top: 6px; right: 6px; padding: 0 3px; font-size: 10px; line-height: 12px; }
   body[data-race=Mantis] #sidebar .pbtn .name.long { font-size: 8.5px; letter-spacing: -0.04em; }
 }
 body[data-race=Mantis] #sidebar .pbtn.dis,
