@@ -28,8 +28,8 @@ export const UNIT = {
   // race units (only buildable by that race)
   orb:       { name: 'Orb Glider', cost: 510, shield: 0.3, hp: 220, speed: 6.5, range: 11, dmg: 26, rof: 1.4, weapon: 'rocket', armor: 'veh', r: 1.0, from: 'factory', time: 8, muzzle: 0.2, fly: 3.6, race: 'BlueAvian', age: 1, air: 1 },
   shifter:   { name: 'Shapeshifter', cost: 175, hp: 120, speed: 4.0, range: 8, dmg: 16, rof: 1.0, weapon: 'bullet', armor: 'inf', r: 0.5, from: 'barracks', time: 6, muzzle: 0.8, race: 'Reptilian', air: 0.5 },
-  berserker: { name: 'Berserker', cost: 180, hp: 160, speed: 4.4, range: 1.8, dmg: 22, rof: 0.8, weapon: 'bullet', armor: 'inf', r: 0.55, from: 'barracks', time: 5, melee: true, race: 'Nordic' },
-  swarmling: { name: 'Swarmling', cost: 80, hp: 75, speed: 5.2, range: 1.5, dmg: 8, rof: 0.6, weapon: 'bullet', armor: 'inf', r: 0.45, from: 'barracks', time: 2.2, melee: true, race: 'Mantis' },
+  berserker: { name: 'Berserker', cost: 180, hp: 175, speed: 4.4, range: 1.8, dmg: 22, rof: 0.8, weapon: 'bullet', armor: 'inf', r: 0.55, from: 'barracks', time: 5, melee: true, race: 'Nordic' },
+  swarmling: { name: 'Swarmling', cost: 80, hp: 80, speed: 5.2, range: 1.5, dmg: 8, rof: 0.6, weapon: 'bullet', armor: 'inf', r: 0.45, from: 'barracks', time: 2.2, melee: true, race: 'Mantis' },
   queen:     { name: 'Hive Queen', cost: 1500, hp: 1400, speed: 2.4, range: 7, dmg: 45, rof: 2.2, weapon: 'shell', armor: 'veh', r: 1.6, from: 'factory', time: 18, muzzle: 2.2, race: 'Mantis', age: 2, limit: 1 },
   harvester: { name: 'Harvester', cost: 700, hp: 750, speed: 4.2, range: 0,  dmg: 0,  rof: 1,   weapon: null,     armor: 'veh', r: 1.4, from: 'factory',  time: 12, cap: 300 },
 };

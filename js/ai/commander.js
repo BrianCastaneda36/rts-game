@@ -121,7 +121,7 @@ export class Commander {
     if (this.saveFor && !this.decisive && (g.threatNear(t) <= 0 || g.units(t).filter(u => u.type !== 'harvester').length >= minArmy) && g.teams[t].credits < g.costOf(t, this.saveFor) + 400) return; // saving up; only spend when the base is threatened and the guard is thin
     const race = g.slots[t] && g.slots[t].race;
     if (race === 'Mantis') return this.produceMantis(n); // swarm doctrine: ~70%+ Swarmlings, 4 anti-air, a Hive Queen once unlocked
-    if (race === 'BlueAvian' && g.producer(t, 'factory') && !g.unitWhy(t, 'orb') && Math.random() < 0.2 && g.teams[t].queues.factory.length < 3 && g.enqueue(t, 'orb')) n--; // more Orb Gliders
+    if (race === 'BlueAvian' && g.producer(t, 'factory') && !g.unitWhy(t, 'orb') && Math.random() < 0.15 && g.teams[t].queues.factory.length < 3 && g.enqueue(t, 'orb')) n--; // more Orb Gliders
     for (let i = 0; i < n; i++) {
       let k = sample(d.pp), type = PRODUCTS[k];
       const harv = g.countType(t, 'harvester'), refs = g.countType(t, 'refinery');
@@ -156,13 +156,14 @@ export class Commander {
     }
   }
   thinOre() { const g = this.g, left = g.ore.reduce((a, o) => a + Math.max(0, o.amount), 0); return left < (this.oreMax ??= Math.max(left, 1)) * 0.35; }
+  enemyAir() { const g = this.g; for (let i = 0; i < g.slots.length; i++) if (i !== this.team && g.units(i).some(u => u.def.fly)) return true; return false; }
   raceSub(type) { // swap generic picks for this race's own units
     const g = this.g, race = g.slots[this.team] && g.slots[this.team].race, r = Math.random();
-    if (race === 'Nordic' && type === 'rifle' && r < 0.6) return 'berserker';
+    if (race === 'Nordic' && type === 'rifle' && r < 0.6 && !this.enemyAir()) return 'berserker'; // melee Berserkers cannot hit flyers: plain Riflemen once anyone fields air
     if (race === 'Reptilian' && type === 'rifle' && r < 0.4) return 'shifter';
     if (race === 'Mantis' && (type === 'rifle' || type === 'rocket')) return 'swarmling'; // any generic infantry pick becomes a Swarmling
     if (race === 'Mantis' && type === 'tank' && !g.unitWhy(this.team, 'queen') && r < 0.5) return 'queen';
-    if (race === 'BlueAvian' && type === 'tank' && r < 0.55) return 'orb';
+    if (race === 'BlueAvian' && type === 'tank' && r < 0.45) return 'orb';
     if (race === 'BlueAvian' && type === 'rocket' && r < 0.3 && !g.unitWhy(this.team, 'orb')) return 'orb';
     return null;
   }
