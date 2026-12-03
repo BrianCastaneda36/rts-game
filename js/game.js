@@ -636,7 +636,7 @@ export class Game {
   teamName(t) { return (this.slots[t] && this.slots[t].name) || 'Team ' + t; }
   checkWin() {
     for (let t = 0; t < this.teams.length; t++) {
-      if (this.teams[t].alive && !this.getCY(t) && !this.entities.some(e => !e.dead && e.team === t && (!e.isBuilding || e.type === 'barracks' || e.type === 'factory'))) { this.teams[t].alive = false; console.info(`[elim] team ${t} eliminated at ${this.time.toFixed(1)}s: no Construction Yard, no units, no Barracks/War Factory (buildings left: ${this.buildings(t).map(b => b.type).join(',') || 'none'})`); if (this.net) this.netEvents.push(['x', t]); }
+      if (this.teams[t].alive && !this.getCY(t) && !this.entities.some(e => !e.dead && e.team === t && (!e.isBuilding && (e.type !== 'harvester' || this.has(t, 'refinery')) || e.type === 'barracks' || e.type === 'factory'))) { /* harvesters with no refinery left can never earn or act: they don't keep a team alive */ this.teams[t].alive = false; console.info(`[elim] team ${t} eliminated at ${this.time.toFixed(1)}s: no Construction Yard, no units, no Barracks/War Factory (buildings left: ${this.buildings(t).map(b => b.type).join(',') || 'none'})`); if (this.net) this.netEvents.push(['x', t]); }
     }
     const alive = this.teams.map((tm, i) => tm.alive ? i : -1).filter(i => i >= 0);
     if (this.isHuman(this.me) && !this.teams[this.me].alive) return this.endMatch(false, alive.length === 1 ? alive[0] : -1);

@@ -39,7 +39,8 @@ export class Commander {
     if (this.decisive && (this.decisive.focus !== this.focus || !g.teams[this.decisive.focus]?.alive)) { this.decisive = null; this.advT = 0; }
     if (this.focus == null || !g.teams[this.focus]?.alive) this.pickFocus(); const o = this.focus; if (o == null) return;
     const mine = g.armyValue(t), army = g.armyValue(o), def = g.buildings(o).reduce((a, e) => a + (e.def.turret && !e.constructing ? e.def.cost * e.hp / e.maxHp : 0), 0), theirs = army + def * 0.35;
-    const late = g.time > (g.fast ? 380 : 660), bar = late ? 1.25 : 1.8, strong = mine >= (late ? 300 : 500) && mine >= bar * theirs + 150 || army < 80 && mine >= 300 + def * 0.25; // an army-less focus only has its turrets
+    const late = g.time > (g.fast ? 380 : 660), vlate = g.time > (g.fast ? 480 : 780), bar = late ? (vlate ? 1.2 : 1.25) : 1.8, strong = mine >= (vlate ? 150 : late ? 300 : 500) && mine >= bar * theirs + (vlate ? 80 : 150) || // after 13 min every economy is starved: a small edge has to finish it
+      army < 80 && mine >= 300 + def * 0.25; // an army-less focus only has its turrets
     this.advT = strong ? (this.advT || 0) + 1 : Math.max(0, (this.advT || 0) - 2); // called once a second
     if (!this.decisive && this.advT >= 15) { this.decisive = { focus: o, since: g.time }; this.gather = null; this.log && this.log.push(`[${Math.round(g.time)}s] decisive push on team ${o}`); }
     else if (this.decisive && mine < 0.8 * theirs && mine < 400) { this.decisive = null; this.advT = 0; } // the push was broken: back to normal play
