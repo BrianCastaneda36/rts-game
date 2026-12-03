@@ -134,6 +134,7 @@ export function bakeAlbedo(S = 2048) {
   return t;
 }
 
+export const FORD_KEEPOUT = [[5.22,-51.44],[5.55,-50.71],[6.3,-50.4],[32.59,-50.46],[33.24,-51.02],[34.48,-51.29],[35.26,-51.7],[36.3,-52.74],[36.71,-53.52],[37.0,-55.0],[37.0,-61.0],[36.71,-62.48],[36.3,-63.26],[35.22,-64.33],[33.83,-64.91],[32.54,-65.0],[32.19,-65.4],[31.69,-65.59],[6.78,-65.54],[6.1,-64.89],[4.82,-64.35],[4.17,-63.83],[3.33,-62.58],[3.07,-61.73],[3.08,-54.22],[3.7,-52.74],[4.21,-52.14]]; // world XZ, from ford_kit/ford_keepout.json
 function canPlant(x, z, minB = 40, minO = 15) {
   if (Math.abs(x) > 97 || Math.abs(z) > 97) return false;
   if (nearBase(x, z) < minB || nearOre(x, z) < minO) return false;
@@ -166,13 +167,18 @@ export class Terrain {
     this.scatter(scene);
   }
   scatter(scene) {
+    // ford keep-out (Game Designer kit ford_keepout.json): the wet strip + both entrances stay clear of trees, rocks, bushes and grass.
+    // Applied AFTER generation by zero-scaling the instance, so the RNG sequence and every other object's index-hashed look are unchanged.
+    const inKeep = (x, z) => { let c = false; for (let i = 0, j = FORD_KEEPOUT.length - 1; i < FORD_KEEPOUT.length; j = i++) { const [xi, zi] = FORD_KEEPOUT[i], [xj, zj] = FORD_KEEPOUT[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0); this.keepoutRemoved = {};
     let seed = 1;
     const rnd = () => hash2(seed++, 7, 1234);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
     const place = (n, minB, minO, accept) => { const out = []; let tries = 0; while (out.length < n && tries++ < n * 30) { const x = (rnd() - 0.5) * MAP, z = (rnd() - 0.5) * MAP; if (canPlant(x, z, minB, minO) && accept(x, z)) out.push([x, z]); } return out; };
-    const inst = (geom, material, pts, fn, shadow = true) => {
+    const inst = (geom, material, pts, fn, shadow = true, tag = null) => {
       const im = new THREE.InstancedMesh(geom, material, pts.length);
-      pts.forEach(([x, z], i) => { fn(x, z, i); m4.compose(p, q, s); im.setMatrixAt(i, m4); if (im.instanceColor !== undefined) im.setColorAt(i, col); });
+      let cut = 0; pts.forEach(([x, z], i) => { fn(x, z, i); m4.compose(p, q, s); if (inKeep(x, z)) { im.setMatrixAt(i, zero); cut++; } else im.setMatrixAt(i, m4); if (im.instanceColor !== undefined) im.setColorAt(i, col); });
+      if (tag) this.keepoutRemoved[tag] = cut;
       im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.castShadow = shadow; im.receiveShadow = true; scene.add(im); (this.instanced = this.instanced || []).push(im); return im;
     };
@@ -187,25 +193,25 @@ export class Terrain {
     const broadPts = place(220, 40, 15, (x, z) => forest(x, z) && heightAt(x, z) < 8);
     const sc = [];
     const treeFn = (pts, sMin, sVar) => (x, z, i) => { const k = sMin + hash2(i, 1, pts.length) * sVar; sc[i] = k; p.set(x, heightAt(x, z) - 0.1, z); e.set((hash2(i, 2, 3) - 0.5) * 0.08, hash2(i, 3, 3) * 6.28, (hash2(i, 4, 3) - 0.5) * 0.08); q.setFromEuler(e); s.set(k, k * (0.9 + hash2(i, 5, 3) * 0.3), k); col.setHSL(0.3 + hash2(i, 6, 3) * 0.1, 0.28 + hash2(i, 7, 3) * 0.16, 0.3 + hash2(i, 8, 3) * 0.12); };
-    inst(trunk, bark, pinePts, treeFn(pinePts, 0.7, 0.6)); inst(pine, fol, pinePts, treeFn(pinePts, 0.7, 0.6));
+    inst(trunk, bark, pinePts, treeFn(pinePts, 0.7, 0.6)); inst(pine, fol, pinePts, treeFn(pinePts, 0.7, 0.6), true, 'pine');
     const bt = trunk.clone(); bt.scale(1.3, 1.25, 1.3);
-    inst(bt, bark, broadPts, treeFn(broadPts, 0.7, 0.5)); inst(broad, fol, broadPts, treeFn(broadPts, 0.7, 0.5));
+    inst(bt, bark, broadPts, treeFn(broadPts, 0.7, 0.5)); inst(broad, fol, broadPts, treeFn(broadPts, 0.7, 0.5), true, 'broad');
     // rocks / boulders
     const rockG = new THREE.DodecahedronGeometry(1, 1); jitter(rockG, 0.25, 77); rockG.scale(1, 0.62, 1);
     const rockM = new THREE.MeshStandardMaterial({ color: 0x8a857d, roughness: 0.9, flatShading: true, normalMap: groundNormal(), normalScale: new THREE.Vector2(1.5, 1.5) });
     const rockPts = place(380, 34, 12, (x, z) => slopeAt(x, z) > 0.35 || hash2(x * 10 | 0, z * 10 | 0, 5) > 0.75);
-    inst(rockG, rockM, rockPts, (x, z, i) => { const k = 0.25 + hash2(i, 1, 9) ** 3 * 1.6; p.set(x, heightAt(x, z) - k * 0.15, z); e.set(hash2(i, 2, 9), hash2(i, 3, 9) * 6.28, hash2(i, 4, 9) * 0.5); q.setFromEuler(e); s.set(k * (0.8 + hash2(i, 5, 9) * 0.6), k, k * (0.8 + hash2(i, 6, 9) * 0.6)); col.setHSL(0.08, 0.06 + hash2(i, 7, 9) * 0.08, 0.38 + hash2(i, 8, 9) * 0.2); });
+    inst(rockG, rockM, rockPts, (x, z, i) => { const k = 0.25 + hash2(i, 1, 9) ** 3 * 1.6; p.set(x, heightAt(x, z) - k * 0.15, z); e.set(hash2(i, 2, 9), hash2(i, 3, 9) * 6.28, hash2(i, 4, 9) * 0.5); q.setFromEuler(e); s.set(k * (0.8 + hash2(i, 5, 9) * 0.6), k, k * (0.8 + hash2(i, 6, 9) * 0.6)); col.setHSL(0.08, 0.06 + hash2(i, 7, 9) * 0.08, 0.38 + hash2(i, 8, 9) * 0.2); }, true, 'rock');
     // bushes
     const bushG = new THREE.IcosahedronGeometry(0.6, 1); jitter(bushG, 0.15, 33); bushG.scale(1, 0.7, 1);
     const bushPts = place(420, 32, 11, () => true);
-    inst(bushG, fol, bushPts, (x, z, i) => { const k = 0.6 + hash2(i, 1, 13) * 0.9; p.set(x, heightAt(x, z) + 0.15 * k, z); q.identity(); s.set(k, k, k); col.setHSL(0.22 + hash2(i, 2, 13) * 0.1, 0.4, 0.26 + hash2(i, 3, 13) * 0.1); });
+    inst(bushG, fol, bushPts, (x, z, i) => { const k = 0.6 + hash2(i, 1, 13) * 0.9; p.set(x, heightAt(x, z) + 0.15 * k, z); q.identity(); s.set(k, k, k); col.setHSL(0.22 + hash2(i, 2, 13) * 0.1, 0.4, 0.26 + hash2(i, 3, 13) * 0.1); }, true, 'bush');
     // grass tufts (alpha-tested crossed quads; no shadows for speed)
     const blade = new THREE.PlaneGeometry(1.1, 0.75); blade.translate(0, 0.37, 0);
     const b2 = blade.clone(); b2.rotateY(Math.PI / 2); const b3 = blade.clone(); b3.rotateY(Math.PI / 4);
     const tuft = merge([blade, b2, b3]);
     const grassM = new THREE.MeshStandardMaterial({ map: grassBladeTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 });
     const gPts = place(7000, 6, 7, (x, z) => { const h = heightAt(x, z); return h > -1.0 && h < 8 && slopeAt(x, z) < 0.6 && nearBase(x, z) > 27; });
-    this.grass = inst(tuft, grassM, gPts, (x, z, i) => { const k = 0.6 + hash2(i, 1, 17) * 0.8; p.set(x, heightAt(x, z) - 0.05, z); e.set(0, hash2(i, 2, 17) * 6.28, 0); q.setFromEuler(e); s.set(k, k * (0.7 + hash2(i, 3, 17) * 0.7), k); col.setHSL(0.36 + hash2(i, 4, 17) * 0.07, 0.3, 0.4 + hash2(i, 5, 17) * 0.14); }, false); // teal-mint to sit on the alien grass layer
+    this.grass = inst(tuft, grassM, gPts, (x, z, i) => { const k = 0.6 + hash2(i, 1, 17) * 0.8; p.set(x, heightAt(x, z) - 0.05, z); e.set(0, hash2(i, 2, 17) * 6.28, 0); q.setFromEuler(e); s.set(k, k * (0.7 + hash2(i, 3, 17) * 0.7), k); col.setHSL(0.36 + hash2(i, 4, 17) * 0.07, 0.3, 0.4 + hash2(i, 5, 17) * 0.14); }, false, 'grass'); // teal-mint to sit on the alien grass layer
   }
   addCrater(x, z, r, depth) {
     CRATERS.push({ x, z, r, depth });
