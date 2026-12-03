@@ -172,6 +172,7 @@ export async function preloadGLB(renderer, firstRaces = [], matchOnly = false) {
     GLB.tierSuffix = '_lq'; // LQ first on every tier; the in-match setQuality('High') upgrades the v2 turrets in the background
     try { EVENTS = (await (await fetch('assets/models/anim_events.json')).json()).units || {}; } catch (e) { EVENTS = {}; }
     GLB._merge = mergeGeometries; GLB._loader = loader; GLB.ok = true;
+    pump(); // a match may have queued every model before the loader existed (4 races = all 25 keys, so no later want() would pump): start them now
     const ess = ensureGLB(ESSENTIAL);
     if (firstRaces.length || matchOnly) prioritizeRaces(firstRaces, matchOnly);
     for (const k of Object.keys(DEFS)) want(k, false); // stream the rest
