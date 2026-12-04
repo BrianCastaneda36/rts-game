@@ -21,6 +21,10 @@
 <link rel="apple-touch-icon" href="icons/starfall-192.png">
 <title>Starfall - real-time strategy</title>
 <script>
+// v30: every dedicated Worker the page creates is tracked so the update reload can terminate all of them (KTX2/meshopt/decode pools included)
+(function () { var W = window.Worker; if (!W) return; var L = window.__sfWorkers = []; var T = function (u, o) { var w = new W(u, o); L.push(w); return w; }; T.prototype = W.prototype; try { window.Worker = T; } catch (e) {} })();
+</script>
+<script>
 // first-frame update backdrop: set a class before any stylesheet so this document can paint
 // without waiting for style.css (the new worker only precached index.html). A first visit has none of these flags.
 (function () { try {
@@ -58,9 +62,9 @@ html.sf-boot #sfBootStatus{display:block}
 #sfUpdating{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#6a6b7b;color:#e9f2f8;font:700 22px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;text-align:center}
 #sfUpdating[hidden]{display:none!important}
 </style>
-<meta name="sf-build" content="starfall-v29">
+<meta name="sf-build" content="starfall-v30">
 <script>
-window.__SF_BUILD = 'starfall-v29';
+window.__SF_BUILD = 'starfall-v30';
 window.__sfDismissBoot = function () {
   try {
     if (window.__sfHoldBoot) return;
@@ -155,7 +159,10 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
 // of the button (the overlay wins the hit test, so the button never sees the click). Record the same intent menu.js stashes (sf_autostart + options) first;
 // whichever document is still alive resumes the match: this one when main.js reaches its autostart check, the reloaded one after an update.
 (function () {
-  function btnAt(x, y) { var l = document.elementsFromPoint ? document.elementsFromPoint(x, y) : []; for (var i = 0; i < l.length; i++) { var b = l[i].closest && l[i].closest('#btnSP'); if (b) return b; } return null; }
+  function btnAt(x, y) { var l = document.elementsFromPoint ? document.elementsFromPoint(x, y) : []; for (var i = 0; i < l.length; i++) { var b = l[i].closest && l[i].closest('#btnSP'); if (b) return b; }
+    // v30: the boot shell paints the menu backdrop ~1.5-2.5 s before #btnSP turns visible/hit-testable; a click where the button sits (its layout box) counts
+    if (overlayUp()) { var s = document.getElementById('btnSP'); if (s) { var r = s.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return s; } }
+    return null; }
   function overlayUp() { var u = document.getElementById('sfUpdating'), b = document.getElementById('sfBoot'); return !!((u && !u.hidden) || (document.documentElement.classList.contains('sf-boot') && b && !b.classList.contains('sfBoot-out'))); }
   addEventListener('click', function (e) { try {
     if (window.__sfIntentSP) return;

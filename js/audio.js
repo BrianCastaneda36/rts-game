@@ -147,6 +147,7 @@ class AudioManager {
   // ---------- music: gapless looping buffers, crossfaded ----------
   async music(name, fade = 2.5) {
     this.wantMusic = name; if (!this.ctx) return;
+    if (window.__sfGate && window.__sfGate.active) { await window.__sfGate.wait(); if (this.wantMusic !== name) return; } // v30: the music stream is a SW-routed fetch
     if (this.cur && this.cur.name === name) return;
     const old = this.cur; this.cur = { name };
     if (old && old.src) this.fadeOut(old, fade);
@@ -169,7 +170,7 @@ class AudioManager {
   startGameMusic() { this.inGame = true; this.lastCombat = -1e9; this.music('calm'); }
   async loadFile(f) {
     if (this.buf[f]) return this.buf[f];
-    if (!this.loading[f]) this.loading[f] = fetch(BASE + f + this.ext).then(r => { if (!r.ok) throw new Error(r.status + ' ' + f); return r.arrayBuffer(); })
+    if (!this.loading[f]) this.loading[f] = (window.__sfGate ? window.__sfGate.wait() : Promise.resolve()).then(() => fetch(BASE + f + this.ext)).then(r => { if (!r.ok) throw new Error(r.status + ' ' + f); return r.arrayBuffer(); })
       .then(ab => new Promise((res, rej) => this.ctx.decodeAudioData(ab, res, rej))).then(b => (this.buf[f] = b))
       .catch(e => { console.warn('[audio] load failed', f, e); });
     return this.loading[f];

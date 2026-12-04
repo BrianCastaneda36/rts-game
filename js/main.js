@@ -17,6 +17,28 @@ function bootLog(msg, frac) {
     if (lab) lab.textContent = msg;
   }
 }
+// v30: SW update request gate. When the new worker calls skipWaiting, Chromium stops the old (still controlling) worker to activate it.
+// Any page fetch or postMessage routed to the old worker in that 5-15 ms window restarts it and the activation is dropped until the
+// old worker's 30 s idle stop. So from updatefound (or a waiting worker) until controllerchange, nothing on the page starts SW-routed
+// work: loaders await __sfGate.wait() (queued, not dropped). Released on controllerchange, on the new worker going redundant/erroring,
+// or after a 4 s cap (then everything queued continues and the page just runs the old build until the claim).
+const sfGate = window.__sfGate = (() => {
+  let on = false, waiters = [], timer = null, since = 0;
+  const g = {
+    log: [],
+    get active() { return on; },
+    engage(why, capMs = 4000) {
+      if (on) return; on = true; since = performance.now(); g.log.push(['on', why, Math.round(since)]);
+      timer = setTimeout(() => g.release('cap'), capMs);
+    },
+    release(why) {
+      if (!on) return; on = false; clearTimeout(timer); g.log.push(['off', why, Math.round(performance.now() - since)]);
+      const w = waiters; waiters = []; for (const f of w) { try { f(); } catch (e) {} }
+    },
+    wait() { return on ? new Promise(r => waiters.push(r)) : Promise.resolve(); },
+  };
+  return g;
+})();
 const RNAME = { BlueAvian: 'Blue Avian', Reptilian: 'Reptilian', Nordic: 'Nordic', Mantis: 'Mantis' };
 
 async function boot() {
@@ -28,6 +50,7 @@ async function boot() {
   let _startP = null;
   const startGame = opts => { if (_startP) return _startP; _startP = startGameOnce(opts).catch(e => { _startP = null; throw e; }); return _startP; };
   const startGameOnce = async (opts) => {
+    await sfGate.wait(); // v30: capped; ensureFresh decides about the update below
     const ls = document.getElementById('loadScreen'); if (ls) ls.hidden = false; const _up = document.getElementById('sfUpdating'); if (_up) _up.hidden = true; document.documentElement.classList.remove('sf-boot'); try { if (window.__sfDismissBoot) window.__sfDismissBoot(); } catch (e) {}
     bootLog('Starting match…', 0.05);
     const races = [...new Set(opts.slots.map(s => s.race).filter(r => RNAME[r]))];
@@ -99,9 +122,10 @@ async function boot() {
   bootLog('Loading 3D engine…', 0.08);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const hadSW = !!navigator.serviceWorker.controller;
-    const pingSkip = w => { if (w) w.postMessage({ type: 'SKIP_WAITING' }); };
+    const pingSkip = w => { if (w && !w.__sfSkipSent && w !== navigator.serviceWorker.controller) { w.__sfSkipSent = true; try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {} } }; // ONE message per incoming worker (it also skips on its own); never the old worker
     const askVersion = sw => new Promise(resolve => {
       if (!sw) return resolve(null);
+      if (sfGate.active && sw === navigator.serviceWorker.controller) return resolve(null); // no message to the old worker during the activation window
       const ch = new MessageChannel();
       const t = setTimeout(() => resolve(null), 800);
       ch.port1.onmessage = e => { clearTimeout(t); resolve(e.data && e.data.version || null); };
@@ -118,6 +142,7 @@ async function boot() {
       try { if (world.menu3d && world.menu3d.dispose) world.menu3d.dispose(); } catch (e) {}
       try { if (window.GLB && window.GLB.halt) window.GLB.halt(); } catch (e) {} // empties the model queue, stops the KTX2/meshopt workers
       try { audio.quiet(); } catch (e) {}
+      try { for (const w of window.__sfWorkers || []) w.terminate(); } catch (e) {} // v30: every tracked worker, not only the GLB loader's pools
       try { for (const m of document.querySelectorAll('video,audio')) { m.pause(); m.removeAttribute('src'); m.load(); } } catch (e) {} // also ends in-flight media streams
       try { window.requestAnimationFrame = () => 0; } catch (e) {} // every self-re-arming rAF loop (HUD, menu, cutscene, portraits) ends after its current callback
       try {
@@ -146,7 +171,12 @@ async function boot() {
       sessionStorage.setItem('sf_reloaded', '1'); sessionStorage.setItem('sf_updating', '1');
       quietPage();
       showUpdating();
-      setTimeout(() => location.replace(location.href), 0); // next task: the context release and media teardown above are queued before the navigation
+      // v30: navigate only once the new controller is 'activated'. controllerchange fires while it is still 'activating'; a navigation sent then sits
+      // unpainted (workerStart 0.7-1.0 s) until activation completes. Waiting here keeps the painted Updating overlay up instead of a blank page.
+      let navd = false; const nav = () => { if (navd) return; navd = true; location.replace(location.href); };
+      const c = navigator.serviceWorker.controller;
+      if (c && c.state === 'activating') { c.addEventListener('statechange', () => { if (c.state !== 'activating') nav(); }); setTimeout(nav, 1500); }
+      else setTimeout(nav, 0); // next task: the context release and media teardown above are queued before the navigation
     };
     const watch = r => {
       if (!r || !hadSW) return; // a first visit's installing worker is not an update: never overlay, never abort, never reload
@@ -164,8 +194,7 @@ async function boot() {
         // already on this build (controller version matches): never flash Updating… again, even if update() briefly
         // reports a same-version installing worker. A real update has an incoming worker whose version differs.
         (async () => {
-          const ctrl = await askVersion(navigator.serviceWorker.controller);
-          if (onThisBuild(ctrl)) {
+          { // this page was served by the controlling worker, so its build is the page's own __SF_BUILD (no message to the old worker here)
             const inc = r.waiting || r.installing;
             if (!inc) { clearUpdatingFlag(); return; }
             const iv = await askVersion(inc);
@@ -175,26 +204,36 @@ async function boot() {
           apply();
         })();
       };
-      const arm = w => {
-        if (!w || w.__sfArmed) return; w.__sfArmed = true; pingSkip(w);
-        w.addEventListener('statechange', () => { pingSkip(w); if (w.state === 'installed' || w.state === 'waiting') yieldToUpdate(); });
+      let nudges = 0;
+      const nudge = () => { // the old worker went idle while the page was busy and Chromium dropped the activation: one tiny SW-routed request, issued while
+        // the page is otherwise quiet, gives the old worker a work -> no-work transition, which re-triggers the activation attempt
+        if (!sfGate.active || !r.waiting || nudges >= 3) return; nudges++;
+        fetch('sw-nudge.txt?n=' + Date.now(), { cache: 'no-store' }).catch(() => {}).finally(() => setTimeout(nudge, 1000));
       };
-      arm(r.installing); arm(r.waiting); pingSkip(r.waiting); pingSkip(r.installing);
-      r.addEventListener('updatefound', () => { arm(r.installing); yieldToUpdate(); });
+      const gateOn = why => { if (!world.matchStarted && !window.game && !document.body.classList.contains('ingame')) sfGate.engage(why); };
+      const arm = w => {
+        if (!w || w.__sfArmed) return; w.__sfArmed = true;
+        w.addEventListener('statechange', () => {
+          if (w.state === 'redundant') { sfGate.release('redundant'); return; } // failed install / replaced: run the old build, never stay frozen
+          if (w.state === 'installed') { pingSkip(w); setTimeout(nudge, 700); yieldToUpdate(); }
+        });
+      };
+      if (r.installing || r.waiting) gateOn(r.waiting ? 'waiting' : 'installing');
+      arm(r.installing); arm(r.waiting); pingSkip(r.waiting);
+      if (r.waiting) setTimeout(nudge, 300);
+      r.addEventListener('updatefound', () => { gateOn('updatefound'); arm(r.installing); yieldToUpdate(); });
       if (r.waiting || r.installing) yieldToUpdate();
     };
     const cap = ms => new Promise(r => setTimeout(r, ms));
     const within = (p, ms, dflt = null) => Promise.race([Promise.resolve(p).catch(() => dflt), cap(ms).then(() => dflt)]); // nothing below may wait without a limit
     // only an update (there was already a controlling worker) reloads; a first visit's claim must not, even if a click already stashed sf_autostart
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) reloadOnce(); });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { sfGate.release('controllerchange'); if (hadSW) reloadOnce(); });
     navigator.serviceWorker.register('sw.js').then(r => {
       if (!r) return;
       if (!hadSW) return; // first visit: let the new worker install in the background; do not watch it as an update
       askVersion(navigator.serviceWorker.controller).then(ver => { if (onThisBuild(ver)) clearUpdatingFlag(); });
       r.update().catch(() => {});
       watch(r);
-      const poke = () => { pingSkip(r.waiting); pingSkip(r.installing); };
-      const id = setInterval(poke, 200); setTimeout(() => clearInterval(id), 15000); poke();
     }).catch(e => console.warn('SW registration failed', e));
     // Settles once we know whether an update is about to land. A landing update ends in a reload, so the 3D menu scene (a multi-second
     // main-thread task that also starves controllerchange, the reload, and clicks) and the cutscene prefetch (which shares the link with
@@ -227,7 +266,7 @@ async function boot() {
       if (!stale) return false;
       if (sessionStorage.getItem('sf_reloaded') === '1') return false; // already reloaded once this session: don't loop
       showUpdating();
-      if (r) { pingSkip(r.waiting); pingSkip(r.installing); pingSkip(navigator.serviceWorker.controller); r.update && r.update().catch(() => {}); }
+      if (r) { pingSkip(r.waiting); pingSkip(r.installing); r.update && r.update().catch(() => {}); }
       let claimed = false;
       // a worker already sitting in waiting often never claims (v22: ~22%). Give it ~3 s, then start on this build; never loop.
       const waitMs = (r && r.waiting) ? 3000 : 12000;
@@ -255,6 +294,7 @@ async function boot() {
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     if (window.__sfReloading) return { renderer: null, name: '' };
     bootLog('Downloading three.js…', 0.12);
+    await sfGate.wait(); // v30: queued while an update activates (capped)
     const THREE = await import('three');
     if (window.__sfReloading) return { renderer: null, name: '' };
     setTHREE(THREE);
@@ -298,6 +338,7 @@ async function boot() {
   world.renderer = renderer; world.name = name; window.__rendererName = name;
 
   bootLog('Loading models…', 0.55);
+  await sfGate.wait();
   const { preloadGLB, GLB, prioritizeRaces, onGLBProgress } = await import('./glb.js');
   window.GLB = GLB;
   world.prioritize = prioritizeRaces;
@@ -305,7 +346,7 @@ async function boot() {
   onGLBProgress((d, n) => { const ls = document.getElementById('loadScreen'); if (!document.body.classList.contains('ingame') && world.glbSettled && (!ls || ls.hidden)) bootLog(`Streaming models ${d}/${n}`, 0.6 + 0.4 * d / n); });
   // Resolve the same promise startGame already awaits — never replace it with a later one, or an early click can see the stale initial promise and spawn the match before the KTX2 loader exists.
   // glbReady = loaders + essentials only; every other model streams in the background (GLB.allReady).
-  world.terrainBake = import('./terrain.js').then(m => m.preloadTerrainBake()).catch(() => null); // pre-baked terrain textures (750 KB) instead of a 1-5 s JS bake at match start
+  world.terrainBake = sfGate.wait().then(() => import('./terrain.js')).then(m => m.preloadTerrainBake()).catch(() => null); // pre-baked terrain textures (750 KB) instead of a 1-5 s JS bake at match start
   // no timeout: on a slow link the match waits on the load screen with real progress instead of starting without models
   preloadGLB(renderer, first, !!world.matchStarted, world.ownRace).then(v => { world.glbSettled = true; settleGlb(v); }, () => { world.glbSettled = true; settleGlb(false); });
   world.glbReady.then(() => bootLog('Models streaming', 0.6));
@@ -318,12 +359,12 @@ async function boot() {
     if (!navigator.serviceWorker || !navigator.serviceWorker.controller || world.matchStarted || !window.caches) return;
     const ac = world.mp4Prefetch || (world.mp4Prefetch = new AbortController());
     for (const f of files) {
-      if (world.matchStarted || ac.signal.aborted) break; const u = 'assets/cutscenes/' + f;
+      await sfGate.wait(); if (world.matchStarted || ac.signal.aborted) break; const u = 'assets/cutscenes/' + f;
       try { if (await caches.match(new URL(u, location.href).pathname)) continue; await (await fetch(u, { signal: ac.signal })).arrayBuffer(); } catch (e) { break; }
     }
   };
   const raceClip = () => { const sel = document.getElementById('raceSel'), R = sel && RACES[sel.value]; return R && R.clip ? [R.clip] : []; };
-  world.glbReady.then(() => GLB.allReady).then(() => window.__sfUpdateSettled).then(() => new Promise(r => setTimeout(r, 1500))).then(() => {
+  world.glbReady.then(() => GLB.allReady).then(() => window.__sfUpdateSettled).then(() => new Promise(r => setTimeout(r, 1500))).then(() => sfGate.wait()).then(() => {
     try { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ type: 'WARM' }); } catch (e) {} // fill the rest of the shell cache now that the menu is idle
     mp4Fetch([INTRO.file, ...raceClip()]);
     const sel = document.getElementById('raceSel'); if (sel) sel.addEventListener('change', () => mp4Fetch(raceClip())); // a newly picked race's intro
@@ -332,12 +373,12 @@ async function boot() {
   // The 3D menu scene (terrain + props) is a 4-5 s main-thread task: build it only after every model has streamed and the
   // thread is idle, and never once a match has been started (the hero image stays until then).
   if (!/[?&]menu3d=0\b/.test(location.search)) {
-    world.glbReady.then(() => GLB.allReady).then(() => window.__sfUpdateSettled).then(() => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 3000 }) : setTimeout(r, 200))).then(async () => {
+    world.glbReady.then(() => GLB.allReady).then(() => window.__sfUpdateSettled).then(() => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 3000 }) : setTimeout(r, 200))).then(() => sfGate.wait()).then(async () => {
       if (world.matchStarted || window.__sfStarting || window.__sfReloading) return; // a click or an update reload is in flight: no multi-second scene build now
       bootLog('Preparing the 3D scene…', 0.99);
       // Use pre-baked detail normals only if they are already in irondom-assets-v1. Never wait on a download here.
       try { const tx = await import('./textures.js'); await tx.preloadDetailNormals(); } catch (e) {}
-      const { MenuScene } = await import('./menu3d.js');
+      await sfGate.wait(); const { MenuScene } = await import('./menu3d.js');
       if (world.matchStarted || window.__sfStarting || window.__sfReloading) return; // a click or an update reload is in flight: no multi-second scene build now
       world.menu3d = window.__m3 = new MenuScene(renderer, world.glbReady);
       if (!document.body.classList.contains('ingame')) bootLog('Ready', 1);

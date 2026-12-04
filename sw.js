@@ -9,12 +9,12 @@
 //    re-downloads only the shell. ASSETS must be bumped whenever a file under assets/ is replaced in place under the same
 //    name (or give the new file a new name / ?v= query). Cutscene MP4s: the page prefetches the opening + chosen race clip in full into ASSETS; the SW then answers the video's range requests from that copy (206 slices); anything not cached and every other range request goes to the network.
 //  - versioned CDN libraries (three.js@0.170.0, PeerJS): cache-first in ASSETS (immutable URLs)
-const CACHE = 'starfall-v29';
+const CACHE = 'starfall-v30';
 const ASSETS = 'irondom-assets-v1'; // bump when any assets/ file changes in place
 const SHELL = ['./', './index.html', './style.css', './css/hud.css', './css/hud-motion.css', './css/menu.css', './manifest.json', './icons/starfall-32.png', './icons/starfall-192.png', './icons/starfall-512.png',
   './assets/fonts/Rajdhani-SemiBold.woff2', './assets/fonts/Rajdhani-Bold.woff2', './assets/fonts/Orbitron-VariableFont_wght.woff2', './assets/fonts/Exo2-VariableFont_wght.woff2', './assets/sfx/manifest.json',
   './js/main.js', './js/T.js', './js/game.js', './js/fog.js', './js/terrain.js', './js/models.js', './js/defs.js', './js/ui.js', './js/fx.js', './js/geom.js',
-  './js/textures.js', './js/profile.js', './js/menu.js', './js/menu3d.js', './js/cutscene.js', './js/audio.js', './js/races.js', './js/glb.js', './js/path.js', './js/defense.js', './js/post.js', './js/anim.js', './js/hud-motion.js', './js/splat.js', './js/fordArt.js', './js/net.js', './js/touch.js', './js/disasters.js', './js/portraits.js',
+  './js/textures.js', './js/profile.js', './js/menu.js', './js/menu3d.js', './js/gpupace.js', './js/cutscene.js', './js/audio.js', './js/races.js', './js/glb.js', './js/path.js', './js/defense.js', './js/post.js', './js/anim.js', './js/hud-motion.js', './js/splat.js', './js/fordArt.js', './js/net.js', './js/touch.js', './js/disasters.js', './js/portraits.js',
   './js/ai/brain.js', './js/ai/commander.js', './js/ai/personality.js'];
 const SHELL_SET = new Set(SHELL.map(u => new URL(u, self.location).pathname));
 const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]); // no cache operation may hold a response for more than ms
@@ -81,6 +81,7 @@ self.addEventListener('fetch', e => {
   if (req.headers.has('range')) return; // other range requests go straight to the network
   if (url.hostname === 'cdn.jsdelivr.net') { e.respondWith(cacheFirst(req, ASSETS)); return; }
   if (url.origin !== location.origin) return;
+  if (url.pathname.endsWith('/sw-nudge.txt')) { e.respondWith(new Response('ok', { headers: { 'Cache-Control': 'no-store' } })); return; } // v30: the page's activation nudge, answered without network or cache
   if (req.mode === 'navigate') { // the page comes from the SAME cache as its JS/CSS, so one visit never mixes two builds
     // Serve INDEX immediately. Do not dropOld() here: deleting the previous shell on the SW thread was delaying
     // this navigation's response (the unpainted 1.3–1.7 s gap). Old caches go after the new document has painted.

@@ -130,6 +130,7 @@ function want(k, front) {
   if (front) QUEUE.unshift(job); else QUEUE.push(job); GLB.total++; pump(); return p;
 }
 function pump() {
+  if (window.__sfGate && window.__sfGate.active) { if (!GLB._gw) { GLB._gw = true; window.__sfGate.wait().then(() => { GLB._gw = false; pump(); }); } return; } // v30: no SW-routed model fetch while an update is activating (queued, resumed on release)
   while (active < CONC && QUEUE.length && GLB._loader) {
     const ji = GLB.hold ? QUEUE.findIndex(j => GLB.hold.has(j.k)) : 0; if (ji < 0) break; // in a match: other races' models stay queued
     const j = QUEUE.splice(ji, 1)[0]; active++;

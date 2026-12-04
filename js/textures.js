@@ -122,6 +122,7 @@ function noteSource(src) {
 export function preloadDetailNormals() {
   if (_nLoad) return _nLoad;
   _nLoad = (async () => {
+    if (window.__sfGate) await window.__sfGate.wait();
     try {
       if (C.gN && C.wN) { noteSource({ source: 'already', cacheHit: true }); return true; }
       const gPref = DETAIL_NORMAL_FORMAT.ground_normal, wPref = DETAIL_NORMAL_FORMAT.water_normal;
@@ -157,6 +158,7 @@ export function preloadDetailNormals() {
 export function prefetchDetailNormals() {
   if (_nPrefetch) return _nPrefetch;
   _nPrefetch = (async () => {
+    if (window.__sfGate) await window.__sfGate.wait(); // v30: no SW-routed fetch while an update activates
     const files = ['ground_normal', 'water_normal'].map(n => NBASE + n + '.' + DETAIL_NORMAL_FORMAT[n]);
     await Promise.all(files.map(async rel => {
       if (await matchAssetCache(rel)) return;

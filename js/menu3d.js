@@ -5,6 +5,7 @@ import { THREE, warmShaders } from './T.js';
 import { Terrain, heightAt } from './terrain.js';
 import { skyEnv } from './textures.js';
 import { GLB, glbMesh } from './glb.js';
+import { gpuPacer } from './gpupace.js';
 const ORBIT = 0.5 * Math.PI / 180; // rad/s (spec: 0.5°/s)
 export class MenuScene {
   constructor(renderer, glbReady) {
@@ -86,12 +87,15 @@ export class MenuScene {
     if (this.mixers && !this.reduce) for (const m of this.mixers) m.update(dt);
     const a = 0.9 + this.t * ORBIT, R = this.dist || 46, c = this.C;
     this.cam.position.set(c.x + Math.cos(a) * R, c.y + R * 0.43, c.z + Math.sin(a) * R); this.cam.lookAt(c.x, c.y + 3, c.z);
-    this.r.render(this.scene, this.cam);
+    if (!this.pace) this.pace = gpuPacer(this.r);
+    if (this.frames >= 2 && !this.pace.ready()) return; // v30: GPU still behind; skip instead of queueing (keeps quiet/loseContext and a click's first match frame cheap)
+    this.r.render(this.scene, this.cam); this.pace.mark();
     if (++this.frames === 2) document.body.classList.add('menu3d-live'); // hero image fallback fades out after a real frame
   }
   dispose() {
     if (!this.alive) return; this.alive = false; this.r.setAnimationLoop(null); removeEventListener('resize', this.onResize);
     document.body.classList.remove('menu3d-live');
+    if (this.pace) this.pace.drop();
     this.terrain.mesh.geometry.dispose(); this.scene.clear();
   }
 }
