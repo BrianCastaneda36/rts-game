@@ -45,6 +45,7 @@ async function boot() {
     if (world.menu3d) { world.menu3d.dispose(); world.menu3d = null; }
     if (!world.glbSettled) bootLog('Loading ' + races.map(r => RNAME[r]).join(' + ') + ' essentials…', 0.45);
     await world.glbReady; if (window.GLB && GLB.ownReady) await Promise.race([GLB.ownReady, new Promise(r => setTimeout(r, 20000))]); // gate on essentials + the player's own race; the AI races' models stream in during the match
+    try { const tx = await import('./textures.js'); await tx.preloadDetailNormals(); } catch (e) {} // retry now that the KTX2 loader exists; a miss still does not swap
     if (world.terrainBake) { bootLog('Loading the battlefield textures…', 0.62); await world.terrainBake; }
     bootLog('Building the battlefield…', 0.7);
     await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); // paint the stage name before the heavy constructor

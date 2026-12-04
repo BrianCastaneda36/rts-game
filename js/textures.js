@@ -77,17 +77,11 @@ function formatOrder(preferred) {
   const rest = preferred === 'ktx2' ? FALLBACKS : preferred === 'webp' ? ['png', 'ktx2'] : ['webp', 'ktx2'];
   return [preferred, ...rest.filter(x => x !== preferred)];
 }
-async function pickCachedExt(name, preferred) {
-  for (const ext of formatOrder(preferred)) {
-    if (await matchAssetCache(NBASE + name + '.' + ext)) return ext;
-  }
-  return null;
-}
-async function textureFromCache(rel, ext, rep) {
+// Decode a cached body. For KTX2, `loader` must already be ready — do not wait here.
+async function textureFromCache(rel, ext, rep, loader) {
   const hit = await matchAssetCache(rel);
   if (!hit) return null;
   if (ext === 'ktx2') {
-    const loader = await ktx2LoaderReady(1500);
     if (!loader) return null;
     const buf = await hit.arrayBuffer();
     if (typeof loader.parse === 'function') {
@@ -107,6 +101,20 @@ async function textureFromCache(rel, ext, rep) {
   try { return applyDetailNormal(await new THREE.TextureLoader().loadAsync(obj), rep, true); }
   finally { URL.revokeObjectURL(obj); }
 }
+// One map: prefer KTX2 only if the loader is already in hand; else cached PNG/WebP; else null (JS generator).
+async function loadCachedNormal(name, key, preferred, rep, loader) {
+  if (C[key]) return C[key];
+  const order = formatOrder(preferred).filter(ext => ext !== 'ktx2' || loader);
+  for (const ext of order) {
+    const rel = NBASE + name + '.' + ext;
+    if (!(await matchAssetCache(rel))) continue;
+    try {
+      const tex = await textureFromCache(rel, ext, rep, loader);
+      if (tex) { if (!C[key]) C[key] = tex; return C[key]; }
+    } catch (e) {}
+  }
+  return C[key] || null;
+}
 function noteSource(src) {
   try { window.__sfDetailNormals = Object.assign(window.__sfDetailNormals || {}, src); } catch (e) {}
 }
@@ -117,20 +125,29 @@ export function preloadDetailNormals() {
     try {
       if (C.gN && C.wN) { noteSource({ source: 'already', cacheHit: true }); return true; }
       const gPref = DETAIL_NORMAL_FORMAT.ground_normal, wPref = DETAIL_NORMAL_FORMAT.water_normal;
-      const gExt = await pickCachedExt('ground_normal', gPref);
-      const wExt = await pickCachedExt('water_normal', wPref);
-      if (!gExt || !wExt) { noteSource({ source: 'generated', cacheHit: false, gExt, wExt }); return false; }
-      const g = C.gN || await textureFromCache(NBASE + 'ground_normal.' + gExt, gExt, 40);
-      const w = C.wN || await textureFromCache(NBASE + 'water_normal.' + wExt, wExt, 14);
-      if (g && !C.gN) C.gN = g;
-      if (w && !C.wN) C.wN = w;
+      // A late KTX2 loader is not worth a long stall: 150 ms cap, then cached PNG/WebP or the JS generator.
+      const wantKtx = gPref === 'ktx2' || wPref === 'ktx2';
+      const loader = wantKtx ? await ktx2LoaderReady(150) : null;
+      const g = await loadCachedNormal('ground_normal', 'gN', gPref, 40, loader);
+      const w = await loadCachedNormal('water_normal', 'wN', wPref, 14, loader);
       const ok = !!(C.gN && C.wN);
-      noteSource({ source: ok ? ('cache-' + gExt + '/' + wExt) : 'generated', cacheHit: ok, gExt, wExt });
+      const extOf = tex => {
+        if (!tex) return null;
+        if (tex.generateMipmaps === false && (tex.isCompressedTexture || tex.isCompressedArrayTexture)) return 'ktx2';
+        if (tex.isCanvasTexture) return null;
+        return 'png/webp';
+      };
+      const gUsed = extOf(C.gN), wUsed = extOf(C.wN);
+      noteSource({ source: ok ? ('cache-' + gUsed + '/' + wUsed) : 'generated', cacheHit: ok, gExt: gUsed, wExt: wUsed, ktx2Loader: !!loader });
       return ok;
     } catch (e) {
       console.warn('[textures] cached detail normals unavailable, will generate in JS', e && e.message);
       noteSource({ source: 'generated', cacheHit: false, err: String(e && e.message || e) });
       return false;
+    } finally {
+      // If nothing was bound, allow a later call (after the KTX2 loader exists) to try again.
+      // Once C.gN / C.wN is set, later calls hit the cache at the top and never swap.
+      if (!(C.gN && C.wN)) _nLoad = null;
     }
   })();
   return _nLoad;
