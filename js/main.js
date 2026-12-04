@@ -55,19 +55,15 @@ async function boot() {
     try { sessionStorage.removeItem('sf_autostart'); sessionStorage.removeItem('sf_autoopts'); } catch (e) {}
     bootLog('Compiling shaders…', 0.9);
     const { Touch } = await import('./touch.js'); game.touch = new Touch(game);
-    // Await compile behind the already-painted loading screen. One 4 s budget covers waiting
-    // for the post pipeline and compileAsync; a timeout or throw falls through to normal rendering.
-    // Must not touch the update-reload path (sf-boot was already cleared at the start of startGame).
-    const budget = 4000, t0 = performance.now();
+    // Start the loop immediately (v24). Do not await compileAsync: on WebGL without
+    // KHR_parallel_shader_compile it is a synchronous compile of every material and a
+    // 4 s cap cannot interrupt it (the 7–9 s click-at-5 s hang). The first render
+    // compiles only what that frame needs, behind the load screen if the pipeline is still coming up.
     try { performance.mark('sf:match-warm-start'); } catch (e) {}
-    while (game.pipePending && (performance.now() - t0) < budget) await new Promise(r => setTimeout(r, 20));
-    const left = Math.max(0, budget - (performance.now() - t0));
-    try {
-      if (game._shaderWarm) await Promise.race([game._shaderWarm, new Promise(r => setTimeout(r, left))]);
-      else await warmShaders(renderer, game.scene, game.camera, left);
-    } catch (e) { /* first frames compile instead */ }
-    try { performance.mark('sf:match-warm-end'); performance.measure('sf:match-warm', 'sf:match-warm-start', 'sf:match-warm-end'); } catch (e) {}
     renderer.setAnimationLoop(() => game.frame());
+    // Remaining programs: fire-and-forget, and only when compileAsync is actually async.
+    try { if (!game._shaderWarm) game._shaderWarm = warmShaders(renderer, game.scene, game.camera); } catch (e) {}
+    try { performance.mark('sf:match-warm-end'); performance.measure('sf:match-warm', 'sf:match-warm-start', 'sf:match-warm-end'); } catch (e) {}
     const done = () => { if (ls) ls.hidden = true; bootLog('Ready', 1); };
     setTimeout(() => { if (window.GLB && GLB.releaseHold) GLB.releaseHold(); audio.preloadGame(); }, 0); // the first frame is queued: the rest of the match's models and the combat sounds may stream now
     (function wait() { if (!game.pipePending) done(); else setTimeout(wait, 50); })();
@@ -318,6 +314,8 @@ async function boot() {
     world.glbReady.then(() => GLB.allReady).then(() => window.__sfUpdateSettled).then(() => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 3000 }) : setTimeout(r, 200))).then(async () => {
       if (world.matchStarted || window.__sfStarting || window.__sfReloading) return; // a click or an update reload is in flight: no multi-second scene build now
       bootLog('Preparing the 3D scene…', 0.99);
+      // Use pre-baked detail normals only if they are already in irondom-assets-v1. Never wait on a download here.
+      try { const tx = await import('./textures.js'); await tx.preloadDetailNormals(); } catch (e) {}
       const { MenuScene } = await import('./menu3d.js');
       if (world.matchStarted || window.__sfStarting || window.__sfReloading) return; // a click or an update reload is in flight: no multi-second scene build now
       world.menu3d = window.__m3 = new MenuScene(renderer, world.glbReady);

@@ -1,5 +1,5 @@
 import { THREE } from './T.js';
-import { groundNormal, waterNormal, barkTex, foliageTex, grassBladeTex, hash2 } from './textures.js';
+import { groundNormal, waterNormal, barkTex, foliageTex, grassBladeTex, hash2, preloadDetailNormals } from './textures.js';
 import { merge } from './geom.js';
 export const MAP = 200, HALF = 100;
 export const BASES = [{ x: -60, z: 60 }, { x: 60, z: -60 }, { x: 60, z: 60 }, { x: -60, z: -60 }];
@@ -73,10 +73,13 @@ const nearOre = (x, z) => Math.min(...ORE_FIELDS.map(o => Math.hypot(x - o.x, z 
 // /workspace/qa/loadspeed/prebake.py after changing heightAt/bakeAlbedo/BASES/ORE_FIELDS). The JS bake (4.6 s on SwiftShader) is the fallback, or ?bake=1.
 let PREBAKED = null;
 export function preloadTerrainBake() {
-  if (PREBAKED || /[?&]bake=1\b/.test(location.search)) return Promise.resolve(PREBAKED);
+  // Cache-only normal-map check (no network). A miss leaves the JS generator in place.
+  const normals = preloadDetailNormals().catch(() => false);
+  if (PREBAKED) return normals.then(() => PREBAKED);
+  if (/[?&]bake=1\b/.test(location.search)) return normals.then(() => null);
   const base = 'assets/terrain/', mask = f => new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).loadAsync(base + f).then(bm => {
     const x = new THREE.Texture(bm); x.flipY = false; x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.needsUpdate = true; return x; });
-  return Promise.all([new THREE.TextureLoader().loadAsync(base + 'baked_albedo_2048.webp'), mask('baked_splat_512.png'), mask('baked_macro_512.png')]).then(([t, spl, mac]) => {
+  return Promise.all([new THREE.TextureLoader().loadAsync(base + 'baked_albedo_2048.webp'), mask('baked_splat_512.png'), mask('baked_macro_512.png'), normals]).then(([t, spl, mac]) => {
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
     t.userData.splat = spl; t.userData.macro = mac; return (PREBAKED = t);
   }).catch(e => { console.warn('[terrain] pre-baked albedo unavailable, baking in JS', e && e.message); return null; });

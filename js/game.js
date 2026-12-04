@@ -1,4 +1,4 @@
-import { THREE, warmShaders } from './T.js';
+import { THREE, warmShaders, canCompileAsync } from './T.js';
 import { Nav, N as NAV_N } from './path.js';
 import { Terrain, heightAt, rayGround, BASES, ORE_FIELDS, fordSlow } from './terrain.js';
 import { FordArt } from './fordArt.js';
@@ -828,14 +828,20 @@ export class Game {
     this.applyTerrainTier();
     if (this.fordArt) this.fordArt.setQuality(q);
     this.resize();
-    // Silent first call (pipeline just became ready): start compileAsync so startGame can await it
-    // behind the loading screen. A later quality change warms in the background.
-    const warm = async () => {
-      await warmShaders(this.renderer, this.scene, this.camera);
-      try { for (let i = 0; i < 2; i++) (this.pipe ? this.pipe.render() : this.renderer.render(this.scene, this.camera)); } catch (e) { /* shader warmup; measure starts clean */ }
+    // First (silent) call: the animation loop is already running. Compile only what the
+    // current view needs with one render, behind the load screen if it is still up. Do not
+    // compile every material in the scene (v25's compileAsync did that synchronously on
+    // SwiftShader and stalled frame 1 by 7–9 s after a 5 s click). Remaining programs
+    // warm in the background only when compileAsync is actually async. A later quality
+    // change does the same without blocking. HQ model swap waits until after this.
+    const warm = () => {
+      try { (this.pipe ? this.pipe.render() : this.renderer.render(this.scene, this.camera)); } catch (e) {}
+      if (canCompileAsync(this.renderer)) return warmShaders(this.renderer, this.scene, this.camera);
+      return Promise.resolve(false);
     };
     if (silent) this._shaderWarm = warm(); else void warm();
-    import('./glb.js').then(m => m.setGLBTier(q)).then(keys => keys && keys.length && this.swapDefenseModels(keys)).catch(e => console.warn('[glb] tier swap', e)); // v2 turrets: _hq on High, _lq otherwise (live)
+    const tier = () => import('./glb.js').then(m => m.setGLBTier(q)).then(keys => keys && keys.length && this.swapDefenseModels(keys)).catch(e => console.warn('[glb] tier swap', e));
+    if (silent) setTimeout(tier, 0); else tier();
     if (!silent) { try { localStorage.setItem('irondom_quality', q); } catch (e) { /* ignore */ } this.ui.flash && this.ui.flash(`Quality: ${q}`); }
   }
   // a race model streamed in after the match started: units trained before it get the GLB body now (same root object, so

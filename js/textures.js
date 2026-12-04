@@ -38,6 +38,117 @@ export function groundNormal() {
 export function waterNormal() {
   return heightCanvasTex('wN', 256, (i, j) => tfbm(i / 32, j / 32, 8, 4, 11) * 0.6 + 0.4 * (0.5 + 0.5 * Math.sin((i + tfbm(i / 20, j / 20, 13, 2, 4) * 40) / 256 * Math.PI * 12)), 3, 14);
 }
+// Pre-baked tiled detail normals (assets/terrain/{ground,water}_normal.{ktx2,png,webp}).
+// Same wrap/repeat/colorSpace/anisotropy as the canvas path; KTX2Loader leaves flipY=false
+// (files are stored lower-left / OpenGL, matching CanvasTexture flipY=true). PNG/WebP keep flipY=true.
+// MenuScene must not wait on a network download: only files already in irondom-assets-v1 are used
+// this session. A cache miss keeps the JS generator. Background prefetch warms the cache for next time.
+// Never replace a texture already stored in C (no mid-session swap).
+const NBASE = 'assets/terrain/';
+const ASSET_CACHE = 'irondom-assets-v1';
+// Preferred format per map. Start with KTX2 for both; ground may switch to 'webp' if UASTC softens pebble grain.
+export const DETAIL_NORMAL_FORMAT = { ground_normal: 'ktx2', water_normal: 'ktx2' };
+const FALLBACKS = ['png', 'webp'];
+let _nLoad = null, _nPrefetch = null;
+function applyDetailNormal(t, rep, fromImage) {
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep);
+  t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace;
+  if (fromImage) t.flipY = true;
+  t.needsUpdate = true; return t;
+}
+function assetUrl(rel) { return new URL(rel, location.href); }
+async function matchAssetCache(rel) {
+  if (!('caches' in window)) return null;
+  const u = assetUrl(rel);
+  try {
+    const c = await caches.open(ASSET_CACHE);
+    return (await c.match(u.href)) || (await c.match(u.pathname)) || (await c.match(rel)) || (await c.match(new Request(u.href)));
+  } catch (e) { return null; }
+}
+async function ktx2LoaderReady(ms) {
+  try {
+    const { GLB } = await import('./glb.js');
+    if (GLB.ktx2Loader) return GLB.ktx2Loader;
+    if (ms > 0 && GLB.ktx2Ready) return await Promise.race([GLB.ktx2Ready, new Promise(r => setTimeout(() => r(null), ms))]);
+  } catch (e) {}
+  return null;
+}
+function formatOrder(preferred) {
+  const rest = preferred === 'ktx2' ? FALLBACKS : preferred === 'webp' ? ['png', 'ktx2'] : ['webp', 'ktx2'];
+  return [preferred, ...rest.filter(x => x !== preferred)];
+}
+async function pickCachedExt(name, preferred) {
+  for (const ext of formatOrder(preferred)) {
+    if (await matchAssetCache(NBASE + name + '.' + ext)) return ext;
+  }
+  return null;
+}
+async function textureFromCache(rel, ext, rep) {
+  const hit = await matchAssetCache(rel);
+  if (!hit) return null;
+  if (ext === 'ktx2') {
+    const loader = await ktx2LoaderReady(1500);
+    if (!loader) return null;
+    const buf = await hit.arrayBuffer();
+    if (typeof loader.parse === 'function') {
+      const tex = await new Promise((resolve, reject) => {
+        try { loader.parse(buf, resolve, reject); }
+        catch (e) { reject(e); }
+      });
+      return applyDetailNormal(tex, rep, false);
+    }
+    const blob = new Blob([buf]);
+    const obj = URL.createObjectURL(blob);
+    try { return applyDetailNormal(await loader.loadAsync(obj), rep, false); }
+    finally { URL.revokeObjectURL(obj); }
+  }
+  const blob = await hit.blob();
+  const obj = URL.createObjectURL(blob);
+  try { return applyDetailNormal(await new THREE.TextureLoader().loadAsync(obj), rep, true); }
+  finally { URL.revokeObjectURL(obj); }
+}
+function noteSource(src) {
+  try { window.__sfDetailNormals = Object.assign(window.__sfDetailNormals || {}, src); } catch (e) {}
+}
+// Cache-only. Resolves false on a miss (caller uses the JS generator). Never fetches the network.
+export function preloadDetailNormals() {
+  if (_nLoad) return _nLoad;
+  _nLoad = (async () => {
+    try {
+      if (C.gN && C.wN) { noteSource({ source: 'already', cacheHit: true }); return true; }
+      const gPref = DETAIL_NORMAL_FORMAT.ground_normal, wPref = DETAIL_NORMAL_FORMAT.water_normal;
+      const gExt = await pickCachedExt('ground_normal', gPref);
+      const wExt = await pickCachedExt('water_normal', wPref);
+      if (!gExt || !wExt) { noteSource({ source: 'generated', cacheHit: false, gExt, wExt }); return false; }
+      const g = C.gN || await textureFromCache(NBASE + 'ground_normal.' + gExt, gExt, 40);
+      const w = C.wN || await textureFromCache(NBASE + 'water_normal.' + wExt, wExt, 14);
+      if (g && !C.gN) C.gN = g;
+      if (w && !C.wN) C.wN = w;
+      const ok = !!(C.gN && C.wN);
+      noteSource({ source: ok ? ('cache-' + gExt + '/' + wExt) : 'generated', cacheHit: ok, gExt, wExt });
+      return ok;
+    } catch (e) {
+      console.warn('[textures] cached detail normals unavailable, will generate in JS', e && e.message);
+      noteSource({ source: 'generated', cacheHit: false, err: String(e && e.message || e) });
+      return false;
+    }
+  })();
+  return _nLoad;
+}
+// After the menu is interactive: fetch the chosen files (KTX2 or the selected fallback) so the next visit can use them.
+// Does not assign C.gN / C.wN — never swap a texture mid-session.
+export function prefetchDetailNormals() {
+  if (_nPrefetch) return _nPrefetch;
+  _nPrefetch = (async () => {
+    const files = ['ground_normal', 'water_normal'].map(n => NBASE + n + '.' + DETAIL_NORMAL_FORMAT[n]);
+    await Promise.all(files.map(async rel => {
+      if (await matchAssetCache(rel)) return;
+      try { await fetch(rel); } catch (e) {}
+    }));
+    try { if (window.__sfDetailNormals) window.__sfDetailNormals.prefetched = files; } catch (e) {}
+  })();
+  return _nPrefetch;
+}
 // Painted metal panels (greyscale - tinted by material colour)
 export function metalTex() {
   if (C.metal) return C.metal;

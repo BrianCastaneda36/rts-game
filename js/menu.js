@@ -41,7 +41,7 @@ export class Menu {
     let acc = 0, why = '', tmr = null;
     profile.listeners.push((n, reason) => { acc += n; why = reason; clearTimeout(tmr); tmr = setTimeout(() => { toast(`+${acc} ★ ${why}`); acc = 0; }, 350); this.refresh(); });
     $('menu').classList.remove('hidden'); this.refresh();
-    requestAnimationFrame(() => { try { if (window.__sfDismissBoot) window.__sfDismissBoot(); } catch (e) {} });
+    requestAnimationFrame(() => { try { if (window.__sfDismissBoot) window.__sfDismissBoot(); } catch (e) {} try { import('./textures.js').then(m => m.prefetchDetailNormals && m.prefetchDetailNormals()).catch(() => {}); } catch (e) {} });
     // daily reward: the modal only opens once the menu has sat untouched for 3 s, so it never swallows a quick Single Player
     // click (it used to pop up 400 ms after the menu appeared, right under the player's first click); the 🎁 dot shows it meanwhile
     if (profile.daily().available) {

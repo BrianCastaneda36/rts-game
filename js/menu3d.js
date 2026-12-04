@@ -19,8 +19,9 @@ export class MenuScene {
     this.C = new THREE.Vector3(-46, 0, 46); this.C.y = heightAt(this.C.x, this.C.z); // a base clearing near the map corner
     this.onResize = () => { this.cam.aspect = innerWidth / innerHeight; this.r.setSize(innerWidth, innerHeight); this.frameT = 0; };
     addEventListener('resize', this.onResize); this.onResize();
-    // Build the scene, compile behind the existing menu backdrop, then start the loop.
-    // The HTML menu and hero image have already painted; this must not run during an update reload.
+    // Build the scene and start the loop immediately; first frame compiles what it needs.
+    // Remaining shaders warm in the background without delaying that frame (and only when
+    // compileAsync is actually async). The HTML menu has already painted.
     this.ready = this._warm(glbReady);
   }
   async _warm(glbReady) {
@@ -29,14 +30,18 @@ export class MenuScene {
       if (GLB && GLB.allReady) await GLB.allReady;
       if (!this.alive) return;
       this.populate();
-      try { performance.mark('sf:menu-warm-start'); } catch (e) {}
-      const t0 = performance.now();
-      await warmShaders(this.r, this.scene, this.cam);
-      try { performance.mark('sf:menu-warm-end'); performance.measure('sf:menu-warm', 'sf:menu-warm-start', 'sf:menu-warm-end'); } catch (e) {}
-      this.warmMs = performance.now() - t0;
     } catch (e) { /* first frames compile instead */ }
     if (!this.alive || window.__sfReloading || window.__sfStarting) return;
     this.r.setAnimationLoop(() => this.frame());
+    try {
+      performance.mark('sf:menu-warm-start');
+      const t0 = performance.now();
+      const p = warmShaders(this.r, this.scene, this.cam);
+      p.then(() => {
+        try { performance.mark('sf:menu-warm-end'); performance.measure('sf:menu-warm', 'sf:menu-warm-start', 'sf:menu-warm-end'); } catch (e) {}
+        this.warmMs = performance.now() - t0;
+      }).catch(() => {});
+    } catch (e) {}
   }
   place(key, x, z, yaw = 0, tint = null) {
     const m = GLB.ok && glbMesh(key, tint); if (!m) return null;
