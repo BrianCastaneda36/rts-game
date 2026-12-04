@@ -31,6 +31,7 @@ export function setNextId(n) { NEXT_ID = Math.max(NEXT_ID, n); }
 export const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export const ORE_REGROW = 3; // credits/s per field at full strength (centre field); near-base fields get 20% (0.6/s). One harvester mines 35/s
+const WARM_CHUNK = 3; // distinct material signatures compiled per task in the staged first-render warm-up
 export class Game {
   constructor(renderer, rendererName, opts = {}) {
     // deferred extras (HDRI, splat layers, ford art): start shortly after the first playable frames, when the main thread is idle
@@ -685,8 +686,9 @@ export class Game {
     if ((this.winT += dt) > 1) { this.winT = 0; this.checkWin(); }
   }
   frame() {
+    this._frames = (this._frames || 0) + 1;
     if (!this.fps) this.fps = new FpsMeter(this);
-    if (this.ui && this.ui.portraitQ && this.ui.portraitQ.pending.length && this.time > 0.3) this.ui.portraitQ.step(2); // same rAF as the game render below: never presents a portrait frame
+    if (!this._warming && this.ui && this.ui.portraitQ && this.ui.portraitQ.pending.length && this.time > 0.3) this.ui.portraitQ.step(2); // same rAF as the game render below: never presents a portrait frame
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     const paused = this.mode === 'sp' && cutscenePlaying(); // single player pauses for age cutscenes; multiplayer keeps running
     const reps = FAST && this.mode === 'sp' ? 4 : 1; // ?fast=1 test flag: 4x single-player game speed
@@ -695,7 +697,7 @@ export class Game {
     if (!paused) this.updateRaces(dt);
     this.wonderFx();
     this.updateCamera(dt); this.updateGhost(); this.updateVisuals(dt); this.anims.update(paused ? 0 : dt * reps);
-    if (this.pipe) this.pipe.render(); else if (!this.pipePending) this.renderer.render(this.scene, this.camera);
+    if (this._warming) { /* staged first-render warm-up in progress (behind the load screen): nothing is drawn yet */ } else if (this.pipe) this.pipe.render(); else if (!this.pipePending) this.renderer.render(this.scene, this.camera);
     this.fps.tick(performance.now() - now, dt);
     { // selection rings: snap 1.25 -> 1.0 in 180 ms, then an idle breathe (opacity 0.85-1.0, scale +-1.5%, 2.4 s sine, random phase per unit; own material per selected ring)
       const now = performance.now(), reduce = window.HudMotion && HudMotion.reduced(), w = now / 1000 * Math.PI * 2 / 2.4;
@@ -816,6 +818,40 @@ export class Game {
     else if (hook === 'foot' && this.quality !== 'Low' && Math.random() < 0.3) this.fx.dust(pos, 0.15);
   }
   addShake(a) { this.shakeAmt = Math.min(2.5, this.shakeAmt + a); }
+  // v29: the first render of a match compiles every program the scene needs in ONE synchronous task (3.6-8.5 s on SwiftShader,
+  // frame 1 and all input stuck behind it). Do the same compiles as a sequence of short tasks instead: one distinct material
+  // signature per task (a real pipe.render() so the MRT/post programs are the ones the game will use), yielding between them.
+  // Behind the load screen; frame() draws nothing while _warming, exactly as it draws nothing while the pipeline is pending.
+  async warmStaged() {
+    const sc = this.scene, cam = this.camera, draw = () => (this.pipe ? this.pipe.render() : this.renderer.render(sc, cam));
+    this._warming = true; const t0 = performance.now(); let stages = 0, longest = 0; const per = []; this._warmInfo = { stages: 0, per, running: true };
+    const yieldTask = () => new Promise(r => setTimeout(r, 0));
+    try {
+      // frame 1 first: wait (1.5 s cap) for the loop's first frame (it draws nothing while _warming), then start compiling
+      for (const t = performance.now(); !this._frames && performance.now() - t < 1500;) await new Promise(r => setTimeout(r, 16));
+      await yieldTask();
+      const sig = c => { const set = new Set(); c.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; for (const m of (Array.isArray(o.material) ? o.material : [o.material])) if (m) set.add([m.type, m.vertexColors ? 1 : 0, m.map ? 1 : 0, m.normalMap ? 1 : 0, m.roughnessMap ? 1 : 0, m.emissiveMap ? 1 : 0, m.alphaMap ? 1 : 0, m.alphaTest > 0 ? 1 : 0, m.transparent ? 1 : 0, m.side, m.depthWrite ? 1 : 0, o.isSkinnedMesh ? 1 : 0, o.isInstancedMesh ? 1 : 0, o.receiveShadow ? 1 : 0, o.castShadow ? 1 : 0, m.flatShading ? 1 : 0, m.fog === false ? 0 : 1, m.customProgramCacheKey ? m.customProgramCacheKey() : ''].join(',')); }); return [...set].sort().join('|'); };
+      const groups = new Map();
+      for (const c of sc.children) { if (c.isLight || !c.visible) continue; const k = sig(c); if (!k) continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
+      const CH = Math.max(1, +(new URLSearchParams(location.search).get('wchunk')) || WARM_CHUNK), glist = [...groups.values()], chunks = [];
+      for (let i = 0; i < glist.length; i += CH) chunks.push(glist.slice(i, i + CH).flat());
+      for (const list of chunks) {
+        if (window.game && window.game !== this) break; // match replaced
+        const all = sc.children.filter(c => !c.isLight), was = all.map(c => c.visible), show = new Set(list), t = performance.now();
+        all.forEach(c => { c.visible = show.has(c); });
+        try { draw(); } catch (e) { /* the real frame reports it */ } finally { all.forEach((c, i) => { c.visible = was[i]; }); }
+        const d = performance.now() - t; stages++; if (d > longest) longest = d; per.push(Math.round(d));
+        await yieldTask();
+      }
+      if (window.game && window.game !== this) return false;
+      const t = performance.now(); try { draw(); } catch (e) {} // everything visible: shadow map, uploads, any leftover variant
+      const d = performance.now() - t; stages++; if (d > longest) longest = d; per.push(Math.round(d));
+    } finally {
+      this._warming = false;
+      try { performance.mark('sf:warm-staged-end'); this._warmInfo = { endAt: Math.round(performance.now()), startAt: Math.round(t0), stages, longestMs: Math.round(longest), totalMs: Math.round(performance.now() - t0), per, running: false }; } catch (e) {}
+    }
+    return true;
+  }
   setQuality(q, silent) { // Low: no shadows/grass, half FX, DPR 1 | Med: shadows, bloom, DPR<=1.25 | High: + GTAO, SMAA, DPR<=1.5
     this.quality = q; const lo = q === 'Low', dpr = window.devicePixelRatio || 1;
     this.sun.castShadow = !lo; this.fx.mult = lo ? 0.5 : 1; this.fx.quality = lo ? 0.5 : 1;
@@ -839,7 +875,7 @@ export class Game {
       if (canCompileAsync(this.renderer)) return warmShaders(this.renderer, this.scene, this.camera);
       return Promise.resolve(false);
     };
-    if (silent) this._shaderWarm = warm(); else void warm();
+    if (silent) this._shaderWarm = this.warmStaged().then(() => canCompileAsync(this.renderer) ? warmShaders(this.renderer, this.scene, this.camera) : false); else void warm();
     const tier = () => import('./glb.js').then(m => m.setGLBTier(q)).then(keys => keys && keys.length && this.swapDefenseModels(keys)).catch(e => console.warn('[glb] tier swap', e));
     if (silent) setTimeout(tier, 0); else tier();
     if (!silent) { try { localStorage.setItem('irondom_quality', q); } catch (e) { /* ignore */ } this.ui.flash && this.ui.flash(`Quality: ${q}`); }

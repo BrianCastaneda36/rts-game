@@ -23,7 +23,11 @@ async function boot() {
   profile.load();
   let settleGlb; const world = { renderer: null, name: '', menu3d: null, glbReady: new Promise(r => { settleGlb = r; }) };
 
-  const startGame = async (opts) => {
+  // a second call (double-click on Single Player, a harness click on top of the user's) returns the match already starting: a second Game would build
+  // a second scene + pipeline on the shared renderer and compile every program twice (the 6-8 s click-at-5 s hang)
+  let _startP = null;
+  const startGame = opts => { if (_startP) return _startP; _startP = startGameOnce(opts).catch(e => { _startP = null; throw e; }); return _startP; };
+  const startGameOnce = async (opts) => {
     const ls = document.getElementById('loadScreen'); if (ls) ls.hidden = false; const _up = document.getElementById('sfUpdating'); if (_up) _up.hidden = true; document.documentElement.classList.remove('sf-boot'); try { if (window.__sfDismissBoot) window.__sfDismissBoot(); } catch (e) {}
     bootLog('Starting match…', 0.05);
     const races = [...new Set(opts.slots.map(s => s.race).filter(r => RNAME[r]))];
@@ -55,19 +59,19 @@ async function boot() {
     window.game = game;
     try { sessionStorage.removeItem('sf_autostart'); sessionStorage.removeItem('sf_autoopts'); } catch (e) {}
     bootLog('Compiling shaders…', 0.9);
+    renderer.setAnimationLoop(() => game.frame()); // v29: the loop first (frame 1 must not wait for the touch module's fetch); nothing in the game reads game.touch
     const { Touch } = await import('./touch.js'); game.touch = new Touch(game);
     // Start the loop immediately (v24). Do not await compileAsync: on WebGL without
     // KHR_parallel_shader_compile it is a synchronous compile of every material and a
     // 4 s cap cannot interrupt it (the 7–9 s click-at-5 s hang). The first render
     // compiles only what that frame needs, behind the load screen if the pipeline is still coming up.
     try { performance.mark('sf:match-warm-start'); } catch (e) {}
-    renderer.setAnimationLoop(() => game.frame());
     // Remaining programs: fire-and-forget, and only when compileAsync is actually async.
     try { if (!game._shaderWarm) game._shaderWarm = warmShaders(renderer, game.scene, game.camera); } catch (e) {}
     try { performance.mark('sf:match-warm-end'); performance.measure('sf:match-warm', 'sf:match-warm-start', 'sf:match-warm-end'); } catch (e) {}
     const done = () => { if (ls) ls.hidden = true; bootLog('Ready', 1); };
     setTimeout(() => { if (window.GLB && GLB.releaseHold) GLB.releaseHold(); audio.preloadGame(); }, 0); // the first frame is queued: the rest of the match's models and the combat sounds may stream now
-    (function wait() { if (!game.pipePending) done(); else setTimeout(wait, 50); })();
+    (function wait() { if (!game.pipePending && !game._warming) done(); else setTimeout(wait, 50); })();
     return game;
   };
 
@@ -106,34 +110,50 @@ async function boot() {
     const showUpdating = () => { const el = document.getElementById('sfUpdating'); if (el) el.hidden = false; document.documentElement.classList.add('sf-boot'); };
     const onThisBuild = ver => !!(ver && window.__SF_BUILD && ver === window.__SF_BUILD);
     const clearUpdatingFlag = () => { try { sessionStorage.removeItem('sf_updating'); } catch (e) {} };
-    const reloadOnce = () => {
-      // never mid-match; a start already in flight reloads only because sf_autostart was stashed at click time
-      // a first visit (no controller at load) must never reload
-      if (!hadSW) return;
-      if (window.game || document.body.classList.contains('ingame')) return;
-      if (window.__sfReloading) return;
-      if (sessionStorage.getItem('sf_reloaded') === '1' && !sessionStorage.getItem('sf_autostart')) return;
-      window.__sfReloading = true; window.__sfStarting = true; // block MenuScene: a 3 s main-thread task here delays pagehide and is the 4 s blank gap
+    // v29: everything the old page still does delays the NEW document: its parser starts only after the old page's pagehide, and a 3D menu / match
+    // with a live WebGL context, rAF loops, decoders, streams and media made that 1.3-1.9 s (seconds in game). Quiet it all, then navigate on the next task.
+    const quietPage = () => {
+      window.__sfQuiet = true;
       try { if (world.mp4Prefetch) world.mp4Prefetch.abort(); } catch (e) {}
       try { if (world.menu3d && world.menu3d.dispose) world.menu3d.dispose(); } catch (e) {}
+      try { if (window.GLB && window.GLB.halt) window.GLB.halt(); } catch (e) {} // empties the model queue, stops the KTX2/meshopt workers
+      try { audio.quiet(); } catch (e) {}
+      try { for (const m of document.querySelectorAll('video,audio')) { m.pause(); m.removeAttribute('src'); m.load(); } } catch (e) {} // also ends in-flight media streams
+      try { window.requestAnimationFrame = () => 0; } catch (e) {} // every self-re-arming rAF loop (HUD, menu, cutscene, portraits) ends after its current callback
       try {
         const r = world.renderer;
         if (r) {
           if (r.setAnimationLoop) r.setAnimationLoop(null);
+          let gl = null; try { gl = (r.backend && r.backend.gl) || (r.getContext && r.getContext()) || null; } catch (e) {}
+          if (r.backend && r.backend.isWebGPUBackend && r.backend.device) { window.__gpuLost = true; try { r.backend.device.destroy(); } catch (e) {} } // __gpuLost: the device-lost banner is for real losses
           if (r.dispose) r.dispose();
           const el = r.domElement; if (el && el.parentNode) el.parentNode.removeChild(el);
+          let lose = null; try { lose = gl && gl.getExtension && gl.getExtension('WEBGL_lose_context'); } catch (e) {}
+          if (lose) { try { lose.loseContext(); } catch (e) {} } // the GPU process frees the context now instead of during the unload
         }
       } catch (e) {}
-      showUpdating();
+    };
+    window.__sfQuietPage = quietPage; // also used by the QA harness to replace an in-game page
+    const reloadOnce = () => {
+      // never once a match has started (matchStarted: the Single Player / Host / Join start is under way): the new worker then takes control silently and the
+      // update applies on the next menu or visit. A start that only has its click stashed (sf_autostart, nothing started yet) may still reload and resume.
+      // a first visit (no controller at load) must never reload
+      if (!hadSW) return;
+      if (world.matchStarted || window.game || document.body.classList.contains('ingame')) return;
+      if (window.__sfReloading) return;
+      if (sessionStorage.getItem('sf_reloaded') === '1' && !sessionStorage.getItem('sf_autostart')) return;
+      window.__sfReloading = true; window.__sfStarting = true; // block MenuScene: a 3 s main-thread task here delays pagehide and is the 4 s blank gap
       sessionStorage.setItem('sf_reloaded', '1'); sessionStorage.setItem('sf_updating', '1');
-      location.replace(location.href);
+      quietPage();
+      showUpdating();
+      setTimeout(() => location.replace(location.href), 0); // next task: the context release and media teardown above are queued before the navigation
     };
     const watch = r => {
       if (!r || !hadSW) return; // a first visit's installing worker is not an update: never overlay, never abort, never reload
       // a waiting worker cannot activate while the old worker is still busy serving this page's in-flight fetches (the 25 Mbps
       // case, where the first paint burst keeps the old worker occupied). Stop starting new work, then keep skipping.
       const yieldToUpdate = () => {
-        if (!hadSW || window.game || document.body.classList.contains('ingame') || window.__sfReloading) return;
+        if (!hadSW || world.matchStarted || window.game || document.body.classList.contains('ingame') || window.__sfReloading) return;
         const apply = () => {
           window.__sfStarting = true; // no MenuScene / match start on a document we are about to leave
           try { if (world.mp4Prefetch) world.mp4Prefetch.abort(); } catch (e) {}

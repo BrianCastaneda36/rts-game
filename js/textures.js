@@ -160,7 +160,13 @@ export function prefetchDetailNormals() {
     const files = ['ground_normal', 'water_normal'].map(n => NBASE + n + '.' + DETAIL_NORMAL_FORMAT[n]);
     await Promise.all(files.map(async rel => {
       if (await matchAssetCache(rel)) return;
-      try { await fetch(rel); } catch (e) {}
+      try {
+        // v29: an uncontrolled first load has no service worker to store this response, so it was fetched and thrown away. Store it ourselves under the SAME key the
+        // worker uses for assets (the request URL: put(req, ...) there, url.pathname for the cutscenes; both resolve to this one entry), so a second visit's SW lookup,
+        // matchAssetCache and the browser all hit it and make no request.
+        const res = await fetch(rel); if (!res || !res.ok || res.status !== 200 || res.type === 'opaque') return;
+        await (await caches.open(ASSET_CACHE)).put(assetUrl(rel).pathname, res);
+      } catch (e) {}
     }));
     try { if (window.__sfDetailNormals) window.__sfDetailNormals.prefetched = files; } catch (e) {}
   })();

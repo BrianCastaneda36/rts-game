@@ -120,6 +120,7 @@ const BASIS = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basi
 // startGame() moves the match's races to the front of the queue (prioritizeRaces) instead of waiting for all 25 models.
 const ESSENTIAL = ['lm_planetfall'];
 const QUEUE = []; let active = 0; const CONC = 3;
+GLB.halt = () => { QUEUE.length = 0; GLB._loader = null; try { if (GLB.ktx2Loader && GLB.ktx2Loader.dispose) GLB.ktx2Loader.dispose(); } catch (e) {} }; // page replacement: no new fetches, decoder workers terminated
 export const RACE_KEYS = r => ({ BlueAvian: ['orb'], Reptilian: ['shifter'], Nordic: ['berserker'], Mantis: ['swarmling', 'queen'] }[r] || [])
   .concat(['turret_', 'aa_', 'wall_', 'gate_'].map(p => p + r));
 function want(k, front) {

@@ -160,6 +160,10 @@ class AudioManager {
     this.stats['music_' + name] = (this.stats['music_' + name] || 0) + 1;
   }
   fadeOut(v, fade = 1.5) { try { const t = this.ctx.currentTime; v.gn.gain.cancelScheduledValues(t); v.gn.gain.setValueAtTime(v.gn.gain.value, t); v.gn.gain.linearRampToValueAtTime(0, t + fade); if (v.el) setTimeout(() => { v.el.pause(); v.el.removeAttribute('src'); v.el.load(); }, (fade + 0.05) * 1000); else v.src.stop(t + fade + 0.05); } catch (e) {} }
+  quiet() { // the page is about to be replaced: end the music stream and close the audio graph now, not during the unload
+    try { this.wantMusic = null; const v = this.cur; this.cur = null; if (v && v.el) { v.el.pause(); v.el.removeAttribute('src'); v.el.load(); } } catch (e) {}
+    try { if (this.ctx && this.ctx.state !== 'closed') this.ctx.close(); } catch (e) {}
+  }
   stopMusic(fade = 1.5) { this.wantMusic = null; if (this.cur && this.cur.src && this.ctx) this.fadeOut(this.cur, fade); this.cur = null; this.inGame = false; }
   combat() { this.lastCombat = performance.now(); }
   startGameMusic() { this.inGame = true; this.lastCombat = -1e9; this.music('calm'); }
