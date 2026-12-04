@@ -20,14 +20,27 @@
 <link rel="icon" href="icons/starfall-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icons/starfall-192.png">
 <title>Starfall - real-time strategy</title>
-<style>
-/* painted synchronously on autostart reloads, before any module (menu.css may still be in flight) */
-#sfUpdating{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:rgba(7,11,16,.88);color:#e9f2f8;font:700 22px Rajdhani,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}
-#sfUpdating[hidden]{display:none!important}
-</style>
-<meta name="sf-build" content="starfall-v23">
 <script>
-window.__SF_BUILD = 'starfall-v23';
+// first-frame update backdrop: set a class before any stylesheet so this document can paint the menu colour
+// without waiting for style.css (the new worker only precached index.html). A first visit has none of these flags.
+(function () { try {
+  var s = sessionStorage, n = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+  var legacy = s.getItem('sf_reloaded') === '1'; // location.replace is type 'navigate', not 'reload'
+  if (s.getItem('sf_autostart') || s.getItem('sf_updating') || legacy) document.documentElement.classList.add('sf-boot');
+} catch (e) {} })();
+</script>
+<style>
+/* painted on the very first frame of an upgrade reload, before style.css / menu.css (which would otherwise block paint)
+   and before any module. Menu colour + logo so the gap after reload is not a blank screen. */
+html.sf-boot{background:#0b1018 url(assets/ui/menu/menu_background.webp) center/cover no-repeat}
+#sfUpdating{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#0b1018 url(assets/ui/menu/menu_background.webp) center/cover no-repeat;color:#e9f2f8;font:700 22px Rajdhani,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;text-align:center}
+#sfUpdating .sfUpdating-logo{width:min(420px,70vw);height:auto;display:block;margin:0 auto 18px;pointer-events:none}
+#sfUpdating[hidden]{display:none!important}
+html.sf-boot #sfUpdating{display:grid!important}
+</style>
+<meta name="sf-build" content="starfall-v24">
+<script>
+window.__SF_BUILD = 'starfall-v24';
 // kick a waiting/installing worker as early as possible (the module boot does the reload / autostart).
 // A first visit has no controller: do not treat that install as an update, and do not post SKIP_WAITING yet.
 if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.serviceWorker.controller) {
@@ -45,11 +58,18 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
 <link rel="preload" href="assets/ui/menu/menu_background.webp" as="image" type="image/webp" fetchpriority="high">
 <link rel="preload" href="assets/branding/starfall_logo.webp" as="image" type="image/webp">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="css/hud.css">
-<link rel="stylesheet" href="css/hud-motion.css">
-<link rel="stylesheet" href="css/menu.css">
-<script src="js/hud-motion.js"></script>
+<script>
+(function () {
+  var boot = document.documentElement.classList.contains('sf-boot');
+  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css'];
+  for (var i = 0; i < hrefs.length; i++) {
+    document.write(boot
+      ? '<link rel="stylesheet" href="' + hrefs[i] + '" media="print" onload="this.media=\'all\'">'
+      : '<link rel="stylesheet" href="' + hrefs[i] + '">');
+  }
+  document.write(boot ? '<script src="js/hud-motion.js" defer><\/script>' : '<script src="js/hud-motion.js"><\/script>');
+})();
+</script>
 <script>
 { const q = location.search; if (/[?&]debug=1\b/.test(q)) document.documentElement.classList.add('debug'); if (/[?&]fps=1\b/.test(q)) document.documentElement.classList.add('fps'); }
 // Pick ONE three.js build before any module loads, so "three", "three/webgpu" and "three/addons/*" (GLTFLoader etc.)
@@ -88,15 +108,12 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
 </script>
 </head>
 <body>
-<div id="sfUpdating" hidden>Updating…</div>
+<div id="sfUpdating" hidden><img class="sfUpdating-logo" src="assets/branding/starfall_logo.webp" alt="Starfall"><span>Updating…</span></div>
 <script>
-// paint "Updating…" synchronously on EVERY reload that is part of an upgrade (a match-start autostart, an idle-menu update reload, or the
-// first reload after an older build's update reload), before any module loads; main.js hides it once the menu is up
+// unhide the backdrop on this document if the head already marked it as an upgrade reload; main.js hides it once the menu is up
 (function () { try {
-  var s = sessionStorage, n = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-  var legacy = s.getItem('sf_reloaded') === '1' && !s.getItem('sf_ovl') && n && n.type === 'reload'; // older builds only set sf_reloaded
-  if (s.getItem('sf_autostart') || s.getItem('sf_updating') || legacy) {
-    s.setItem('sf_ovl', '1'); var u = document.getElementById('sfUpdating'); if (u) { u.hidden = false; setTimeout(function () { u.hidden = true; }, 9000); }
+  if (document.documentElement.classList.contains('sf-boot')) {
+    var u = document.getElementById('sfUpdating'); if (u) { u.hidden = false; setTimeout(function () { u.hidden = true; document.documentElement.classList.remove('sf-boot'); }, 9000); }
   }
 } catch (e) {} })();
 </script>

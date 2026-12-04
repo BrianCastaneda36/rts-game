@@ -24,7 +24,7 @@ async function boot() {
   let settleGlb; const world = { renderer: null, name: '', menu3d: null, glbReady: new Promise(r => { settleGlb = r; }) };
 
   const startGame = async (opts) => {
-    const ls = document.getElementById('loadScreen'); if (ls) ls.hidden = false; const _up = document.getElementById('sfUpdating'); if (_up) _up.hidden = true;
+    const ls = document.getElementById('loadScreen'); if (ls) ls.hidden = false; const _up = document.getElementById('sfUpdating'); if (_up) _up.hidden = true; document.documentElement.classList.remove('sf-boot');
     bootLog('Starting match…', 0.05);
     const races = [...new Set(opts.slots.map(s => s.race).filter(r => RNAME[r]))];
     world.wantRaces = races; world.ownRace = opts.slots[opts.me || 0].race; if (world.prioritize) world.prioritize(races, true, world.ownRace); // the match's races jump the model queue
@@ -65,7 +65,7 @@ async function boot() {
   // Show the HTML menu immediately. Heavy work (three.js import, renderer.init, KTX2/meshopt, GLBs, the 3D hero
   // terrain) runs afterwards so a cold ?gpuwebgl=1 boot cannot stall the menu behind shader compile or MenuScene.
   window.menu = new Menu(startGame); audio.initUI(); audio.music('menu');
-  try { sessionStorage.removeItem('sf_updating'); if (!sessionStorage.getItem('sf_autostart')) { const u = document.getElementById('sfUpdating'); if (u) u.hidden = true; } } catch (e) {}
+  try { sessionStorage.removeItem('sf_updating'); if (!sessionStorage.getItem('sf_autostart')) { const u = document.getElementById('sfUpdating'); if (u) u.hidden = true; document.documentElement.classList.remove('sf-boot'); } } catch (e) {}
   if (sessionStorage.getItem('sf_autostart')) { // a match-start click asked us to reload into this build; start that match once
     const kind = sessionStorage.getItem('sf_autostart'); sessionStorage.removeItem('sf_autostart');
     let opts = {}; try { opts = JSON.parse(sessionStorage.getItem('sf_autoopts') || '{}'); } catch (e) {}
@@ -94,7 +94,9 @@ async function boot() {
       ch.port1.onmessage = e => { clearTimeout(t); resolve(e.data && e.data.version || null); };
       try { sw.postMessage({ type: 'GET_VERSION' }, [ch.port2]); } catch (e) { clearTimeout(t); resolve(null); }
     });
-    const showUpdating = () => { const el = document.getElementById('sfUpdating'); if (el) el.hidden = false; };
+    const showUpdating = () => { const el = document.getElementById('sfUpdating'); if (el) el.hidden = false; document.documentElement.classList.add('sf-boot'); };
+    const onThisBuild = ver => !!(ver && window.__SF_BUILD && ver === window.__SF_BUILD);
+    const clearUpdatingFlag = () => { try { sessionStorage.removeItem('sf_updating'); } catch (e) {} };
     const reloadOnce = () => {
       // never mid-match; a start already in flight reloads only because sf_autostart was stashed at click time
       // a first visit (no controller at load) must never reload
@@ -123,11 +125,26 @@ async function boot() {
       // case, where the first paint burst keeps the old worker occupied). Stop starting new work, then keep skipping.
       const yieldToUpdate = () => {
         if (!hadSW || window.game || document.body.classList.contains('ingame') || window.__sfReloading) return;
-        window.__sfStarting = true; // no MenuScene / match start on a document we are about to leave
-        try { if (world.mp4Prefetch) world.mp4Prefetch.abort(); } catch (e) {}
-        try { if (world.menu3d && world.menu3d.dispose) world.menu3d.dispose(); } catch (e) {}
-        showUpdating();
-        pingSkip(r.waiting); pingSkip(r.installing);
+        const apply = () => {
+          window.__sfStarting = true; // no MenuScene / match start on a document we are about to leave
+          try { if (world.mp4Prefetch) world.mp4Prefetch.abort(); } catch (e) {}
+          try { if (world.menu3d && world.menu3d.dispose) world.menu3d.dispose(); } catch (e) {}
+          showUpdating();
+          pingSkip(r.waiting); pingSkip(r.installing);
+        };
+        // already on this build (controller version matches): never flash Updating… again, even if update() briefly
+        // reports a same-version installing worker. A real update has an incoming worker whose version differs.
+        (async () => {
+          const ctrl = await askVersion(navigator.serviceWorker.controller);
+          if (onThisBuild(ctrl)) {
+            const inc = r.waiting || r.installing;
+            if (!inc) { clearUpdatingFlag(); return; }
+            const iv = await askVersion(inc);
+            // same-build reinstall, or still-unknown incoming after we already reloaded into this build: do not flash
+            if (onThisBuild(iv) || (!iv && sessionStorage.getItem('sf_reloaded') === '1')) { clearUpdatingFlag(); return; }
+          }
+          apply();
+        })();
       };
       const arm = w => {
         if (!w || w.__sfArmed) return; w.__sfArmed = true; pingSkip(w);
@@ -144,6 +161,7 @@ async function boot() {
     navigator.serviceWorker.register('sw.js').then(r => {
       if (!r) return;
       if (!hadSW) return; // first visit: let the new worker install in the background; do not watch it as an update
+      askVersion(navigator.serviceWorker.controller).then(ver => { if (onThisBuild(ver)) clearUpdatingFlag(); });
       r.update().catch(() => {});
       watch(r);
       const poke = () => { pingSkip(r.waiting); pingSkip(r.installing); };
@@ -200,7 +218,7 @@ async function boot() {
       }
       console.warn('[sw] update still pending after ' + (waitMs / 1000) + 's; starting on controlling build', ver2);
       return false; // start on whatever is still controlling
-    })(), 13500, false).then(v => { if (v === false) { const u = document.getElementById('sfUpdating'); if (u && !window.__sfReloading) u.hidden = true; } return v; });
+    })(), 13500, false).then(v => { if (v === false) { const u = document.getElementById('sfUpdating'); if (u && !window.__sfReloading) { u.hidden = true; document.documentElement.classList.remove('sf-boot'); } } return v; });
     setTimeout(() => { try { sessionStorage.removeItem('sf_reloaded'); } catch (e) {} }, 20000); // the loop guard only has to outlive the reload it guards
   }
 
