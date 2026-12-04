@@ -1,4 +1,4 @@
-import { THREE } from './T.js';
+import { THREE, warmShaders } from './T.js';
 import { Nav, N as NAV_N } from './path.js';
 import { Terrain, heightAt, rayGround, BASES, ORE_FIELDS, fordSlow } from './terrain.js';
 import { FordArt } from './fordArt.js';
@@ -828,8 +828,13 @@ export class Game {
     this.applyTerrainTier();
     if (this.fordArt) this.fordArt.setQuality(q);
     this.resize();
-    try { if (this.renderer.isWebGPURenderer) this.renderer.compileAsync && this.renderer.compileAsync(this.scene, this.camera).catch(() => {}); else this.renderer.compile(this.scene, this.camera); } catch (e) { /* first frames compile instead */ }
-    try { for (let i = 0; i < 2; i++) (this.pipe ? this.pipe.render() : this.renderer.render(this.scene, this.camera)); } catch (e) { /* shader warmup; measure starts clean */ }
+    // Silent first call (pipeline just became ready): start compileAsync so startGame can await it
+    // behind the loading screen. A later quality change warms in the background.
+    const warm = async () => {
+      await warmShaders(this.renderer, this.scene, this.camera);
+      try { for (let i = 0; i < 2; i++) (this.pipe ? this.pipe.render() : this.renderer.render(this.scene, this.camera)); } catch (e) { /* shader warmup; measure starts clean */ }
+    };
+    if (silent) this._shaderWarm = warm(); else void warm();
     import('./glb.js').then(m => m.setGLBTier(q)).then(keys => keys && keys.length && this.swapDefenseModels(keys)).catch(e => console.warn('[glb] tier swap', e)); // v2 turrets: _hq on High, _lq otherwise (live)
     if (!silent) { try { localStorage.setItem('irondom_quality', q); } catch (e) { /* ignore */ } this.ui.flash && this.ui.flash(`Quality: ${q}`); }
   }

@@ -1,4 +1,4 @@
-import { setTHREE } from './T.js';
+import { setTHREE, warmShaders } from './T.js';
 import { profile } from './profile.js';
 import { Menu } from './menu.js';
 import { audio } from './audio.js';
@@ -55,6 +55,18 @@ async function boot() {
     try { sessionStorage.removeItem('sf_autostart'); sessionStorage.removeItem('sf_autoopts'); } catch (e) {}
     bootLog('Compiling shaders…', 0.9);
     const { Touch } = await import('./touch.js'); game.touch = new Touch(game);
+    // Await compile behind the already-painted loading screen. One 4 s budget covers waiting
+    // for the post pipeline and compileAsync; a timeout or throw falls through to normal rendering.
+    // Must not touch the update-reload path (sf-boot was already cleared at the start of startGame).
+    const budget = 4000, t0 = performance.now();
+    try { performance.mark('sf:match-warm-start'); } catch (e) {}
+    while (game.pipePending && (performance.now() - t0) < budget) await new Promise(r => setTimeout(r, 20));
+    const left = Math.max(0, budget - (performance.now() - t0));
+    try {
+      if (game._shaderWarm) await Promise.race([game._shaderWarm, new Promise(r => setTimeout(r, left))]);
+      else await warmShaders(renderer, game.scene, game.camera, left);
+    } catch (e) { /* first frames compile instead */ }
+    try { performance.mark('sf:match-warm-end'); performance.measure('sf:match-warm', 'sf:match-warm-start', 'sf:match-warm-end'); } catch (e) {}
     renderer.setAnimationLoop(() => game.frame());
     const done = () => { if (ls) ls.hidden = true; bootLog('Ready', 1); };
     setTimeout(() => { if (window.GLB && GLB.releaseHold) GLB.releaseHold(); audio.preloadGame(); }, 0); // the first frame is queued: the rest of the match's models and the combat sounds may stream now
@@ -243,6 +255,9 @@ async function boot() {
       renderer = new THREE.WebGLRenderer({ antialias: true });
       name = 'WebGL';
     }
+    // Production: skip getProgramInfoLog / getShaderInfoLog on every program (three.js r170).
+    // Keep checks on under ?debug=1. Same flag exists on WebGPURenderer and its WebGL2 backend.
+    if (renderer.debug) renderer.debug.checkShaderErrors = /[?&]debug=1\b/.test(location.search);
     if (renderer.isWebGPURenderer) { // device loss is unrecoverable for this renderer: report it once, and swallow the async pipeline rejections that follow
       const prev = renderer.onDeviceLost && renderer.onDeviceLost.bind(renderer);
       renderer.onDeviceLost = info => {

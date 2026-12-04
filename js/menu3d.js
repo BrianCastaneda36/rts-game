@@ -1,7 +1,7 @@
 // 6f: live 3D hero scene behind the main menu (the game's own terrain + landmark/race GLBs), slow 0.5°/s orbit.
 // The kit's menu_background.png sits under it as the fallback and only fades out once a frame has rendered.
 // Reduced motion: the camera holds still. Stopped and disposed when a match starts.
-import { THREE } from './T.js';
+import { THREE, warmShaders } from './T.js';
 import { Terrain, heightAt } from './terrain.js';
 import { skyEnv } from './textures.js';
 import { GLB, glbMesh } from './glb.js';
@@ -17,9 +17,25 @@ export class MenuScene {
     this.terrain = new Terrain(s);
     this.cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.5, 400);
     this.C = new THREE.Vector3(-46, 0, 46); this.C.y = heightAt(this.C.x, this.C.z); // a base clearing near the map corner
-    glbReady.then(() => GLB.allReady).then(() => this.populate()).catch(() => {}); // after every streamed model (the match's races load first)
     this.onResize = () => { this.cam.aspect = innerWidth / innerHeight; this.r.setSize(innerWidth, innerHeight); this.frameT = 0; };
     addEventListener('resize', this.onResize); this.onResize();
+    // Build the scene, compile behind the existing menu backdrop, then start the loop.
+    // The HTML menu and hero image have already painted; this must not run during an update reload.
+    this.ready = this._warm(glbReady);
+  }
+  async _warm(glbReady) {
+    try {
+      await glbReady;
+      if (GLB && GLB.allReady) await GLB.allReady;
+      if (!this.alive) return;
+      this.populate();
+      try { performance.mark('sf:menu-warm-start'); } catch (e) {}
+      const t0 = performance.now();
+      await warmShaders(this.r, this.scene, this.cam);
+      try { performance.mark('sf:menu-warm-end'); performance.measure('sf:menu-warm', 'sf:menu-warm-start', 'sf:menu-warm-end'); } catch (e) {}
+      this.warmMs = performance.now() - t0;
+    } catch (e) { /* first frames compile instead */ }
+    if (!this.alive || window.__sfReloading || window.__sfStarting) return;
     this.r.setAnimationLoop(() => this.frame());
   }
   place(key, x, z, yaw = 0, tint = null) {
