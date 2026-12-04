@@ -25,11 +25,12 @@
 #sfUpdating{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:rgba(7,11,16,.88);color:#e9f2f8;font:700 22px Rajdhani,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}
 #sfUpdating[hidden]{display:none!important}
 </style>
-<meta name="sf-build" content="starfall-v22">
+<meta name="sf-build" content="starfall-v23">
 <script>
-window.__SF_BUILD = 'starfall-v22';
-// kick a waiting/installing worker as early as possible (the module boot does the reload / autostart)
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+window.__SF_BUILD = 'starfall-v23';
+// kick a waiting/installing worker as early as possible (the module boot does the reload / autostart).
+// A first visit has no controller: do not treat that install as an update, and do not post SKIP_WAITING yet.
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.serviceWorker.controller) {
   navigator.serviceWorker.getRegistration().then(r => {
     if (!r) return;
     const ping = w => { if (w) w.postMessage({ type: 'SKIP_WAITING' }); };

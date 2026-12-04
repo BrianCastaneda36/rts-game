@@ -97,6 +97,8 @@ async function boot() {
     const showUpdating = () => { const el = document.getElementById('sfUpdating'); if (el) el.hidden = false; };
     const reloadOnce = () => {
       // never mid-match; a start already in flight reloads only because sf_autostart was stashed at click time
+      // a first visit (no controller at load) must never reload
+      if (!hadSW) return;
       if (window.game || document.body.classList.contains('ingame')) return;
       if (window.__sfReloading) return;
       if (sessionStorage.getItem('sf_reloaded') === '1' && !sessionStorage.getItem('sf_autostart')) return;
@@ -113,20 +115,18 @@ async function boot() {
       } catch (e) {}
       showUpdating();
       sessionStorage.setItem('sf_reloaded', '1'); sessionStorage.setItem('sf_updating', '1');
-      try { window.stop(); } catch (e) {} // drop in-flight fetches so the document can unload
       location.replace(location.href);
     };
     const watch = r => {
-      if (!r) return;
+      if (!r || !hadSW) return; // a first visit's installing worker is not an update: never overlay, never abort, never reload
       // a waiting worker cannot activate while the old worker is still busy serving this page's in-flight fetches (the 25 Mbps
       // case, where the first paint burst keeps the old worker occupied). Stop starting new work, then keep skipping.
       const yieldToUpdate = () => {
-        if (window.game || document.body.classList.contains('ingame') || window.__sfReloading) return;
+        if (!hadSW || window.game || document.body.classList.contains('ingame') || window.__sfReloading) return;
         window.__sfStarting = true; // no MenuScene / match start on a document we are about to leave
         try { if (world.mp4Prefetch) world.mp4Prefetch.abort(); } catch (e) {}
         try { if (world.menu3d && world.menu3d.dispose) world.menu3d.dispose(); } catch (e) {}
         showUpdating();
-        try { window.stop(); } catch (e) {} // cancel in-flight fetches so the old worker can go idle and the new one can activate
         pingSkip(r.waiting); pingSkip(r.installing);
       };
       const arm = w => {
@@ -142,11 +142,12 @@ async function boot() {
     // only an update (there was already a controlling worker) reloads; a first visit's claim must not, even if a click already stashed sf_autostart
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) reloadOnce(); });
     navigator.serviceWorker.register('sw.js').then(r => {
-      if (!r) return; if (hadSW) r.update().catch(() => {}); watch(r);
-      if (hadSW) { // a just-installed worker can sit in waiting if the first skipWaiting lost the race; keep poking until it claims or we give up
-        const poke = () => { pingSkip(r.waiting); pingSkip(r.installing); };
-        const id = setInterval(poke, 200); setTimeout(() => clearInterval(id), 15000); poke();
-      }
+      if (!r) return;
+      if (!hadSW) return; // first visit: let the new worker install in the background; do not watch it as an update
+      r.update().catch(() => {});
+      watch(r);
+      const poke = () => { pingSkip(r.waiting); pingSkip(r.installing); };
+      const id = setInterval(poke, 200); setTimeout(() => clearInterval(id), 15000); poke();
     }).catch(e => console.warn('SW registration failed', e));
     // Settles once we know whether an update is about to land. A landing update ends in a reload, so the 3D menu scene (a multi-second
     // main-thread task that also starves controllerchange, the reload, and clicks) and the cutscene prefetch (which shares the link with
@@ -165,7 +166,7 @@ async function boot() {
     })();
     // only a controlling worker means this is an update (a first visit's installing SW is not stale). Hard-capped: it never waits longer than ~13.5 s in total.
     window.__sfEnsureFresh = kind => within((async () => {
-      if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return false;
+      if (!hadSW || !navigator.serviceWorker || !navigator.serviceWorker.controller) return false;
       let r = await within(navigator.serviceWorker.getRegistration(), 1500);
       let ver = await askVersion(navigator.serviceWorker.controller);
       const isStale = () => !!(r && (r.waiting || (r.installing && r.active))) || !!(ver && window.__SF_BUILD && ver !== window.__SF_BUILD);
@@ -181,11 +182,13 @@ async function boot() {
       showUpdating();
       if (r) { pingSkip(r.waiting); pingSkip(r.installing); pingSkip(navigator.serviceWorker.controller); r.update && r.update().catch(() => {}); }
       let claimed = false;
-      const iv = setInterval(() => { // keep poking a waiting worker; skipWaiting at install is not always enough
+      // a worker already sitting in waiting often never claims (v22: ~22%). Give it ~3 s, then start on this build; never loop.
+      const waitMs = (r && r.waiting) ? 3000 : 12000;
+      const iv = setInterval(() => {
         navigator.serviceWorker.getRegistration().then(reg => { if (reg) { pingSkip(reg.waiting); pingSkip(reg.installing); } }).catch(() => {});
       }, 400);
       await new Promise(resolve => {
-        const t = setTimeout(resolve, 12000);
+        const t = setTimeout(resolve, waitMs);
         navigator.serviceWorker.addEventListener('controllerchange', () => { claimed = true; clearTimeout(t); resolve(); }, { once: true });
       });
       clearInterval(iv);
@@ -195,7 +198,7 @@ async function boot() {
         reloadOnce();
         return true;
       }
-      console.warn('[sw] update still pending after 12s; starting on controlling build', ver2);
+      console.warn('[sw] update still pending after ' + (waitMs / 1000) + 's; starting on controlling build', ver2);
       return false; // start on whatever is still controlling
     })(), 13500, false).then(v => { if (v === false) { const u = document.getElementById('sfUpdating'); if (u && !window.__sfReloading) u.hidden = true; } return v; });
     setTimeout(() => { try { sessionStorage.removeItem('sf_reloaded'); } catch (e) {} }, 20000); // the loop guard only has to outlive the reload it guards
