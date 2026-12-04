@@ -24,7 +24,7 @@ async function boot() {
   let settleGlb; const world = { renderer: null, name: '', menu3d: null, glbReady: new Promise(r => { settleGlb = r; }) };
 
   const startGame = async (opts) => {
-    const ls = document.getElementById('loadScreen'); if (ls) ls.hidden = false; const _up = document.getElementById('sfUpdating'); if (_up) _up.hidden = true; document.documentElement.classList.remove('sf-boot');
+    const ls = document.getElementById('loadScreen'); if (ls) ls.hidden = false; const _up = document.getElementById('sfUpdating'); if (_up) _up.hidden = true; document.documentElement.classList.remove('sf-boot'); try { if (window.__sfDismissBoot) window.__sfDismissBoot(); } catch (e) {}
     bootLog('Starting match…', 0.05);
     const races = [...new Set(opts.slots.map(s => s.race).filter(r => RNAME[r]))];
     world.wantRaces = races; world.ownRace = opts.slots[opts.me || 0].race; if (world.prioritize) world.prioritize(races, true, world.ownRace); // the match's races jump the model queue
@@ -77,7 +77,7 @@ async function boot() {
   // Show the HTML menu immediately. Heavy work (three.js import, renderer.init, KTX2/meshopt, GLBs, the 3D hero
   // terrain) runs afterwards so a cold ?gpuwebgl=1 boot cannot stall the menu behind shader compile or MenuScene.
   window.menu = new Menu(startGame); audio.initUI(); audio.music('menu');
-  try { sessionStorage.removeItem('sf_updating'); if (!sessionStorage.getItem('sf_autostart')) { const u = document.getElementById('sfUpdating'); if (u) u.hidden = true; document.documentElement.classList.remove('sf-boot'); } } catch (e) {}
+  try { sessionStorage.removeItem('sf_updating'); if (!sessionStorage.getItem('sf_autostart')) { const u = document.getElementById('sfUpdating'); if (u) u.hidden = true; document.documentElement.classList.remove('sf-boot'); try { if (window.__sfDismissBoot) window.__sfDismissBoot(); } catch (e2) {} } } catch (e) {}
   if (sessionStorage.getItem('sf_autostart')) { // a match-start click asked us to reload into this build; start that match once
     const kind = sessionStorage.getItem('sf_autostart'); sessionStorage.removeItem('sf_autostart');
     let opts = {}; try { opts = JSON.parse(sessionStorage.getItem('sf_autoopts') || '{}'); } catch (e) {}
