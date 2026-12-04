@@ -65,6 +65,7 @@ async function boot() {
   // Show the HTML menu immediately. Heavy work (three.js import, renderer.init, KTX2/meshopt, GLBs, the 3D hero
   // terrain) runs afterwards so a cold ?gpuwebgl=1 boot cannot stall the menu behind shader compile or MenuScene.
   window.menu = new Menu(startGame); audio.initUI(); audio.music('menu');
+  try { sessionStorage.removeItem('sf_updating'); if (!sessionStorage.getItem('sf_autostart')) { const u = document.getElementById('sfUpdating'); if (u) u.hidden = true; } } catch (e) {}
   if (sessionStorage.getItem('sf_autostart')) { // a match-start click asked us to reload into this build; start that match once
     const kind = sessionStorage.getItem('sf_autostart'); sessionStorage.removeItem('sf_autostart');
     let opts = {}; try { opts = JSON.parse(sessionStorage.getItem('sf_autoopts') || '{}'); } catch (e) {}
@@ -99,40 +100,86 @@ async function boot() {
       if (window.game || document.body.classList.contains('ingame')) return;
       if (window.__sfReloading) return;
       if (sessionStorage.getItem('sf_reloaded') === '1' && !sessionStorage.getItem('sf_autostart')) return;
-      window.__sfReloading = true; sessionStorage.setItem('sf_reloaded', '1'); location.reload();
+      window.__sfReloading = true; window.__sfStarting = true; // block MenuScene: a 3 s main-thread task here delays pagehide and is the 4 s blank gap
+      try { if (world.mp4Prefetch) world.mp4Prefetch.abort(); } catch (e) {}
+      try { if (world.menu3d && world.menu3d.dispose) world.menu3d.dispose(); } catch (e) {}
+      try {
+        const r = world.renderer;
+        if (r) {
+          if (r.setAnimationLoop) r.setAnimationLoop(null);
+          if (r.dispose) r.dispose();
+          const el = r.domElement; if (el && el.parentNode) el.parentNode.removeChild(el);
+        }
+      } catch (e) {}
+      showUpdating();
+      sessionStorage.setItem('sf_reloaded', '1'); sessionStorage.setItem('sf_updating', '1');
+      try { window.stop(); } catch (e) {} // drop in-flight fetches so the document can unload
+      location.replace(location.href);
     };
     const watch = r => {
       if (!r) return;
-      // ping the worker object itself on every state change (r.waiting can still be null at the 'installed' instant)
-      const arm = w => { if (!w || w.__sfArmed) return; w.__sfArmed = true; pingSkip(w); w.addEventListener('statechange', () => pingSkip(w)); };
+      // a waiting worker cannot activate while the old worker is still busy serving this page's in-flight fetches (the 25 Mbps
+      // case, where the first paint burst keeps the old worker occupied). Stop starting new work, then keep skipping.
+      const yieldToUpdate = () => {
+        if (window.game || document.body.classList.contains('ingame') || window.__sfReloading) return;
+        window.__sfStarting = true; // no MenuScene / match start on a document we are about to leave
+        try { if (world.mp4Prefetch) world.mp4Prefetch.abort(); } catch (e) {}
+        try { if (world.menu3d && world.menu3d.dispose) world.menu3d.dispose(); } catch (e) {}
+        showUpdating();
+        try { window.stop(); } catch (e) {} // cancel in-flight fetches so the old worker can go idle and the new one can activate
+        pingSkip(r.waiting); pingSkip(r.installing);
+      };
+      const arm = w => {
+        if (!w || w.__sfArmed) return; w.__sfArmed = true; pingSkip(w);
+        w.addEventListener('statechange', () => { pingSkip(w); if (w.state === 'installed' || w.state === 'waiting') yieldToUpdate(); });
+      };
       arm(r.installing); arm(r.waiting); pingSkip(r.waiting); pingSkip(r.installing);
-      r.addEventListener('updatefound', () => arm(r.installing));
+      r.addEventListener('updatefound', () => { arm(r.installing); yieldToUpdate(); });
+      if (r.waiting || r.installing) yieldToUpdate();
     };
+    const cap = ms => new Promise(r => setTimeout(r, ms));
+    const within = (p, ms, dflt = null) => Promise.race([Promise.resolve(p).catch(() => dflt), cap(ms).then(() => dflt)]); // nothing below may wait without a limit
     // only an update (there was already a controlling worker) reloads; a first visit's claim must not, even if a click already stashed sf_autostart
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSW) reloadOnce(); });
-    navigator.serviceWorker.register('sw.js').then(r => { if (!r) return; if (hadSW) r.update(); watch(r); }).catch(e => console.warn('SW registration failed', e));
-    // only a controlling worker means this is an update (a first visit's installing SW is not stale)
-    window.__sfEnsureFresh = async kind => {
+    navigator.serviceWorker.register('sw.js').then(r => {
+      if (!r) return; if (hadSW) r.update().catch(() => {}); watch(r);
+      if (hadSW) { // a just-installed worker can sit in waiting if the first skipWaiting lost the race; keep poking until it claims or we give up
+        const poke = () => { pingSkip(r.waiting); pingSkip(r.installing); };
+        const id = setInterval(poke, 200); setTimeout(() => clearInterval(id), 15000); poke();
+      }
+    }).catch(e => console.warn('SW registration failed', e));
+    // Settles once we know whether an update is about to land. A landing update ends in a reload, so the 3D menu scene (a multi-second
+    // main-thread task that also starves controllerchange, the reload, and clicks) and the cutscene prefetch (which shares the link with
+    // the worker's install) wait for it. Bounded: 1.5 s registration + 3 s update check + 8 s for the install to claim.
+    window.__sfUpdateSettled = (async () => {
+      if (!hadSW) return;
+      const reg = await within(navigator.serviceWorker.getRegistration(), 1500); if (!reg) return;
+      await within(reg.update(), 3000);
+      let w = reg.installing || reg.waiting;
+      if (!w) { // update() can resolve before updatefound; give the new script a moment to appear
+        await new Promise(res => { const t = setTimeout(res, 800); reg.addEventListener('updatefound', () => { clearTimeout(t); res(); }, { once: true }); });
+        w = reg.installing || reg.waiting;
+      }
+      if (!w) return;
+      await Promise.race([new Promise(res => { navigator.serviceWorker.addEventListener('controllerchange', res, { once: true }); w.addEventListener('statechange', () => { if (w.state === 'redundant') res(); }); }), cap(8000)]);
+    })();
+    // only a controlling worker means this is an update (a first visit's installing SW is not stale). Hard-capped: it never waits longer than ~13.5 s in total.
+    window.__sfEnsureFresh = kind => within((async () => {
       if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return false;
-      let r = await navigator.serviceWorker.getRegistration();
+      let r = await within(navigator.serviceWorker.getRegistration(), 1500);
       let ver = await askVersion(navigator.serviceWorker.controller);
-      // a first visit's still-installing worker is not an update; only a newer worker (or a version mismatch) is stale
       const isStale = () => !!(r && (r.waiting || (r.installing && r.active))) || !!(ver && window.__SF_BUILD && ver !== window.__SF_BUILD);
       let stale = isStale();
-      if (!stale && r && hadSW && performance.now() < 15000) { // a deploy's new sw.js may still be in flight right after this load
-        await new Promise(resolve => {
-          const t = setTimeout(resolve, 2000);
-          r.addEventListener('updatefound', () => { clearTimeout(t); resolve(); }, { once: true });
-          if (r.update) r.update().then(() => { clearTimeout(t); resolve(); }).catch(() => { clearTimeout(t); resolve(); });
-        });
-        r = (await navigator.serviceWorker.getRegistration()) || r;
+      if (!stale && r && hadSW && performance.now() < 15000) { // a deploy's new sw.js may still be in flight right after this load: the boot-time check settles first
+        await within(window.__sfUpdateSettled, 2000);
+        r = (await within(navigator.serviceWorker.getRegistration(), 1500)) || r;
         ver = await askVersion(navigator.serviceWorker.controller);
         stale = isStale();
       }
       if (!stale) return false;
       if (sessionStorage.getItem('sf_reloaded') === '1') return false; // already reloaded once this session: don't loop
       showUpdating();
-      if (r) { pingSkip(r.waiting); pingSkip(r.installing); pingSkip(navigator.serviceWorker.controller); r.update && r.update(); }
+      if (r) { pingSkip(r.waiting); pingSkip(r.installing); pingSkip(navigator.serviceWorker.controller); r.update && r.update().catch(() => {}); }
       let claimed = false;
       const iv = setInterval(() => { // keep poking a waiting worker; skipWaiting at install is not always enough
         navigator.serviceWorker.getRegistration().then(reg => { if (reg) { pingSkip(reg.waiting); pingSkip(reg.installing); } }).catch(() => {});
@@ -150,13 +197,16 @@ async function boot() {
       }
       console.warn('[sw] update still pending after 12s; starting on controlling build', ver2);
       return false; // start on whatever is still controlling
-    };
+    })(), 13500, false).then(v => { if (v === false) { const u = document.getElementById('sfUpdating'); if (u && !window.__sfReloading) u.hidden = true; } return v; });
+    setTimeout(() => { try { sessionStorage.removeItem('sf_reloaded'); } catch (e) {} }, 20000); // the loop guard only has to outlive the reload it guards
   }
 
   world.rendererReady = (async () => {
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (window.__sfReloading) return { renderer: null, name: '' };
     bootLog('Downloading three.js…', 0.12);
     const THREE = await import('three');
+    if (window.__sfReloading) return { renderer: null, name: '' };
     setTHREE(THREE);
     bootLog('Initialising renderer…', 0.28);
     let renderer = null, name = '';
@@ -191,6 +241,7 @@ async function boot() {
   })();
 
   const { renderer, name } = await world.rendererReady;
+  if (window.__sfReloading || !renderer) return; // an update reload is in flight: do not start GLB / MenuScene on a document that is leaving
   world.renderer = renderer; world.name = name; window.__rendererName = name;
 
   bootLog('Loading models…', 0.55);
@@ -219,7 +270,8 @@ async function boot() {
     }
   };
   const raceClip = () => { const sel = document.getElementById('raceSel'), R = sel && RACES[sel.value]; return R && R.clip ? [R.clip] : []; };
-  world.glbReady.then(() => GLB.allReady).then(() => new Promise(r => setTimeout(r, 1500))).then(() => {
+  world.glbReady.then(() => GLB.allReady).then(() => window.__sfUpdateSettled).then(() => new Promise(r => setTimeout(r, 1500))).then(() => {
+    try { const c = navigator.serviceWorker && navigator.serviceWorker.controller; if (c) c.postMessage({ type: 'WARM' }); } catch (e) {} // fill the rest of the shell cache now that the menu is idle
     mp4Fetch([INTRO.file, ...raceClip()]);
     const sel = document.getElementById('raceSel'); if (sel) sel.addEventListener('change', () => mp4Fetch(raceClip())); // a newly picked race's intro
   });
@@ -227,11 +279,11 @@ async function boot() {
   // The 3D menu scene (terrain + props) is a 4-5 s main-thread task: build it only after every model has streamed and the
   // thread is idle, and never once a match has been started (the hero image stays until then).
   if (!/[?&]menu3d=0\b/.test(location.search)) {
-    world.glbReady.then(() => GLB.allReady).then(() => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 3000 }) : setTimeout(r, 200))).then(async () => {
-      if (world.matchStarted) return;
+    world.glbReady.then(() => GLB.allReady).then(() => window.__sfUpdateSettled).then(() => new Promise(r => window.requestIdleCallback ? requestIdleCallback(r, { timeout: 3000 }) : setTimeout(r, 200))).then(async () => {
+      if (world.matchStarted || window.__sfStarting || window.__sfReloading) return; // a click or an update reload is in flight: no multi-second scene build now
       bootLog('Preparing the 3D scene…', 0.99);
       const { MenuScene } = await import('./menu3d.js');
-      if (world.matchStarted) return;
+      if (world.matchStarted || window.__sfStarting || window.__sfReloading) return; // a click or an update reload is in flight: no multi-second scene build now
       world.menu3d = window.__m3 = new MenuScene(renderer, world.glbReady);
       if (!document.body.classList.contains('ingame')) bootLog('Ready', 1);
     }).catch(e => console.warn('[menu3d] fallback to the hero image:', e));

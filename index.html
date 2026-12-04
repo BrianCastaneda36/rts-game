@@ -25,9 +25,9 @@
 #sfUpdating{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:rgba(7,11,16,.88);color:#e9f2f8;font:700 22px Rajdhani,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}
 #sfUpdating[hidden]{display:none!important}
 </style>
-<meta name="sf-build" content="starfall-v21">
+<meta name="sf-build" content="starfall-v22">
 <script>
-window.__SF_BUILD = 'starfall-v21';
+window.__SF_BUILD = 'starfall-v22';
 // kick a waiting/installing worker as early as possible (the module boot does the reload / autostart)
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.getRegistration().then(r => {
@@ -89,7 +89,15 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 <body>
 <div id="sfUpdating" hidden>Updating…</div>
 <script>
-if (sessionStorage.getItem('sf_autostart')) { var _u = document.getElementById('sfUpdating'); if (_u) _u.hidden = false; }
+// paint "Updating…" synchronously on EVERY reload that is part of an upgrade (a match-start autostart, an idle-menu update reload, or the
+// first reload after an older build's update reload), before any module loads; main.js hides it once the menu is up
+(function () { try {
+  var s = sessionStorage, n = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+  var legacy = s.getItem('sf_reloaded') === '1' && !s.getItem('sf_ovl') && n && n.type === 'reload'; // older builds only set sf_reloaded
+  if (s.getItem('sf_autostart') || s.getItem('sf_updating') || legacy) {
+    s.setItem('sf_ovl', '1'); var u = document.getElementById('sfUpdating'); if (u) { u.hidden = false; setTimeout(function () { u.hidden = true; }, 9000); }
+  }
+} catch (e) {} })();
 </script>
 <div id="view"></div>
 <canvas id="overlay"></canvas>

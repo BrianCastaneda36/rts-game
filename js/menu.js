@@ -27,9 +27,10 @@ export class Menu {
     const stashAutostart = kind => { // set this first, before anything else: whichever reload wins can resume the match
       const opts = { race: ($('raceSel') || {}).value, aiCount: ($('aiCount') || {}).value, disasters: !!($('disastersOn') || {}).checked, name: ($('playerName') || {}).value };
       sessionStorage.setItem('sf_autostart', kind || 'sp'); sessionStorage.setItem('sf_autoopts', JSON.stringify(opts));
+      window.__sfStarting = true; // from the click on: no 3D menu scene build / daily popup, whichever reload wins
       window.__sfIgnoreSkipUntil = performance.now() + 800; // the click (and its pointerup / keyup) must never skip a cutscene
     };
-    const go = async (kind, fn) => { stashAutostart(kind); if (window.__sfEnsureFresh && await window.__sfEnsureFresh(kind)) return; starting(); fn(); };
+    const go = async (kind, fn) => { stashAutostart(kind); try { if (window.__sfEnsureFresh && await window.__sfEnsureFresh(kind)) return; } catch (e) { console.warn('[sw] freshness check failed; starting on this build', e); } starting(); fn(); };
     $('btnSP').onclick = () => { go('sp', () => this.single()); };
     $('btnHost').onclick = () => { go('host', () => this.host()); };
     $('btnJoin').onclick = () => { go('join', () => this.join()); };
