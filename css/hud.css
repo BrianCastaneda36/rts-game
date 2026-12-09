@@ -199,3 +199,6 @@ body[data-race=Mantis] #sidebar .pbtn.dis img { opacity: 0.6; filter: grayscale(
 /* debug HUD: hidden in the normal build. ?debug=1 shows the AI thought panel; ?debug=1 or ?fps=1 shows the renderer line. */
 html:not(.debug) #thought, html:not(.debug) #thoughtToggle { display: none !important; }
 html:not(.debug):not(.fps) #dbgline { display: none !important; }
+
+/* long button names (>10 chars): a touch smaller, and single long words break at their soft hyphen (Shape-shifter) instead of overflowing */
+#sidebar .pbtn .name.long { font-size: max(10px, calc(11 * var(--u))); letter-spacing: -0.02em; hyphens: manual; overflow-wrap: normal; }

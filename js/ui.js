@@ -50,7 +50,7 @@ export class UI {
     const g = this.g, me = g.me, isU = !!UNIT[type], d = isU ? g.tdefs[me].unit[type] : g.bdef(me, type), bio = BIO[type] || {};
     const why = isU ? g.unitWhy(me, type) : g.reqWhy(me, type), short = g.teams[me].credits < d.cost;
     const st = isU ? [d.hp && `HP ${d.hp}`, d.dmg && `DMG ${Math.round(d.dmg)}`, d.range && `RNG ${d.range}`, d.speed && `SPD ${d.speed.toFixed(1)}`] : [d.hp && `HP ${d.hp}`, d.power && `Power ${d.power > 0 ? '+' : ''}${d.power}`, d.dmg && `DMG ${d.dmg}`];
-    return `<h3><span>${d.name}</span><span class="c">$${d.cost}</span></h3><div class="r">${bio.role || (isU ? 'Unit' : 'Structure')}${d.time ? ` · ${(+d.time).toFixed(d.time < 10 ? 1 : 0)}s` : ''}</div><p>${st.filter(Boolean).join(' · ')}</p>${bio.text ? `<p>${bio.text}</p>` : ''}${why ? `<div class="why">${why}</div>` : short ? `<div class="why">Needs $${d.cost}</div>` : ''}`;
+    return `<h3><span>${d.name}</span><span class="c">$${d.cost}</span></h3><div class="r">${bio.role || (isU ? 'Unit' : 'Structure')}${d.time ? ` · ${(+d.time).toFixed(d.time < 10 ? 1 : 0)}s` : ''}</div><p>${st.filter(Boolean).join(' · ')}</p>${bio.text ? `<p>${bio.text}</p>` : ''}${why ? `<div class="why">${why}</div>` : short ? `<div class="why">Needs $${d.cost}</div>` : ''}${isU ? '<div class="sf-hotkeys"><b>Click</b> queue · <b>Right-click</b> cancel · <b>Right-click</b> ground with the building selected: rally</div>' : ''}`;
   }
   bindTips() { // 250 ms hover delay (motion token), tooltip sound, credits only
     const tip = $('tip'); let tmr = 0, cur = null;
@@ -80,7 +80,7 @@ export class UI {
       const b = document.createElement('div'); b.className = 'btn pbtn order';
       const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = ki ? `assets/ui/icons/${ki}.png` : this.portraits[type];
       const img = src ? `<img src="${src}" alt="" draggable="false">` : ''; b.dataset.type = type; b.classList.add('hm-btn');
-      b.innerHTML = `${img}<div class="clock"></div><div class="hm-cooldown"></div><span class="name${def.name.length > 14 ? ' long' : ''}">${def.name}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
+      b.innerHTML = `${img}<div class="clock"></div><div class="hm-cooldown"></div><span class="name${def.name.length > 10 ? ' long' : ''}">${def.name.replace(/^Shapeshifter$/, 'Shape\u00ADshifter')}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
       b.onclick = () => { const cost = (UNIT[type] ? this.g.tdefs[this.g.me].unit[type] : this.g.bdef(this.g.me, type)).cost; if (this.g.teams[this.g.me].credits < cost) { const K = HMK(); if (K) K.denyShake(b.querySelector('.cost')); audio.play('place_deny'); } onClick(); }; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
       if (UNIT[type] && UNIT[type].race) b.classList.add('race');
       $(parent).appendChild(b); this.btns[type] = b;
@@ -165,6 +165,11 @@ export class UI {
     if (key !== this.selKey) { // selection change: card sound + slide up 12px / fade (hud-motion)
       if (sel.length) { audio.play('card'); sp.classList.remove('is-hidden'); const K = HMK(); if (K) K.slideUpCommandCard(sp, { buttons: '.mu', cols: 8 }); } else sp.classList.add('is-hidden');
       this.selKey = key;
+    }
+    if (html && sel.some(e => e.team === me)) { // hotkey hints for what is selected
+      const mine = sel.filter(e => e.team === me), units = mine.some(e => !e.isBuilding && e.type !== 'harvester'), prod = mine.some(e => e.isBuilding && (e.type === 'barracks' || e.type === 'factory'));
+      const hk = units ? '<b>A</b>+click attack-move · <b>S</b> stop · <b>H</b> hold · <b>Ctrl+1–9</b> group · <b>1–9</b> select (2× centre)' : prod ? '<b>Right-click</b> ground: set rally point' + (mine[0].rally ? ' (set)' : '') : mine.some(e => e.type === 'harvester') ? '<b>Double-click</b> / <b>Ctrl+click</b>: select all harvesters on screen' : '';
+      if (hk) html += `<div class="sf-hotkeys">${hk}</div>`;
     }
     if (html) $('selinfo').innerHTML = html;
     const thought = (g.slots.length > 2 ? g.slots.map((s, i) => `<span style="color:${TEAM_CSS[i]}">■ ${s.name}${g.teams[i].alive ? '' : ' ✖'}</span>`).join(' ') + '<br>' : '') + (g.commander.thoughtHTML || '');

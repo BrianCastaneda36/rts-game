@@ -71,8 +71,8 @@ export class UnitAnim {
     const hook = HOOK[e.type] || e.type;
     const U = SND_UNIT[this.type];
     if (hook === 'foot' && this.footOK) foot('foot_' + U, pos, this.footGain);
-    else if (hook === 'attack_hit') playSnd('uattack_' + U, pos);
-    else if (hook === 'death_impact') playSnd('bodyfall_' + U, pos);
+    // 'attack_hit' sound: played from game.js fire() (the damage tick), NOT here - this dispatcher is LOD-gated (update(dt,pos,events) only runs events for rate<=2) so far/crowded units never reached it
+    // 'death_impact' bodyfall: played from AnimSystem's dying loop at the clip's body_impact time (runs for every dying unit, not LOD-gated)
     if (this.onEvent) this.onEvent(hook, e, pos);
   }
 }
@@ -118,6 +118,7 @@ export class AnimSystem {
     }
     for (let i = this.dying.length - 1; i >= 0; i--) { // death clip, hold, then sink and remove
       const d = this.dying[i]; d.t += dt; step(d.e, d.an);
+      if (d.bf != null && d.t >= d.bf) { d.bf = null; const U = SND_UNIT[d.e.type]; if (U) playSnd('bodyfall_' + U, d.e.pos); } // bodyfall at the body_impact time, every death
       if (d.t > d.dur + 1.2) d.mesh.position.y -= dt * 1.2;
       if (d.t > d.dur + 2.4) { g.scene.remove(d.mesh); this.dying.splice(i, 1); }
     }
@@ -128,7 +129,8 @@ export class AnimSystem {
     const an = e.mesh.userData.anim; if (!an) return false;
     const dur = an.death(e.pos); if (!dur) return false;
     if (e.mesh.userData.ring) e.mesh.userData.ring.visible = false;
-    this.dying.push({ e, an, mesh: e.mesh, t: 0, dur }); return true;
+    const ev = (an.model.events && an.model.events.Death) || [], bi = ev.find(x => x.type === 'body_impact');
+    this.dying.push({ e, an, mesh: e.mesh, t: 0, dur, bf: bi ? bi.time : null }); return true;
   }
   crowds(dt) { // Swarmling swarm / infantry march loops fade in by group size (8+ moving on screen); footsteps duck by the same amount
     for (const [key, n, dk] of [['swarm_crowd', this.nSw, 'duckSw'], ['march_crowd', this.nInf, 'duckInf']]) {

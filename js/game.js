@@ -86,7 +86,7 @@ export class Game {
     this.entities = []; this.ore = []; this.projectiles = []; this.effects = [];
     this.teams = this.slots.map((sl, i) => ({ credits: 2500 + this.mods[i].credits, alive: true, dealt: 0, taken: 0, earned: 0, queues: { barracks: [], factory: [] }, age: 0 }));
     this.time = 0; this.selected = new Set(); this.placing = null; this.ghost = null; this.over = false;
-    this.keys = {}; this.mouse = { x: 0, y: 0, inside: false }; this.drag = null;
+    this.groups = {}; this.amove = false; this.keys = {}; this.mouse = { x: 0, y: 0, inside: false }; this.drag = null;
     this.raycaster = new THREE.Raycaster(); this.last = performance.now(); this.winT = 0;
     if (this.isClient) this.initOre(opts.oreInit || []); else { this.spawnOre(); this.setupBases(); }
     audio.startGameMusic();
@@ -356,7 +356,8 @@ export class Game {
     const sx = b.pos.x + dx * (b.r + 1.6), sz = b.pos.z + dz * (b.r + 1.6);
     const u = this.createUnit(b.team, type, sx, sz);
     if (b.team === this.me) audio.play('ready');
-    if (type !== 'harvester') { u.moveTo = new THREE.Vector3(sx + dx * 6 + (Math.random() - 0.5) * 6, 0, sz + dz * 6 + (Math.random() - 0.5) * 6); u.moveSet = this.time; }
+    if (type !== 'harvester' && b.rally) { u.moveTo = new THREE.Vector3(b.rally.x + (Math.random() - 0.5) * 4, 0, b.rally.z + (Math.random() - 0.5) * 4); u.moveSet = this.time; u.attackMove = true; } // rally point
+    else if (type !== 'harvester') { u.moveTo = new THREE.Vector3(sx + dx * 6 + (Math.random() - 0.5) * 6, 0, sz + dz * 6 + (Math.random() - 0.5) * 6); u.moveSet = this.time; }
     return u;
   }
   updateProduction(dt) {
@@ -365,9 +366,12 @@ export class Game {
       if (t === this.me && mult < 1) audio.play('lowpower');
       for (const k of ['barracks', 'factory']) {
         const q = this.teams[t].queues[k]; if (!q.length) continue;
-        const b = this.producer(t, k) || (k === 'factory' && q[0].type === 'harvester' ? this.harvSrc(t) : null); if (!b) continue;
-        q[0].t += dt * mult;
-        if (q[0].t >= this.tdefs[t].unit[q[0].type].time) this.spawnFrom(b, q.shift().type);
+        const bs = this.entities.filter(e => !e.dead && e.team === t && e.type === k && !e.constructing); // every finished Barracks / War Factory works the shared queue in parallel
+        if (!bs.length && k === 'factory' && q[0].type === 'harvester') { const h = this.harvSrc(t); if (h) bs.push(h); }
+        if (!bs.length) continue;
+        const n = Math.min(bs.length, q.length), done = [];
+        for (let i = 0; i < n; i++) { if (!bs[i] || (bs[i].type !== k && q[i].type !== 'harvester')) break; q[i].t += dt * mult; if (q[i].t >= this.tdefs[t].unit[q[i].type].time) done.push(i); }
+        for (let j = done.length - 1; j >= 0; j--) { const i = done[j]; this.spawnFrom(bs[i], q.splice(i, 1)[0].type); }
       }
     }
   }
@@ -427,10 +431,11 @@ export class Game {
     const d = u.def; u.cd -= dt;
     if (u.target && (u.target.dead || (u.target.def.fly && !(d.air > 0)))) u.target = null;
     if (u.target && u.moveTo && !u.attackMove && !u.chase) u.target = null; // an explicit move order beats auto-acquire/retaliation until it arrives (arrived() is pathLeft-based and re-paths stalls)
-    if (!u.target && (!u.moveTo || u.attackMove)) { const e = this.nearestEnemy(u, d.range + 3 + (d.sight || 0)); if (e) { u.target = e; u.chase = false; } }
+    if (!u.target && (!u.moveTo || u.attackMove)) { const e = this.nearestEnemy(u, u.hold ? d.range : d.range + 3 + (d.sight || 0)); if (e) { u.target = e; u.chase = false; } }
     if (u.target) {
       const ed = this.edist(u, u.target);
-      if (!u.chase && ed > d.range + 8) u.target = null;
+      if (u.hold && !u.chase && ed > d.range) u.target = null; // hold position: fire at what is in range, never step out
+      else if (!u.chase && ed > d.range + 8) u.target = null;
       else if (ed > d.range) this.moveToward(u, u.target.pos, dt);
       else {
         this.faceDir(u, u.target.pos.x - u.pos.x, u.target.pos.z - u.pos.z, dt);
@@ -510,7 +515,9 @@ export class Game {
     const raceSnd = 'race_' + (this.slots[u.team] ? this.slots[u.team].race : 'Nordic'); u.lastFire = this.time;
     if (u.def.melee) { // berserker axe / swarmling bite: no projectile
       u.mesh.userData.recoil = 1; if (u.team === this.me || t.team === this.me) audio.combat();
-      audio.play(raceSnd, u.pos); audio.play('impact', t.pos, { gain: 0.6, rate: 0.8 });
+      const hitSnd = 'uattack_' + SND_UNIT[u.type], hasHit = !!u.mesh.userData.anim && audio.has(hitSnd); // hit sound at the damage tick (anim-event dispatch is LOD-gated)
+      if (hasHit) audio.play(hitSnd, u.pos); else audio.play(raceSnd, u.pos);
+      audio.play('impact', t.pos, { gain: 0.6, rate: 0.8 });
       if (this.net && this.authority) this.netEvents.push(['f', u.id, t.id]);
       this.fx.impact(new THREE.Vector3(t.pos.x, t.pos.y + 0.6, t.pos.z), 'bullet', t.isBuilding ? 'bld' : t.def.armor);
       if (!t.dead) this.damage(t, u.def.dmg * MULT.bullet[t.isBuilding ? 'bld' : t.def.armor] * 1.6 * (0.8 + Math.random() * 0.4), u, u.team);
@@ -530,6 +537,7 @@ export class Game {
     if (u.isBuilding) { const rc = (this.slots[u.team] && this.slots[u.team].race) || 'Nordic'; audio.play(u.def.aa && audio.has('aaturret_' + rc) ? 'aaturret_' + rc : 'turret_' + rc, u.pos); return; } // per-race turret fire (AA sound when delivered)
     audio.play(u.def.weapon === 'bullet' ? 'rifle' : u.def.weapon === 'rocket' ? 'rocket' : 'cannon', u.pos);
     const an = u.mesh.userData.anim; if (an && this.isClient) an.attack(u.pos); // clients only learn of the shot now
+    if (an && SND_UNIT[u.type] && audio.has('uattack_' + SND_UNIT[u.type])) audio.play('uattack_' + SND_UNIT[u.type], u.pos); // hit sound at the damage tick (anim-event dispatch is LOD-gated)
     if (!(an && audio.has('uattack_' + SND_UNIT[u.type])) && Math.random() < (UNIT[u.type].race ? 0.9 : 0.5)) audio.play(raceSnd, u.pos); // race attack layer (signature units almost always)
     if (u.type === 'rifle') this.fx.casing(new THREE.Vector3(u.pos.x, u.pos.y + 0.9, u.pos.z), dir.x, dir.z);
     if (u.type === 'tank') { this.fx.casing(new THREE.Vector3(u.pos.x, u.pos.y + 1.4, u.pos.z), -dir.x, -dir.z); this.fx.onBoom(u.pos, 0.35); }
@@ -781,8 +789,20 @@ export class Game {
   takeOverByAI(team) { this.slots[team].human = false; this.slots[team].name += ' (AI)'; this.commanders[team] = new Commander(this, team); }
 
   // ---------- visuals only (no gameplay state is touched here) ----------
+  updateRally(vt) { // rally marker: a flag + ring at the rally point of a selected Barracks / War Factory
+    let rb = null; for (const e of this.selected) if (!e.dead && e.isBuilding && e.team === this.me && e.rally) { rb = e; break; }
+    if (!rb) { if (this.rallyMk) this.rallyMk.visible = false; return; }
+    if (!this.rallyMk) {
+      const m = this.rallyMk = new THREE.Group(); m.name = 'sfRallyMarker';
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffd84a }), pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 6), mat); pole.position.y = 1.6; m.add(pole);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.8), new THREE.MeshBasicMaterial({ color: 0xffd84a, side: THREE.DoubleSide })); flag.position.set(0.7, 2.75, 0); m.add(flag);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 28), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; m.add(ring); m.userData.ring = ring;
+      this.scene.add(m);
+    }
+    const m = this.rallyMk; m.visible = true; m.position.set(rb.rally.x, heightAt(rb.rally.x, rb.rally.z), rb.rally.z); m.userData.ring.scale.setScalar(1 + 0.15 * Math.sin(vt * 4));
+  }
   updateVisuals(dt) {
-    const vt = (this.vt = (this.vt || 0) + dt), fx = this.fx;
+    const vt = (this.vt = (this.vt || 0) + dt), fx = this.fx; this.updateRally(vt);
     for (const e of this.entities) {
       if (e.dead) continue;
       const ud = e.mesh.userData, lp = ud.lp || (ud.lp = e.pos.clone());
@@ -948,6 +968,7 @@ export class Game {
     return best;
   }
   selectSameType(ent, add) { this.setSel(this.units(this.me).filter(u => u.type === ent.type && (() => { const p = this.project(u.pos, 0.5); return p.x >= 0 && p.x <= innerWidth && p.y >= 0 && p.y <= innerHeight; })()), add); }
+  setAmove(on) { this.amove = !!on; document.body.classList.toggle('sf-amove', this.amove); }
   setSel(list, add) {
     if (!add) { for (const e of this.selected) e.mesh.userData.ring.visible = false; this.selected.clear(); }
     for (const e of list) { this.selected.add(e); const r = e.mesh.userData.ring; if (!r.visible) { r.visible = true; r.userData.snapT = performance.now(); r.userData.base ??= r.scale.x; if (!r.userData.ownMat) { r.material = r.material.clone(); r.material.transparent = true; r.userData.ownMat = true; r.userData.phase = Math.random() * Math.PI * 2; } } } // ring snap 1.25 -> 1.0 in 180 ms (kit selectRing curve)
@@ -1034,7 +1055,7 @@ export class Game {
         const ids = new Set(c.ids), sel = this.entities.filter(e => ids.has(e.id) && !e.dead && !e.isBuilding && e.team === team); if (!sel.length) return false;
         const ent = c.target ? this.entities.find(e => e.id === c.target && !e.dead) : null;
         if (ent && ent.team !== team) {
-          for (const u of sel) if (u.type !== 'harvester') { u.target = ent; u.chase = true; u.moveTo = null; u.orderTime = this.time; u.mood = 'ordered: attack'; }
+          for (const u of sel) if (u.type !== 'harvester') { u.target = ent; u.chase = true; u.moveTo = null; u.hold = false; u.orderTime = this.time; u.mood = 'ordered: attack'; }
           return true;
         }
         const g = { x: c.x, z: c.z };
@@ -1043,27 +1064,41 @@ export class Game {
         const n = movers.length, cols = Math.ceil(Math.sqrt(n));
         movers.forEach((u, i) => {
           const ox = (i % cols - (cols - 1) / 2) * 2.4, oz = (Math.floor(i / cols) - (cols - 1) / 2) * 2.4;
-          u.moveTo = new THREE.Vector3(g.x + ox, 0, g.z + oz); u.moveSet = this.time; u.target = null; u.attackMove = false; u.chase = false;
-          u.orderTime = this.time; u.mood = 'ordered: move';
+          u.moveTo = new THREE.Vector3(g.x + ox, 0, g.z + oz); u.moveSet = this.time; u.target = null; u.attackMove = !!c.am; u.chase = false; u.hold = false;
+          u.orderTime = this.time; u.mood = c.am ? 'ordered: attack-move' : 'ordered: move';
         });
         return true;
       }
+      case 'stop': case 'hold': { // S = stop, H = hold position
+        const ids = new Set(c.ids), sel = this.entities.filter(e => ids.has(e.id) && !e.dead && !e.isBuilding && e.team === team && e.type !== 'harvester'); if (!sel.length) return false;
+        for (const u of sel) { u.moveTo = null; u.nav = null; u.target = null; u.chase = false; u.attackMove = false; u.hold = c.c === 'hold'; u.orderTime = this.time; u.mood = c.c === 'hold' ? 'holding position' : 'stopped'; }
+        return true;
+      }
+      case 'rally': { const b = this.entities.find(e => e.id === c.id && !e.dead && e.isBuilding && e.team === team && (e.type === 'barracks' || e.type === 'factory')); if (!b) return false; b.rally = { x: c.x, z: c.z }; return true; }
     }
     return false;
   }
-  orderAt(sx, sy, groundOverride) {
-    const sel = [...this.selected].filter(e => !e.dead && !e.isBuilding && e.team === this.me); if (!sel.length) return false;
+  myUnitsSel() { return [...this.selected].filter(e => !e.dead && !e.isBuilding && e.team === this.me); }
+  orderAt(sx, sy, groundOverride, am) {
+    const sel = this.myUnitsSel();
+    if (!sel.length) { // a Barracks / War Factory selected: right-click on the ground sets its rally point
+      const bs = [...this.selected].filter(e => !e.dead && e.isBuilding && e.team === this.me && (e.type === 'barracks' || e.type === 'factory') && !e.constructing), gr = groundOverride || this.groundAt(sx, sy);
+      if (!bs.length || !gr) return false;
+      for (const b of bs) { this.command({ c: 'rally', id: b.id, x: +gr.x.toFixed(2), z: +gr.z.toFixed(2) }); if (this.isClient) b.rally = { x: gr.x, z: gr.z }; }
+      audio.play('move'); this.effect(gr, 1.2, 0xffd84a, 0.4); return true;
+    }
     const ent = groundOverride ? null : this.pick(sx, sy), g = groundOverride || this.groundAt(sx, sy);
     if (ent && ent.team !== this.me) { audio.play('attack'); this.command({ c: 'order', ids: sel.map(u => u.id), target: ent.id }); this.effect(ent.pos, 1.5, 0xff2222, 0.3); return true; }
     if (!g) return false;
-    audio.play('move'); this.command({ c: 'order', ids: sel.map(u => u.id), x: +g.x.toFixed(2), z: +g.z.toFixed(2) });
-    this.effect(g, 1, 0x33ff66, 0.3); return true;
+    audio.play(am ? 'attack' : 'move'); this.command({ c: 'order', ids: sel.map(u => u.id), x: +g.x.toFixed(2), z: +g.z.toFixed(2), am: am ? 1 : 0 });
+    this.effect(g, 1, am ? 0xff5533 : 0x33ff66, 0.3); return true;
   }
   bindInput() {
     const c = this.renderer.domElement;
     c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('mousedown', e => {
       if (this.over) return;
+      if (this.amove) { this.setAmove(false); if (e.button === 0) { this.orderAt(e.clientX, e.clientY, null, true); return; } if (e.button === 2) return; }
       if (e.button === 0) { if (this.placing) { this.tryPlace(); if (this.lineStart) this.lineDrag = true; return; } this.drag = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, shift: e.shiftKey }; }
       else if (e.button === 2) { if (this.placing) this.cancelPlacing(); else this.orderAt(e.clientX, e.clientY); }
     });
@@ -1091,13 +1126,34 @@ export class Game {
       if (pz && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'F10') && !cutscenePlaying() && !this.over && !e.repeat) { // Esc first cancels a placement; otherwise Esc/P/F10 open or close the pause menu
         if (e.code === 'F10') e.preventDefault();
         if (e.code === 'Escape' && !pz.isOpen && this.placing) { this.cancelPlacing(); return; }
+        if (e.code === 'Escape' && !pz.isOpen && this.amove) { this.setAmove(false); return; }
         if (e.code === 'Escape' && pz.isOpen) { pz.toggle(); return; } if (e.code !== 'Escape' && pz.isOpen) { pz.close(); return; }
         pz.open(); return;
       }
       if (pz && pz.isOpen) return; // paused: no game hotkeys
+      const mods = e.ctrlKey || e.metaKey || e.altKey;
+      if (/^Digit[1-9]$/.test(e.code) && !e.shiftKey) { // control groups: Ctrl(or Alt)+1-9 assigns, 1-9 selects, double-tap centres the camera
+        const n = +e.code.slice(5); e.preventDefault();
+        if (mods) { const ids = this.myUnitsSel().map(u => u.id); this.groups[n] = ids; if (ids.length) { audio.play('select'); this.ui && this.ui.alert && this.ui.alert(`Group ${n}: ${ids.length} unit${ids.length > 1 ? 's' : ''}`, 'good'); } return; }
+        if (e.repeat) return;
+        const list = (this.groups[n] || []).map(id => this.entities.find(x => x.id === id)).filter(x => x && !x.dead); this.groups[n] = list.map(x => x.id);
+        if (!list.length) return;
+        const now = performance.now(), dbl = this._grpTap && this._grpTap.n === n && now - this._grpTap.t < 400; this._grpTap = { n, t: now };
+        this.setSel(list, false);
+        if (dbl) { let x = 0, z = 0; for (const u of list) { x += u.pos.x; z += u.pos.z; } this.camTarget.set(x / list.length, 0, z / list.length); }
+        return;
+      }
+      const hasUnits = !mods && !e.shiftKey && this.myUnitsSel().length > 0;
+      if (hasUnits && (e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyH')) { // with units selected A/S/H are orders (arrows / edge-scroll still pan)
+        if (e.repeat) return;
+        if (e.code === 'KeyA') this.setAmove(true);
+        else { const ids = this.myUnitsSel().map(u => u.id); this.command({ c: e.code === 'KeyS' ? 'stop' : 'hold', ids }); audio.play('move'); this.setAmove(false); }
+        return;
+      }
+      if (e.code === 'Home') { const b = this.basePos(this.me); this.camTarget.set(b.x, 0, b.z); }
       this.keys[e.code] = true;
       if (e.code.startsWith('Arrow')) e.preventDefault();
-      if (e.code === 'Escape') { this.cancelPlacing(); this.setSel([], false); }
+      if (e.code === 'Escape') { if (this.amove) { this.setAmove(false); return; } this.cancelPlacing(); this.setSel([], false); }
       if (e.code === 'KeyQ') this.setQuality(TIERS[(TIERS.indexOf(this.quality) + 1) % TIERS.length]);
       if (e.code === 'KeyF' && e.shiftKey && this.fps) this.fps.toggle();
       if (e.code === 'KeyN') { this.showDmg = !this.showDmg; const el = document.getElementById('dmgToggle'); if (el) el.textContent = this.showDmg ? 'on' : 'off'; }
