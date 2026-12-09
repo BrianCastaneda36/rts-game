@@ -62,9 +62,9 @@ html.sf-boot #sfBootStatus{display:block}
 #sfUpdating{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#6a6b7b;color:#e9f2f8;font:700 22px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;text-align:center}
 #sfUpdating[hidden]{display:none!important}
 </style>
-<meta name="sf-build" content="starfall-v33">
+<meta name="sf-build" content="starfall-v34">
 <script>
-window.__SF_BUILD = 'starfall-v33';
+window.__SF_BUILD = 'starfall-v34';
 window.__sfDismissBoot = function () {
   try {
     if (window.__sfHoldBoot) return;
@@ -214,25 +214,26 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
 </div>
 <div id="alert"></div>
 <div id="sfPause" class="sf-pause" hidden role="dialog" aria-modal="true" aria-labelledby="sfPauseTitle">
-  <div class="menu-card sf-pause-card">
+  <div class="menu-card sf-pause-card sf-panel">
     <h2 id="sfPauseTitle" class="sf-pause-title">PAUSED</h2>
     <div id="sfPauseNote" class="sf-pause-note">Game paused</div>
     <div id="sfPauseMain" class="sf-pause-view">
-      <button class="big sf-pause-btn" id="sfPauseResume">&#9654; Resume <small>(Esc / P)</small></button>
-      <button class="big sf-pause-btn" id="sfPauseOptions">&#9881; Options</button>
-      <button class="big sf-pause-btn" id="sfPauseRestart">&#8635; Restart match</button>
-      <button class="big sf-pause-btn sf-pause-quit" id="sfPauseQuit">&#9664; Quit to main menu</button>
+      <button class="big sf-pause-btn" id="sfPauseResume" data-sf-action="resume">&#9654; Resume <small>(Esc / P)</small></button>
+      <button class="big sf-pause-btn" id="sfPauseOptions" data-sf-action="options">&#9881; Options</button>
+      <button class="big sf-pause-btn" id="sfPauseRestart" data-sf-action="restart">&#8635; Restart match</button>
+      <button class="big sf-pause-btn sf-pause-quit" id="sfPauseQuit" data-sf-action="quit">&#9664; Quit to main menu</button>
     </div>
+    <div class="sf-slot"></div><!-- reserved: difficulty picker / skin slot -->
     <div id="sfPauseOpts" class="sf-pause-view" hidden>
       <div class="menu-vol sf-pause-vol"><div class="vol-hdr">&#128266; Sound</div>
         <label>Master<input type="range" id="sfVol_master" min="0" max="100" step="1"></label>
         <label>Music<input type="range" id="sfVol_music" min="0" max="100" step="1"></label>
         <label>Effects<input type="range" id="sfVol_sfx" min="0" max="100" step="1"></label></div>
-      <button class="big sf-pause-btn" id="sfPauseBack">Back</button>
+      <button class="big sf-pause-btn" id="sfPauseBack" data-sf-action="back">Back</button>
     </div>
     <div id="sfPauseConfirm" class="sf-pause-view" hidden>
       <p id="sfPauseConfirmText" class="sf-pause-confirm-text"></p>
-      <div class="menu-row two"><button class="big sf-pause-btn sf-pause-yes" id="sfPauseYes">Yes</button><button class="big sf-pause-btn" id="sfPauseNo">No</button></div>
+      <div class="menu-row two"><button class="big sf-pause-btn sf-pause-yes" id="sfPauseYes" data-sf-action="confirm-yes">Yes</button><button class="big sf-pause-btn" id="sfPauseNo" data-sf-action="confirm-no">No</button></div>
     </div>
   </div>
 </div>

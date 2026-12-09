@@ -13,18 +13,18 @@ export function initPause(game) {
     get isOpen() { return !root.hidden; },
     open() {
       if (!root.hidden || game.over || !document.body.classList.contains('ingame')) return;
-      root.hidden = false; view('main'); game.keys = {}; game.drag = null;
+      root.hidden = false; root.classList.add('is-open'); view('main'); game.keys = {}; game.drag = null;
       if (game.mode === 'sp') { game.userPaused = true; try { if (audio.ctx && audio.ctx.state === 'running') audio.ctx.suspend(); } catch (e) {} }
       $('sfPauseNote').textContent = game.mode === 'sp' ? 'Game paused' : 'Multiplayer: the match keeps running';
       $('sfPauseRestart').hidden = game.mode !== 'sp';
       const tip = $('tip'); if (tip) tip.classList.remove('show');
-      window.dispatchEvent(new Event('sf-pause-open'));
+      window.dispatchEvent(new Event('sf-pause-open')); window.dispatchEvent(new Event('sf:pause-open'));
       $('sfPauseResume').focus();
     },
     close() {
-      if (root.hidden) return; root.hidden = true; game.userPaused = false; game.last = performance.now(); // no catch-up step after the pause
+      if (root.hidden) return; root.hidden = true; root.classList.remove('is-open'); game.userPaused = false; game.last = performance.now(); // no catch-up step after the pause
       try { if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume(); } catch (e) {}
-      window.dispatchEvent(new Event('sf-pause-close'));
+      window.dispatchEvent(new Event('sf-pause-close')); window.dispatchEvent(new Event('sf:pause-close'));
     },
     toggle() { if (P.isOpen) { if (!$('sfPauseMain').hidden) P.close(); else view('main'); } else P.open(); },
   };

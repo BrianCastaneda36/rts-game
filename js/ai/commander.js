@@ -104,7 +104,7 @@ export class Commander {
     this.decision = d; this.strategy = STRATEGIES[d.s];
     this.act(d);
     if (tm.credits > 1400 && !this.saveFor && !this.queenSave) this.produce(d, 2);
-    { const h = g.countType(this.team, 'harvester'), want = Math.min(4, g.countType(this.team, 'refinery') * 2); if (h < want && g.producer(this.team, 'factory') && tm.queues.factory.filter(q => q.type === 'harvester').length < 1 && tm.credits >= UNIT.harvester.cost) g.enqueue(this.team, 'harvester'); } // harvester floor: raids must not starve the economy into a stalemate // spend surplus on army instead of banking it
+    { const h = g.countType(this.team, 'harvester'), want = Math.min(4, g.countType(this.team, 'refinery') * 2); if (h < want && (g.producer(this.team, 'factory') || (h < g.countType(this.team, 'refinery') && !g.unitWhy(this.team, 'harvester'))) && tm.queues.factory.filter(q => q.type === 'harvester').length < 1 && tm.credits >= UNIT.harvester.cost) g.enqueue(this.team, 'harvester'); } // harvester floor: raids must not starve the economy into a stalemate // spend surplus on army instead of banking it
     const top = (names, p) => names.map((n, i) => [n, p[i]]).sort((a, b) => b[1] - a[1]);
     const bars = (names, p, k) => top(names, p).slice(0, k).map(([n, v]) => `${n} ${(v * 100).toFixed(0)}%<span class="bar" style="width:${Math.round(v * 80)}px"></span>`).join('<br>');
     this.thoughtHTML = `<b>Thinking: ${this.strategy.toUpperCase()}</b> (T=${temp.toFixed(2)})<br>${bars(STRATEGIES, d.ps, 3)}<br>` +
@@ -114,6 +114,7 @@ export class Commander {
       `waves sent ${this.waveCount}, active ${this.waves.length}, next in ${Math.max(0, this.nextWave - g.time).toFixed(0)}s · agg ${T.aggression.toFixed(2)} cau ${T.caution.toFixed(2)}`;
     this.log.push(`${g.time.toFixed(0)}s ${this.strategy}`); if (this.log.length > 50) this.log.shift();
   }
+  harvNet() { const g = this.g, t = this.team; return !g.unitWhy(t, 'harvester') && g.countType(t, 'harvester') + g.teams[t].queues.factory.filter(q => q.type === 'harvester').length < g.countType(t, 'refinery'); } // no War Factory: CY/Refinery only replaces lost harvesters (one per refinery)
   idleArmy() { return this.g.units(this.team).filter(u => u.type !== 'harvester' && !u.wave); }
   produce(d, n) {
     const g = this.g, t = this.team;
@@ -126,7 +127,8 @@ export class Commander {
       let k = sample(d.pp), type = PRODUCTS[k];
       const harv = g.countType(t, 'harvester'), refs = g.countType(t, 'refinery');
       if (type === 'harvester' && harv >= refs * 2) { type = 'tank'; k = 2; }
-      if (!g.producer(t, UNIT[type].from)) { type = UNIT[type].from === 'factory' ? 'rifle' : 'tank'; k = PRODUCTS.indexOf(type); }
+      if (type === 'harvester' && !g.producer(t, 'factory') && this.harvNet()) { /* safety net: replace lost harvesters from the CY / Refinery */ }
+      else if (!g.producer(t, UNIT[type].from)) { type = UNIT[type].from === 'factory' ? 'rifle' : 'tank'; k = PRODUCTS.indexOf(type); }
       if (g.teams[t].queues[UNIT[type].from].length >= 3) continue;
       const sub = this.raceSub(type); if (sub && g.enqueue(t, sub)) { this.brain.noteProduction(d, k); continue; } // race signature units
       if (g.enqueue(t, type)) this.brain.noteProduction(d, k);
@@ -172,7 +174,7 @@ export class Commander {
     const minWave = Math.min(14, 3 + Math.floor(g.time / 90));
     switch (this.strategy) {
       case 'economy':
-        if (g.countType(t, 'harvester') < g.countType(t, 'refinery') * 2 && g.producer(t, 'factory') && g.enqueue(t, 'harvester')) this.brain.noteProduction(d, 3);
+        { const h = g.countType(t, 'harvester'), rf = g.countType(t, 'refinery'); if (h < rf * 2 && (g.producer(t, 'factory') || this.harvNet()) && g.enqueue(t, 'harvester')) this.brain.noteProduction(d, 3); }
         if (credits > 1500) this.produce(d, 1);
         break;
       case 'build_army': this.produce(d, 1 + (Math.random() < 0.5 ? 1 : 0)); break;

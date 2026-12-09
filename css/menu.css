@@ -104,3 +104,5 @@ body.menu3d-live #menuHero { background-image: none; background-color: transpare
 #sfPause .sf-pause-btn small { font-weight: 400; opacity: .6; font-size: 12px; }
 #sfPause .sf-pause-quit, #sfPause .sf-pause-yes { background: linear-gradient(#7a3434, #4f2222); border-color: #a85a5a; }
 #sfPause .sf-pause-confirm-text { font-family: "Exo 2", sans-serif; margin: 6px 0 12px; }
+
+#sfPause .sf-slot:empty { display: none; } /* reserved hook (difficulty picker / skin) */

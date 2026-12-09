@@ -202,6 +202,7 @@ export class Game {
   basePos(t) { const c = this.getCY(t); return c ? c.pos : new THREE.Vector3(BASES[t].x, 0, BASES[t].z); }
   has(t, type) { return this.entities.some(e => !e.dead && e.team === t && e.type === type && !e.constructing); }
   producer(t, kind) { return this.entities.find(e => !e.dead && e.team === t && e.type === kind && !e.constructing); }
+  harvSrc(t) { return this.producer(t, 'factory') || this.producer(t, 'cy') || this.producer(t, 'refinery'); } // economy safety net: the Construction Yard or a Refinery can also build Harvesters (every race)
   units(t) { return this.entities.filter(e => !e.dead && !e.isBuilding && this.match(e.team, t)); }
   buildings(t) { return this.entities.filter(e => !e.dead && e.isBuilding && e.team === t); }
   countType(t, type) { return this.entities.filter(e => !e.dead && e.team === t && e.type === type).length; }
@@ -239,7 +240,7 @@ export class Game {
   }
   unitWhy(t, type) { const d = UNIT[type]; if (d.race && d.race !== (this.slots[t] && this.slots[t].race)) return `${RACES[d.race].name} only`;
     if (d.limit && this.countType(t, type) + this.teams[t].queues[d.from].filter(q => q.type === type).length >= d.limit) return `Limit ${d.limit}`;
-    if (d.age && (this.teams[t].age || 0) < d.age) return `Requires ${AGES[d.age].name} Age`; if (!this.producer(t, d.from)) return `Requires ${BUILD[d.from].name}`; return ''; }
+    if (d.age && (this.teams[t].age || 0) < d.age) return `Requires ${AGES[d.age].name} Age`; if (type === 'harvester' ? !this.harvSrc(t) : !this.producer(t, d.from)) return `Requires ${type === 'harvester' ? 'Construction Yard or Refinery' : BUILD[d.from].name}`; return ''; }
   nextLandmark(t) { return LANDMARKS[this.teams[t].age || 0] || null; }
   // advance a team one age: re-derive unit stats, update live units, notify
   ageUp(t, fromNet = false, target) {
@@ -364,7 +365,7 @@ export class Game {
       if (t === this.me && mult < 1) audio.play('lowpower');
       for (const k of ['barracks', 'factory']) {
         const q = this.teams[t].queues[k]; if (!q.length) continue;
-        const b = this.producer(t, k); if (!b) continue;
+        const b = this.producer(t, k) || (k === 'factory' && q[0].type === 'harvester' ? this.harvSrc(t) : null); if (!b) continue;
         q[0].t += dt * mult;
         if (q[0].t >= this.tdefs[t].unit[q[0].type].time) this.spawnFrom(b, q.shift().type);
       }
@@ -946,6 +947,7 @@ export class Game {
     }
     return best;
   }
+  selectSameType(ent, add) { this.setSel(this.units(this.me).filter(u => u.type === ent.type && (() => { const p = this.project(u.pos, 0.5); return p.x >= 0 && p.x <= innerWidth && p.y >= 0 && p.y <= innerHeight; })()), add); }
   setSel(list, add) {
     if (!add) { for (const e of this.selected) e.mesh.userData.ring.visible = false; this.selected.clear(); }
     for (const e of list) { this.selected.add(e); const r = e.mesh.userData.ring; if (!r.visible) { r.visible = true; r.userData.snapT = performance.now(); r.userData.base ??= r.scale.x; if (!r.userData.ownMat) { r.material = r.material.clone(); r.material.transparent = true; r.userData.ownMat = true; r.userData.phase = Math.random() * Math.PI * 2; } } } // ring snap 1.25 -> 1.0 in 180 ms (kit selectRing curve)
@@ -1073,12 +1075,16 @@ export class Game {
       const d = this.drag; this.drag = null;
       if (Math.abs(d.x1 - d.x0) < 6 && Math.abs(d.y1 - d.y0) < 6) {
         const ent = this.pick(d.x1, d.y1);
-        this.setSel(ent && ent.team === this.me ? [ent] : [], d.shift);
+        if (ent && ent.team === this.me && !ent.isBuilding && (e.ctrlKey || e.metaKey)) this.selectSameType(ent, d.shift); // Ctrl+click: every on-screen unit of that type
+        else this.setSel(ent && ent.team === this.me ? [ent] : [], d.shift);
       } else {
         const x0 = Math.min(d.x0, d.x1), x1 = Math.max(d.x0, d.x1), y0 = Math.min(d.y0, d.y1), y1 = Math.max(d.y0, d.y1);
-        this.setSel(this.units(this.me).filter(u => { const p = this.project(u.pos, 0.5); return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1; }), d.shift);
+        let inBox = this.units(this.me).filter(u => { const p = this.project(u.pos, 0.5); return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1; });
+        if (inBox.some(u => u.type !== 'harvester')) inBox = inBox.filter(u => u.type !== 'harvester'); // box select skips harvesters when combat units are in the box (double-click / Ctrl+click a harvester to grab them)
+        this.setSel(inBox, d.shift);
       }
     });
+    c.addEventListener('dblclick', e => { if (this.over || this.placing) return; const ent = this.pick(e.clientX, e.clientY); if (ent && ent.team === this.me && !ent.isBuilding) this.selectSameType(ent, e.shiftKey); }); // double-click: every on-screen unit of that type
     c.addEventListener('wheel', e => { e.preventDefault(); this.zoomTo = Math.max(22, Math.min(140, (this.zoomTo ?? this.camDist) * (1 + Math.sign(e.deltaY) * 0.12))); }, { passive: false }); // smooth zoom (eased in updateCamera)
     window.addEventListener('keydown', e => {
       const pz = this.pause;
