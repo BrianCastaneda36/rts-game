@@ -4,7 +4,7 @@ import { Terrain, heightAt, rayGround, BASES, ORE_FIELDS, fordSlow } from './ter
 import { FordArt } from './fordArt.js';
 import { BUILD, UNIT, MULT, AGES, LANDMARKS, WONDER_HOLD } from './defs.js';
 import { playCutscene, cutscenePlaying, CLIPS } from './cutscene.js';
-import { toast } from './menu.js';
+import { toast, sfNotify } from './menu.js';
 import { RACES, VAULT_CUT, randomRace } from './races.js';
 import { modsFrom, profile } from './profile.js';
 import { Disasters } from './disasters.js';
@@ -348,6 +348,8 @@ export class Game {
     if (tm.credits < def.cost || this.unitWhy(team, type) || tm.queues[def.from].length >= 8) return false;
     tm.credits -= def.cost; tm.queues[def.from].push({ type, t: 0 }); return true;
   }
+  queueWhy(team, type) { const def = UNIT[type], tm = this.teams[team]; return this.unitWhy(team, type) || (tm.queues[def.from].length >= 8 ? 'Queue full (8)' : '') || (tm.credits < this.tdefs[team].unit[type].cost ? `Not enough credits: need $${this.tdefs[team].unit[type].cost}` : ''); }
+  queueUnit(type) { const why = this.queueWhy(this.me, type); if (why) { sfNotify(why, { variant: 'error' }); return false; } return this.command({ c: 'queue', type }); } // player's unit buttons: failed queue -> one short message
   cancel(team, type) {
     const q = this.teams[team].queues[UNIT[type].from];
     for (let i = q.length - 1; i >= 0; i--) if (q[i].type === type) { q.splice(i, 1); this.teams[team].credits += UNIT[type].cost; return; }
@@ -977,7 +979,8 @@ export class Game {
   }
   startPlacing(type) {
     const me = this.me;
-    if (this.teams[me].credits < BUILD[type].cost || !this.reqMet(me, type) || !this.getCY(me)) return;
+    const why = !this.getCY(me) ? 'Requires Construction Yard' : this.reqWhy(me, type) || (this.teams[me].credits < this.bdef(me, type).cost ? `Not enough credits: need $${this.bdef(me, type).cost}` : '');
+    if (why) { sfNotify(why, { variant: 'error' }); return; }
     this.cancelPlacing(); this.placing = type; this.lineStart = null;
     if (BUILD[type].seg) { this.ghost = new THREE.Group(); this.ghost.userData.pieces = []; } else this.ghost = makeGhost(type, me);
     this.scene.add(this.ghost);
@@ -1030,12 +1033,13 @@ export class Game {
       return this.commitLine();
     }
     const p = this.ghost.position;
-    if (!this.canPlace(this.me, this.placing, p.x, p.z) || this.teams[this.me].credits < BUILD[this.placing].cost) { this.ui.denyPlace(); return; } // kit deny shake + place_deny
+    if (!this.canPlace(this.me, this.placing, p.x, p.z) || this.teams[this.me].credits < BUILD[this.placing].cost) { sfNotify(this.teams[this.me].credits < BUILD[this.placing].cost ? `Not enough credits: need $${BUILD[this.placing].cost}` : "Can't build there", { variant: 'error' }); this.ui.denyPlace(); return; } // kit deny shake + place_deny
     this.command({ c: 'place', type: this.placing, x: p.x, z: p.z }); audio.play('place', p); this.cancelPlacing();
   }
   commitLine() {
     this.updateGhost(); const plan = this.segPlan, type = this.placing;
     if (plan && this.ghostOk) { this.command({ c: 'segs', type, segs: plan.map(s => ({ x: s.x, z: s.z, yaw: s.yaw })) }); audio.play('place', plan[0]); }
+    else if (plan) sfNotify(this.teams[this.me].credits < BUILD[type].cost ? `Not enough credits: need $${BUILD[type].cost}` : "Can't build there", { variant: 'error' });
     const keep = type; this.cancelPlacing(); if (this.keys.ShiftLeft || this.keys.ShiftRight) this.startPlacing(keep); // Shift: keep building walls
   }
   // All local player actions go through command(): executed locally, or sent to the host in multiplayer.

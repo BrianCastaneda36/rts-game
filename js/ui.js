@@ -87,7 +87,7 @@ export class UI {
     };
     for (const t of [...LANDMARKS, 'wonder']) mk('ageBtns', t, BUILD[t], () => this.g.startPlacing(t));
     for (const t of this.bldTypes) mk('buildBtns', t, this.g.bdef(this.g.me, t), () => this.g.startPlacing(t));
-    for (const t of this.unitTypes) mk('unitBtns', t, { ...UNIT[t], name: this.g.tdefs[this.g.me].unit[t].name }, () => this.g.command({ c: 'queue', type: t }), () => this.g.command({ c: 'cancel', type: t }));
+    for (const t of this.unitTypes) mk('unitBtns', t, { ...UNIT[t], name: this.g.tdefs[this.g.me].unit[t].name }, () => this.g.queueUnit(t), () => this.g.command({ c: 'cancel', type: t }));
   }
   onAge() { const a = AGES[this.g.teams[this.g.me].age || 0], K = HMK();
     if (K) { K.ageBanner(`${a.name.toUpperCase()} AGE`, this.kit, { sub: 'New units and structures unlocked' }); K.slideUpCommandCard($('sidebar'), { buttons: '.pbtn', cols: 6 }); }
@@ -222,11 +222,11 @@ export class UI {
     if (win === null) { // local player did not take part (AI-only / spectator): name the winning race instead of VICTORY/DEFEAT
       const sl = this.g.slots[winner], R = sl && RACES[sl.race];
       m.style.color = winner >= 0 ? TEAM_CSS[winner] : '#ddd';
-      m.innerHTML = SF_LOGO + (winner >= 0 ? `${(R ? R.name : this.g.teamName(winner)).toUpperCase()} WINS` : 'DRAW') + `<div class="endpts">${winner >= 0 ? this.g.teamName(winner) : 'No team left standing'}</div><button onclick="location.reload()">Main menu</button>`;
+      m.innerHTML = SF_LOGO + (winner >= 0 ? `${(R ? R.name : this.g.teamName(winner)).toUpperCase()} WINS` : 'DRAW') + `<div class="endpts">${winner >= 0 ? this.g.teamName(winner) : 'No team left standing'}</div><button class="big sf-end-btn" id="sfEndMenu" data-sf-action="main-menu" onclick="location.reload()">&#9664; Main menu</button>`;
       return;
     }
     m.style.color = win ? '#7f7' : '#f66';
-    m.innerHTML = SF_LOGO + (win ? 'VICTORY' : 'DEFEAT') + `<div class="endpts">+${pts} points earned · ${this.g.kills} kills</div><button onclick="location.reload()">Main menu</button>`;
+    m.innerHTML = SF_LOGO + (win ? 'VICTORY' : 'DEFEAT') + `<div class="endpts">+${pts} points earned · ${this.g.kills} kills</div><button class="big sf-end-btn" id="sfEndMenu" data-sf-action="main-menu" onclick="location.reload()">&#9664; Main menu</button>`;
   }
 
 }

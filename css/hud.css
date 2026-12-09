@@ -202,3 +202,19 @@ html:not(.debug):not(.fps) #dbgline { display: none !important; }
 
 /* long button names (>10 chars): a touch smaller, and single long words break at their soft hyphen (Shape-shifter) instead of overflowing */
 #sidebar .pbtn .name.long { font-size: max(10px, calc(11 * var(--u))); letter-spacing: -0.02em; hyphens: manual; overflow-wrap: normal; }
+
+/* sfNotify error variant on the existing #toast (failed actions) */
+#toast.sf-toast--error { background: rgba(48, 10, 14, .94); border-color: var(--bad, #ff4d5e); color: #ffd0d4; }
+/* end screen: Main menu button in the menu's button.big style */
+#msg .sf-end-btn { display: block; width: min(280px, 70vw); margin: 18px auto 0; font-family: Rajdhani, sans-serif; font-size: 19px; letter-spacing: .04em; text-shadow: none; }
+/* 1366x768-class desktops: the height-based scale (--s = innerHeight/1080 = .71) made command buttons ~41 px with 10-11 px labels.
+   Floor the command card's scale on desktops up to 1000 px tall so buttons are >= 52 px and labels >= 13 px; 1920x1080 is outside the query and unchanged. */
+@media (min-width: 1200px) and (max-height: 1000px) and (pointer: fine) {
+  #sidebar { --u: calc(1px * max(var(--s), 1.08)); }
+  #sidebar .pbtn .name, #sidebar .pbtn .name.long { font-size: 13px; line-height: 1.05; padding-left: 2px; padding-right: 2px; letter-spacing: -0.01em; }
+  #sidebar .pbtn .cost { font-size: 12px; }
+  #sidebar .hdr { font-size: 13px; }
+  #selPanel .sf-hotkeys { font-size: 13px; }
+  body[data-race=Mantis] #sidebar .pbtn .name, body[data-race=Mantis] #sidebar .pbtn .name.long { left: 3px; right: 3px; bottom: 4px; padding: 1px 1px 2px; font-size: 13px; line-height: 1.05; letter-spacing: -0.03em; }
+  body[data-race=Mantis] #sidebar .pbtn .cost { top: 4px; right: 4px; font-size: 12px; line-height: 13px; }
+}

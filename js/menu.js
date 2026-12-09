@@ -150,7 +150,16 @@ export class Menu {
     };
   }
 }
-export function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); }
+export function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('show', 'sf-toast--error'); delete el.dataset.variant; void el.offsetWidth; el.classList.add('show'); }
+// sfNotify: the ONE entry point for short on-screen messages about failed actions (invalid placement, can't afford, queue full, requires X).
+// Uses the existing #toast today; a styled toast kit can replace this function body later without touching the call sites.
+let lastNote = { msg: '', t: 0 };
+export function sfNotify(msg, { variant = 'info' } = {}) {
+  const now = performance.now(); if (msg === lastNote.msg && now - lastNote.t < 1200) return; lastNote = { msg, t: now }; // no spam on repeated clicks
+  const el = $('toast'); if (!el) return; el.textContent = msg; el.classList.remove('show'); el.dataset.variant = variant; el.classList.toggle('sf-toast--error', variant === 'error'); void el.offsetWidth; el.classList.add('show');
+  window.dispatchEvent(new CustomEvent('sf:notify', { detail: { msg, variant } }));
+}
+window.sfNotify = sfNotify;
 function burst() {
   const b = document.createElement('div'); b.className = 'burst';
   for (let i = 0; i < 24; i++) { const s = document.createElement('span'); s.textContent = '★'; const a = i / 24 * Math.PI * 2, r = 80 + Math.random() * 80; s.style.setProperty('--x', Math.cos(a) * r + 'px'); s.style.setProperty('--y', Math.sin(a) * r + 'px'); b.appendChild(s); }
