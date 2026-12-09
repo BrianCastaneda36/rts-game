@@ -1084,7 +1084,7 @@ export class Game {
       if (e.code === 'KeyQ') this.setQuality(TIERS[(TIERS.indexOf(this.quality) + 1) % TIERS.length]);
       if (e.code === 'KeyF' && e.shiftKey && this.fps) this.fps.toggle();
       if (e.code === 'KeyN') { this.showDmg = !this.showDmg; const el = document.getElementById('dmgToggle'); if (el) el.textContent = this.showDmg ? 'on' : 'off'; }
-      if (e.code === 'KeyX' && this.authority) this.disasters.trigger();
+      if (e.code === 'KeyX' && this.authority && DEBUG) this.disasters.trigger(); // random disaster: debug only (?debug=1)
       if (e.code === 'KeyA' && e.shiftKey && DEBUG && this.mode === 'sp') this.command({ c: 'ageup' }); // debug: instant age-up
       if (e.code === 'KeyH') { const b = this.basePos(this.me); this.camTarget.set(b.x, 0, b.z); }
     });
