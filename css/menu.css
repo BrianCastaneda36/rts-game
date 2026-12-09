@@ -94,3 +94,13 @@ body.menu3d-live #menuHero { background-image: none; background-color: transpare
 
 #sfUpdating { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(7, 11, 16, .82); color: #e9f2f8; font: 700 22px Rajdhani, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
 #sfUpdating[hidden] { display: none; }
+
+/* pause menu (#sfPause): main-menu card + buttons; skin hooks .sf-pause-* */
+#sfPause { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(4,8,14,.62); backdrop-filter: blur(3px); }
+#sfPause[hidden] { display: none; }
+#sfPause .sf-pause-card { width: min(400px, 92vw); }
+#sfPause .sf-pause-title { font-family: Orbitron, sans-serif; font-weight: 800; letter-spacing: 6px; margin: 0 0 4px; color: #ffe9a0; }
+#sfPause .sf-pause-note { font-family: "Exo 2", sans-serif; font-size: 13px; opacity: .75; margin-bottom: 10px; }
+#sfPause .sf-pause-btn small { font-weight: 400; opacity: .6; font-size: 12px; }
+#sfPause .sf-pause-quit, #sfPause .sf-pause-yes { background: linear-gradient(#7a3434, #4f2222); border-color: #a85a5a; }
+#sfPause .sf-pause-confirm-text { font-family: "Exo 2", sans-serif; margin: 6px 0 12px; }

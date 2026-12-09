@@ -96,6 +96,7 @@ class AudioManager {
   constructor() {
     this.vol = { master: 0.8, sfx: 0.9, music: 0.8, ambient: 0.6 };
     try { Object.assign(this.vol, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+    try { const o = JSON.parse(localStorage.getItem('starfall-options-v1') || '{}'); if (o.vol) Object.assign(this.vol, o.vol); } catch (e) {} // pause-menu options (new key)
     this.ctx = null; this.buf = {}; this.loading = {}; this.voices = {}; this.last = {}; this.stats = {}; this.loops = [];
     this.lis = { x: 0, z: 0, dist: 65 }; this.ducked = false;
     const a = document.createElement('audio');
@@ -120,7 +121,7 @@ class AudioManager {
       this.applyVol(); this.preload();
       console.log('[audio] context created, format', this.ext);
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state === 'suspended' && !(window.game && window.game.userPaused)) this.ctx.resume(); // the pause menu keeps game audio suspended
   }
   get started() { return !!this.ctx && this.ctx.state === 'running'; }
   setVol(k, v) { this.vol[k] = v; localStorage.setItem(KEY, JSON.stringify(this.vol)); this.applyVol(); }

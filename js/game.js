@@ -21,6 +21,7 @@ import { UnitAnim, AnimSystem, SND_UNIT } from './anim.js';
 import { loadLayers, makeSplatMaterial, PlacementGrid } from './splat.js';
 import { makePipeline, defaultTier, FpsMeter, TIERS } from './post.js';
 import { audio } from './audio.js';
+import { initPause } from './pause.js';
 
 let NEXT_ID = 1;
 export const FAST = /[?&]fast=1\b/.test(location.search);
@@ -99,7 +100,7 @@ export class Game {
     this.fordArt = new FordArt(this);
     import('./glb.js').then(({ onGLBModel }) => onGLBModel(k => { if (/^(turret|aa|wall|gate)_/.test(k)) this.swapDefenseModels([k]); else if (!k.startsWith('lm_')) this.swapUnitModels(); })); // models that stream in after the match started
     this.ui = new UI(this);
-    this.bindInput();
+    this.bindInput(); this.pause = initPause(this);
     window.addEventListener('resize', () => this.resize()); this.resize();
   }
 
@@ -690,14 +691,16 @@ export class Game {
     if (!this.fps) this.fps = new FpsMeter(this);
     if (!this._warming && this.ui && this.ui.portraitQ && this.ui.portraitQ.pending.length && this.time > 0.3) this.ui.portraitQ.step(2); // same rAF as the game render below: never presents a portrait frame
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
-    const paused = this.mode === 'sp' && cutscenePlaying(); // single player pauses for age cutscenes; multiplayer keeps running
+    const paused = this.mode === 'sp' && (cutscenePlaying() || this.userPaused); // single player pauses for age cutscenes and the pause menu; multiplayer keeps running
     const reps = FAST && this.mode === 'sp' ? 4 : 1; // ?fast=1 test flag: 4x single-player game speed
     for (let i = 0; i < reps; i++) { if (this.isClient) this.clientUpdate(dt); else if (!this.over && !paused) this.update(dt); else if (!paused) this.updateEffects(dt); }
     if (this.net && this.authority) this.net.tick(dt);
     if (!paused) this.updateRaces(dt);
     this.wonderFx();
-    this.updateCamera(dt); this.updateGhost(); this.updateVisuals(dt); this.anims.update(paused ? 0 : dt * reps);
-    if (this._warming) { /* staged first-render warm-up in progress (behind the load screen): nothing is drawn yet */ } else if (this.pipe) this.pipe.render(); else if (!this.pipePending) this.renderer.render(this.scene, this.camera);
+    this.updateCamera(dt); this.updateGhost(); this.updateVisuals(this.userPaused && paused ? 0 : dt); this.anims.update(paused ? 0 : dt * reps);
+    if (this._warming) { /* staged first-render warm-up in progress (behind the load screen): nothing is drawn yet */ }
+    else if (this.userPaused && paused && this._pauseDrawn) { /* pause menu: the frozen frame stays on screen, no redraw (keeps the menu responsive) */ } else if (this.pipe) this.pipe.render(); else if (!this.pipePending) this.renderer.render(this.scene, this.camera);
+    this._pauseDrawn = !!(this.userPaused && paused);
     this.fps.tick(performance.now() - now, dt);
     { // selection rings: snap 1.25 -> 1.0 in 180 ms, then an idle breathe (opacity 0.85-1.0, scale +-1.5%, 2.4 s sine, random phase per unit; own material per selected ring)
       const now = performance.now(), reduce = window.HudMotion && HudMotion.reduced(), w = now / 1000 * Math.PI * 2 / 2.4;
@@ -1078,6 +1081,14 @@ export class Game {
     });
     c.addEventListener('wheel', e => { e.preventDefault(); this.zoomTo = Math.max(22, Math.min(140, (this.zoomTo ?? this.camDist) * (1 + Math.sign(e.deltaY) * 0.12))); }, { passive: false }); // smooth zoom (eased in updateCamera)
     window.addEventListener('keydown', e => {
+      const pz = this.pause;
+      if (pz && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'F10') && !cutscenePlaying() && !this.over && !e.repeat) { // Esc first cancels a placement; otherwise Esc/P/F10 open or close the pause menu
+        if (e.code === 'F10') e.preventDefault();
+        if (e.code === 'Escape' && !pz.isOpen && this.placing) { this.cancelPlacing(); return; }
+        if (e.code === 'Escape' && pz.isOpen) { pz.toggle(); return; } if (e.code !== 'Escape' && pz.isOpen) { pz.close(); return; }
+        pz.open(); return;
+      }
+      if (pz && pz.isOpen) return; // paused: no game hotkeys
       this.keys[e.code] = true;
       if (e.code.startsWith('Arrow')) e.preventDefault();
       if (e.code === 'Escape') { this.cancelPlacing(); this.setSel([], false); }
