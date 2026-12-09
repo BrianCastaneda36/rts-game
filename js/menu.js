@@ -3,6 +3,7 @@ import { profile, UPGRADES } from './profile.js';
 import { Net } from './net.js';
 import { RACES, randomRace } from './races.js';
 const $ = id => document.getElementById(id);
+export const DIFF_KEY = 'starfall-difficulty-v1'; // AI difficulty (easy / normal / hard); a new key, the irondom* keys are untouched
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class Menu {
@@ -32,6 +33,13 @@ export class Menu {
     };
     const go = async (kind, fn) => { stashAutostart(kind); try { if (window.__sfEnsureFresh && await window.__sfEnsureFresh(kind)) return; } catch (e) { console.warn('[sw] freshness check failed; starting on this build', e); } starting(); fn(); };
     $('btnSP').onclick = () => { go('sp', () => this.single()); };
+    { // AI difficulty picker (Easy / Normal / Hard), remembered under its own key
+      const HINT = { easy: 'Easy: slower build-up, a small first raid after ~6:00, no landmark discount.', normal: 'Normal: the full AI, first raid no earlier than ~4:00.', hard: 'Hard: the full AI, early raids from the first minutes.' };
+      const set = v => { if (!HINT[v]) v = 'normal'; this.difficulty = v; try { localStorage.setItem(DIFF_KEY, v); } catch (e) {} for (const b of document.querySelectorAll('#sfDiff .sf-diff__opt')) { const on = b.dataset.diff === v; b.setAttribute('aria-checked', on); b.classList.toggle('is-selected', on); b.tabIndex = on ? 0 : -1; } const h = $('sfDiffHint'); if (h) h.textContent = HINT[v]; };
+      let v0 = 'normal'; try { v0 = localStorage.getItem(DIFF_KEY) || 'normal'; } catch (e) {} set(v0);
+      const el = $('sfDiff'); if (el) { el.onclick = e => { const b = e.target.closest('.sf-diff__opt'); if (b) set(b.dataset.diff); };
+        el.onkeydown = e => { const o = ['easy', 'normal', 'hard'], i = o.indexOf(this.difficulty); if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); set(o[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 3]); el.querySelector('[aria-checked="true"]').focus(); } }; }
+    }
     $('btnHost').onclick = () => { go('host', () => this.host()); };
     $('btnJoin').onclick = () => { go('join', () => this.join()); };
     $('joinCode').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
@@ -70,7 +78,7 @@ export class Menu {
     const card = document.querySelector('#raceCards .race-card.is-selected'); // spec: the chosen card expands into the race intro
     if (card) { $('menu').classList.add('is-launching'); card.classList.add('is-launch'); await new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 220 : 600)); }
     $('menu').classList.remove('is-launching'); if (card) card.classList.remove('is-launch');
-    this.hideMenu(); await this.startGame({ mode: 'sp', slots, me: 0, disasters: $('disastersOn').checked });
+    this.hideMenu(); await this.startGame({ mode: 'sp', slots, me: 0, disasters: $('disastersOn').checked, difficulty: this.difficulty || 'normal' });
   }
   // ---------- multiplayer ----------
   async host() {
@@ -92,7 +100,7 @@ export class Menu {
       const total = Math.max(+$('lobbyTotal').value, net.clients.length + 1);
       const slots = net.buildSlots(total, profile.data.upgrades); slots[0].name = profile.data.name; slots[0].race = $('raceSel').value;
       net.starting = true; this.hideMenu();
-      const game = await this.startGame({ mode: 'host', net, slots, me: 0, disasters: $('disastersOn').checked });
+      const game = await this.startGame({ mode: 'host', net, slots, me: 0, disasters: $('disastersOn').checked, difficulty: this.difficulty || 'normal' });
       net.startClients(game);
       net.on.drop = cl => { game.takeOverByAI(cl.team); toast(`${cl.name} left, AI takes over`); };
     };

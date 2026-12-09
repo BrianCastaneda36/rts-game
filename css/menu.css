@@ -106,3 +106,13 @@ body.menu3d-live #menuHero { background-image: none; background-color: transpare
 #sfPause .sf-pause-confirm-text { font-family: "Exo 2", sans-serif; margin: 6px 0 12px; }
 
 #sfPause .sf-slot:empty { display: none; } /* reserved hook (difficulty picker / skin) */
+
+/* AI difficulty picker (SP setup). Class names follow the .sf-diff hooks so a kit skin can replace this later. */
+.sf-diff { margin: 6px 0 8px; text-align: left; }
+.sf-diff__lbl { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; opacity: .75; margin-bottom: 4px; }
+.sf-diff__seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sf-diff__opt { font: 600 13px/1 inherit; padding: 9px 6px; border-radius: 8px; border: 1px solid rgba(255, 233, 160, .25); background: rgba(20, 30, 48, .75); color: #cfe0ff; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.sf-diff__opt:hover { border-color: rgba(255, 233, 160, .7); color: #fff; }
+.sf-diff__opt:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.sf-diff__opt[aria-checked="true"] { background: linear-gradient(#ffe9a0, #e0b84a); color: #1a1406; border-color: #ffe9a0; }
+.sf-diff__hint { margin: 5px 0 0; font-size: 11.5px; opacity: .8; min-height: 1.2em; }

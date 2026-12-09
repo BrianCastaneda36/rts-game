@@ -12,6 +12,10 @@ export class Commander {
     const r = () => Math.random();
     this.traits = { aggression: 0.3 + r() * 0.6, caution: 0.2 + r() * 0.6, greed: 0.2 + r() * 0.6, chaos: r() };
     this.thinkT = 1.5; this.buildT = 1; this.waveT = 0; this.nextWave = 70 + r() * 50; this.waves = []; this.waveCount = 0;
+    // difficulty: Hard = the original AI; Normal = same AI, nothing hostile before ~4:00; Easy = slower build-up, first (small, passive) raid after ~6:00, pushes after 8:00
+    const D = this.diff = g.difficulty || 'normal';
+    this.attackFrom = D === 'hard' ? 0 : D === 'normal' ? 240 : 360; this.pushFrom = D === 'easy' ? 480 : this.attackFrom; this.pace = D === 'easy' ? 1.7 : 1;
+    if (D !== 'hard') this.nextWave = this.attackFrom + r() * 40;
     this.strategy = 'economy'; this.boIndex = 0; this.prev = { dealt: 0, taken: 0, earned: 0 }; this.thoughtHTML = ''; this.log = [];
   }
   // focus = nearest surviving opposing team (free-for-all with 2-4 players)
@@ -58,6 +62,7 @@ export class Commander {
         if (nt && nt !== push.target && (push.target.team !== this.focus || prio(nt) < prio(push.target))) push.target = nt; this.issue(push); } // re-issue: moving targets, stuck units
       return;
     }
+    if (g.time < this.pushFrom) return; // difficulty: no gathered pushes before this time
     const idle = this.idleArmy().filter(u => !u.def.fly || u.type === 'orb'), push = this.waves.find(w => w.kind === 'push');
     const total = g.units(t).filter(u => u.type !== 'harvester').length, size = Math.min(30, 5 + 3 * (this.pushes || 0), Math.max(4, Math.ceil(total * 0.8))), mine = g.armyValue(t), theirs = g.armyValue(this.focus) + 1, late = g.time > (g.fast ? 300 : 600);
     const adv = mine / (theirs + 250);
@@ -86,8 +91,8 @@ export class Commander {
     return [clamp01(g.teams[t].credits / 3000), ratio / (ratio + 1), clamp01(g.threatNear(t) / 8), clamp01(g.countType(t, 'harvester') / 5), clamp01((pw.prod - pw.use + 100) / 200), clamp01(g.time / 900)];
   }
   update(dt) {
-    if ((this.thinkT -= dt) <= 0) { this.think(); this.thinkT = 3 + Math.random() * 2.5; }
-    if ((this.buildT -= dt) <= 0) { this.buildTick(); this.buildT = 2 + Math.random(); }
+    if ((this.thinkT -= dt) <= 0) { this.think(); this.thinkT = (3 + Math.random() * 2.5) * (this.diff === 'easy' ? 1.4 : 1); }
+    if ((this.buildT -= dt) <= 0) { this.buildTick(); this.buildT = (2 + Math.random()) * this.pace; }
     if ((this.waveT -= dt) <= 0) { this.waveTick(); this.waveT = 1; }
   }
   think() {
@@ -179,7 +184,7 @@ export class Commander {
         break;
       case 'build_army': this.produce(d, 1 + (Math.random() < 0.5 ? 1 : 0)); break;
       case 'attack':
-        if (!this.pushes && !this.gather && g.time < (g.fast ? 120 : 240) && army.length >= Math.ceil(minWave * 0.6)) this.launchWave(army, minWave); else this.produce(d, 2);
+        if (!this.pushes && !this.gather && g.time >= this.attackFrom && (this.diff !== 'easy' || g.time >= this.nextWave) && g.time < (this.diff === 'hard' ? (g.fast ? 120 : 240) : this.attackFrom + 120) && army.length >= Math.ceil(minWave * 0.6)) this.launchWave(army, minWave); else this.produce(d, 2);
         break;
       case 'defend': {
         const threat = g.threatNear(t), base = g.basePos(t);
@@ -195,14 +200,14 @@ export class Commander {
       case 'harass': {
         const raiders = army.filter(u => u.type === 'tank' || Math.random() < 0.3).slice(0, 2 + Math.floor(Math.random() * 2));
         const targets = g.units(this.enemy).filter(u => u.type === 'harvester');
-        if (raiders.length >= 2 && targets.length && g.time < (g.fast ? 300 : 600) && !this.waves.some(w => w.kind === 'harass')) this.startWave(raiders, targets[Math.floor(Math.random() * targets.length)], false, 'harass');
+        if (raiders.length >= 2 && targets.length && g.time >= this.attackFrom && g.time < (g.fast ? 300 : 600) && !this.waves.some(w => w.kind === 'harass')) this.startWave(raiders, targets[Math.floor(Math.random() * targets.length)], false, 'harass');
         else this.produce(d, 1);
         break;
       }
     }
   }
-  chooseTarget() {
-    const g = this.g, o = this.enemy, all = g.entities.filter(e => !e.dead && g.match(e.team, o));
+  chooseTarget(soft) { // soft (Easy, early): outlying targets only, never the Construction Yard
+    const g = this.g, o = this.enemy, all = g.entities.filter(e => !e.dead && g.match(e.team, o) && !(soft && e.type === 'cy'));
     const r = Math.random(), pick = arr => arr.length ? arr[Math.floor(Math.random() * arr.length)] : null;
     let t = null;
     if (r < 0.3) t = pick(all.filter(e => e.type === 'cy'));
@@ -214,8 +219,9 @@ export class Commander {
   launchWave(army, minWave) {
     if (!army.length) return;
     army.sort(() => Math.random() - 0.5);
-    const n = Math.min(army.length, minWave + Math.floor(Math.random() * 4));
-    const target = this.chooseTarget(); if (!target) return;
+    const easyEarly = this.diff === 'easy' && this.g.time < 480;
+    const n = Math.min(army.length, easyEarly ? Math.min(4, 2 + this.waveCount) : minWave + Math.floor(Math.random() * 4));
+    const target = this.chooseTarget(easyEarly); if (!target) return;
     this.startWave(army.slice(0, n), target, n >= 4 && Math.random() < 0.35, 'assault');
     this.nextWave = this.g.time + (60 + Math.random() * 70) * Math.max(0.45, 1 - this.g.time / 1500);
   }
@@ -251,12 +257,13 @@ export class Commander {
       if (w) { for (const wv of this.waves) wv.target = w; const army = this.idleArmy(); if (army.length >= 2) this.startWave(army, w, false, 'wonder'); }
     }
     this.pushTick(); // early skirmish waves only (below); later everything goes into pushes
-    if (g.time >= this.nextWave && !this.gather && !this.pushes && g.time < (g.fast ? 120 : 240)) { const army = this.idleArmy(); if (army.length >= 3) this.launchWave(army, Math.min(14, 3 + Math.floor(g.time / 90))); else this.nextWave = g.time + 15; }
+    if (g.time >= this.nextWave && g.time >= this.attackFrom && !this.gather && !this.pushes && g.time < (this.diff === 'hard' ? (g.fast ? 120 : 240) : this.attackFrom + 120)) { const army = this.idleArmy(); if (army.length >= 3) this.launchWave(army, this.diff === 'easy' ? 3 : Math.min(14, 3 + Math.floor(g.time / 90))); else this.nextWave = g.time + 15; }
     for (const w of this.waves) {
       w.units = w.units.filter(u => !u.dead); for (const grp of w.groups) grp.units = grp.units.filter(u => !u.dead);
       if (!w.units.length) continue;
       const c = w.units.reduce((a, u) => (a.x += u.pos.x / w.units.length, a.z += u.pos.z / w.units.length, a), { x: 0, z: 0 });
-      if (w.target.dead && w.kind === 'harass') { this.disband(w); continue; } // raiders come home and join the next push
+      if (w.target.dead && w.kind === 'harass') { this.disband(w); continue; }
+      if (this.diff === 'easy' && w.kind !== 'push' && w.kind !== 'wonder' && g.time < 480 && w.units.length <= w.startN / 2) { const b = g.basePos(this.team); for (const u of w.units) { u.target = null; u.chase = false; u.attackMove = false; u.moveTo = new THREE.Vector3(b.x + (Math.random() - .5) * 16, 0, b.z + (Math.random() - .5) * 16); u.moveSet = g.time; } this.disband(w); continue; } // Easy: early raids fall back after losing half // raiders come home and join the next push
       if (w.target.dead && w.kind === 'push') { if (!g.teams[this.focus]?.alive) this.pickFocus(); const nt = this.pushTarget(c); if (!nt) { this.disband(w); continue; } w.target = nt; this.issue(w); }
       if (w.target.dead) {
         let best = null, bd = 1e9;

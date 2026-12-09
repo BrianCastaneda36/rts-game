@@ -40,6 +40,7 @@ export class Game {
     setTimeout(() => { const run = () => { for (const f of this._later.splice(0)) try { f(); } catch (e) { console.warn('[later]', e); } this.later = f => f(); }; window.requestIdleCallback ? requestIdleCallback(run, { timeout: 1500 }) : run(); }, 600);
     this.renderer = renderer; this.rendererName = rendererName;
     this.mode = opts.mode || 'sp'; this.me = opts.me || 0; this.net = opts.net || null;
+    this.difficulty = ['easy', 'normal', 'hard'].includes(opts.difficulty) ? opts.difficulty : 'normal'; // AI difficulty (menu picker)
     this.slots = opts.slots || [{ team: 0, human: true, name: 'You', ups: profile.data.upgrades }, { team: 1, human: false, name: 'AI' }];
     this.fast = FAST && this.mode === 'sp';
     this.isClient = this.mode === 'client'; this.authority = !this.isClient; this.netEvents = [];
@@ -333,7 +334,7 @@ export class Game {
       if (b.cd <= 0 && b.powered) { this.fire(b, b.target); b.cd = b.def.rof * (0.9 + Math.random() * 0.2); }
     }
   }
-  costOf(team, type) { const d = BUILD[type]; return d.landmark && !this.isHuman(team) ? Math.round(d.cost * (d.landmark >= 2 ? 0.5 : 0.8)) : d.cost; } // AI landmark discount (Colony 80%, Interstellar/Dominion 50%) so it reaches Interstellar at ~4-5 min
+  costOf(team, type) { const d = BUILD[type]; return d.landmark && !this.isHuman(team) && this.difficulty !== 'easy' ? Math.round(d.cost * (d.landmark >= 2 ? 0.5 : 0.8)) : d.cost; } // AI landmark discount (Colony 80%, Interstellar/Dominion 50%) so it reaches Interstellar at ~4-5 min
   placeBuilding(team, type, x, z) {
     const def = BUILD[type], tm = this.teams[team], cost = this.costOf(team, type);
     if (tm.credits < cost || !this.reqMet(team, type) || !this.canPlace(team, type, x, z)) return null;

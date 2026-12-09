@@ -9,7 +9,7 @@
 //    re-downloads only the shell. ASSETS must be bumped whenever a file under assets/ is replaced in place under the same
 //    name (or give the new file a new name / ?v= query). Cutscene MP4s: the page prefetches the opening + chosen race clip in full into ASSETS; the SW then answers the video's range requests from that copy (206 slices); anything not cached and every other range request goes to the network.
 //  - versioned CDN libraries (three.js@0.170.0, PeerJS): cache-first in ASSETS (immutable URLs)
-const CACHE = 'starfall-v35';
+const CACHE = 'starfall-v36';
 const ASSETS = 'irondom-assets-v1'; // bump when any assets/ file changes in place
 const SHELL = ['./', './index.html', './style.css', './css/hud.css', './css/hud-motion.css', './css/menu.css', './manifest.json', './icons/starfall-32.png', './icons/starfall-192.png', './icons/starfall-512.png',
   './assets/fonts/Rajdhani-SemiBold.woff2', './assets/fonts/Rajdhani-Bold.woff2', './assets/fonts/Orbitron-VariableFont_wght.woff2', './assets/fonts/Exo2-VariableFont_wght.woff2', './assets/sfx/manifest.json',

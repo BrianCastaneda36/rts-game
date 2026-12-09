@@ -62,9 +62,9 @@ html.sf-boot #sfBootStatus{display:block}
 #sfUpdating{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#6a6b7b;color:#e9f2f8;font:700 22px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;text-align:center}
 #sfUpdating[hidden]{display:none!important}
 </style>
-<meta name="sf-build" content="starfall-v35">
+<meta name="sf-build" content="starfall-v36">
 <script>
-window.__SF_BUILD = 'starfall-v35';
+window.__SF_BUILD = 'starfall-v36';
 window.__sfDismissBoot = function () {
   try {
     if (window.__sfHoldBoot) return;
@@ -249,6 +249,11 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
     <div class="menu-stats"><span>★ <b id="menuPoints">0</b> points</span><span>🔥 streak <b id="menuStreak">0</b></span><span id="menuRecord"></span></div>
     <div class="menu-race"><label class="race-sel-l">Race <select id="raceSel"><option value="random">🎲 Random</option><option value="BlueAvian">🪶 Blue Avians</option><option value="Reptilian">🦎 Reptilians</option><option value="Nordic">🪓 Nordics</option><option value="Mantis">🦗 Mantis Beings</option></select></label><div id="raceInfo"></div></div>
     <div class="menu-row"><label>AI opponents <select id="aiCount"><option>1</option><option>2</option><option>3</option></select></label></div>
+    <div class="sf-diff" id="sfDiff" role="radiogroup" aria-label="AI difficulty">
+      <span class="sf-diff__lbl" aria-hidden="true">AI difficulty</span>
+      <div class="sf-diff__seg"><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-diff="easy">Easy</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="true" data-diff="normal">Normal</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-diff="hard">Hard</button></div>
+      <p class="sf-diff__hint" id="sfDiffHint"></p>
+    </div>
     <button class="big" id="btnSP">▶ Single Player</button>
     <button class="big" id="btnHost">📡 Host Multiplayer</button>
     <div class="menu-row join"><input id="joinCode" maxlength="5" placeholder="ROOM CODE" autocomplete="off"><button class="big" id="btnJoin">🔗 Join</button></div>
