@@ -49,7 +49,7 @@ const DEFS = {
     ['udeath_' + u, { files: [`SFX_${u}_Death_01`], bus: 'sfx', max: 3, cd: 0.1, gain: G[3], opt: true }],
     ['bodyfall_' + u, { files: [`SFX_${u}_BodyFall_01`], bus: 'sfx', max: 3, cd: 0.08, gain: G[4], opt: true }],
   ])),
-  orb_hover:   { files: ['SFX_OrbGlider_Hover_Loop_01'], bus: 'sfx', max: 3, cd: 0, gain: 0.15, rate: [0.97, 1.03], opt: true }, // loud file: keep low
+  orb_hover:   { files: [], bus: 'sfx', max: 3, cd: 0, gain: 0.15, rate: [0.97, 1.03], opt: true }, // v38: muted. SFX_OrbGlider_Hover_Loop_01 is a 403/605 Hz test tone (peaks > 0 dBFS) that droned near Orb Gliders; silent until a real loop is approved
   swarm_crowd: { files: ['SFX_Swarmling_Swarm_Loop_01'], bus: 'sfx', max: 1, cd: 1, gain: 1, ui: true, rate: [1, 1], opt: true }, // gain driven per frame
   march_crowd: { files: ['SFX_Infantry_March_Loop_01'], bus: 'sfx', max: 1, cd: 1, gain: 1, ui: true, rate: [1, 1], opt: true },
   // batch 5: HUD motion sounds (optional until listed in manifest.json)
@@ -88,6 +88,7 @@ export const RACE_FOR_UNIT = { rifle: 'Nordic', rocket: 'BlueAvian', tank: 'Rept
 // Music tracks are intentionally unset for now (new tracks pending). Drop a file into assets/sfx/ as .ogg + .m4a and put its
 // base name here, e.g. menu: 'MUS_Menu_Loop_02'. Loops play gaplessly and calm<->battle crossfades automatically.
 const MUSIC = { menu: null, calm: null, battle: null };
+const AMB_OFF = true; // v38: base ambience loops disabled (see startAmbient)
 const AMB = ['BlueAvian', 'Reptilian', 'Nordic', 'Mantis'].map(r => `AMB_${r}_Base_Loop_01`);
 
 const isUI = d => d.files.length > 0 && d.files.every(f => f.startsWith('UI_'));
@@ -220,6 +221,7 @@ class AudioManager {
   // ---------- base ambience: one loop per team base, attenuated by camera distance ----------
   startAmbient(bases) {
     this.stopAmbient(); this.ambBases = bases;
+    if (AMB_OFF) return; // v38: the AMB_*_Base_Loop_01 files are pure test tones (440/660/990 Hz, 41 Hz, 55 Hz, 220 Hz sines): the constant in-match hum. No base ambience until real loops are approved.
     const go = async () => {
       if (!this.ctx) return;
       for (let i = 0; i < bases.length; i++) {

@@ -62,9 +62,9 @@ html.sf-boot #sfBootStatus{display:block}
 #sfUpdating{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#6a6b7b;color:#e9f2f8;font:700 22px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;text-align:center}
 #sfUpdating[hidden]{display:none!important}
 </style>
-<meta name="sf-build" content="starfall-v37">
+<meta name="sf-build" content="starfall-v38">
 <script>
-window.__SF_BUILD = 'starfall-v37';
+window.__SF_BUILD = 'starfall-v38';
 window.__sfDismissBoot = function () {
   try {
     if (window.__sfHoldBoot) return;
@@ -116,8 +116,10 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
   let gpu = false;
   const q = location.search, forceGL = /[?&]webgl=1\b/.test(q), forceGpuGL = /[?&]gpuwebgl=1\b/.test(q), KEYG = 'sf_gpu_adapter';
   const probe = () => navigator.gpu ? navigator.gpu.requestAdapter().then(a => { if (a) window.__gpuProbe = a; return !!a; }, () => false) : Promise.resolve(false); // keep the adapter referenced: a GC'd probe adapter can take the shared GPU instance down ("valid external Instance reference no longer exists")
+  // v38: a WebGPU path that lost its device or drew nothing in a match is remembered for 7 days (sf_gpu_bad): take the WebGL build (?webgpu=1 overrides)
+  let gpuBad = false; try { const b = +localStorage.getItem('sf_gpu_bad'); gpuBad = b > 0 && Date.now() - b < 7 * 864e5 && !/[?&]webgpu=1\b/.test(q); } catch (e) {}
   if (forceGpuGL) gpu = true; // debug: three.webgpu.js build on its WebGL2 backend — skip requestAdapter, it can hang on some GPUs
-  else if (!forceGL && navigator.gpu) {
+  else if (!forceGL && !gpuBad && navigator.gpu) {
     let known = null; try { known = localStorage.getItem(KEYG); } catch (e) {}
     if (/[?&]webgpu=1\b/.test(q)) gpu = await probe(); // debug: wait for the real answer
     else if (known === '1' || known === '0') { gpu = known === '1'; probe().then(v => { try { localStorage.setItem(KEYG, v ? '1' : '0'); } catch (e) {} }); }

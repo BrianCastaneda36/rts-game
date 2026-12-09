@@ -317,10 +317,13 @@ async function boot() {
     // Keep checks on under ?debug=1. Same flag exists on WebGPURenderer and its WebGL2 backend.
     if (renderer.debug) renderer.debug.checkShaderErrors = /[?&]debug=1\b/.test(location.search);
     if (renderer.isWebGPURenderer) { // device loss is unrecoverable for this renderer: report it once, and swallow the async pipeline rejections that follow
+      try { const dev = renderer.backend && renderer.backend.device; if (dev && dev.addEventListener) { let n = 0; dev.addEventListener('uncapturederror', ev => { window.__sfGpuErrs = (window.__sfGpuErrs || 0) + 1; if (n++ < 20) { const m = String(ev.error && ev.error.message).slice(0, 300); (window.__errs = window.__errs || []).push({ t: Math.round(performance.now()), kind: 'gpu-validation', msg: m }); console.warn('[gpu] ' + m); } }); } } catch (e) {} // v38: WebGPU validation errors were invisible
       const prev = renderer.onDeviceLost && renderer.onDeviceLost.bind(renderer);
       renderer.onDeviceLost = info => {
         if (window.__gpuLost) return; window.__gpuLost = true; console.warn('[gpu] WebGPU device lost (' + (info && info.message) + '); reload the page to recover');
         renderer.setAnimationLoop(null); // every later GPU call would throw
+        try { (window.__errs = window.__errs || []).push({ t: Math.round(performance.now()), kind: 'gpu-lost', msg: String(info && info.message).slice(0, 300) }); localStorage.setItem('sf_gpu_bad', String(Date.now())); } catch (e) {} // v38: the next load takes the WebGL build
+        if (window.game && window.__sfGpuFallback) { window.__sfGpuFallback(window.game, 'WebGPU device lost'); return; } // v38: early in a single-player match: restart it once on the WebGL build
         const d = document.createElement('div'); d.id = 'gpuLost'; d.style.cssText = 'position:fixed;inset:auto 0 40% 0;margin:auto;width:max-content;z-index:2000;padding:14px 20px;background:#0b1018e6;border:1px solid #5aa9d6;border-radius:8px;color:#e9f2f8;font:600 15px Rajdhani,sans-serif;text-align:center';
         d.innerHTML = 'The graphics device was lost. <button style="margin-left:10px;font:inherit;padding:4px 12px;cursor:pointer">Reload</button>'; d.querySelector('button').onclick = () => location.reload(); document.body.appendChild(d);
       };

@@ -24,6 +24,39 @@ import { audio } from './audio.js';
 import { initPause } from './pause.js';
 
 let NEXT_ID = 1;
+// v38: swallowed render / GPU errors are kept here (window.__errs) instead of vanishing
+export function sfErr(kind, e) { try { const m = (e && (e.message || e.reason)) || String(e); (window.__errs = window.__errs || []).push({ t: Math.round(performance.now()), kind, msg: String(m).slice(0, 300) }); if (window.__errs.length > 60) window.__errs.shift(); console.warn('[' + kind + ']', m); } catch (x) {} }
+// true when the canvas holds a drawn image (sampled in the same task as the draw), false when it is empty, null when it cannot be read
+function canvasHasImage(cv) {
+  try {
+    if (!cv || !cv.width || !cv.height || !cv.isConnected) return false;
+    const W = 24, H = 24, c = canvasHasImage.c || (canvasHasImage.c = Object.assign(document.createElement('canvas'), { width: W, height: H }));
+    const x = c.getContext('2d', { willReadFrequently: true }); x.clearRect(0, 0, W, H); x.drawImage(cv, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data; let lit = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 8 && d[i] + d[i + 1] + d[i + 2] > 24) lit++;
+    return lit > 0;
+  } catch (e) { return null; }
+}
+if (typeof window !== 'undefined') window.__sfGpuFallback = (g, why) => gpuFallback(g, why);
+// last step: this GPU path cannot draw the match. Remember it (7 days) so the next load takes the WebGL build, and restart this
+// single-player match once on it right away (early in the match only); otherwise ask for a reload.
+function gpuFallback(game, why) {
+  sfErr('gpu-fallback', why);
+  let once = false; try { once = sessionStorage.getItem('sf_gpu_fallback') === '1'; } catch (e) {}
+  const onGPU = window.__THREE_BUILD === 'webgpu';
+  if (onGPU) try { localStorage.setItem('sf_gpu_bad', String(Date.now())); } catch (e) {}
+  if (onGPU && !once && game.mode === 'sp' && game.time < 120 && !game.over) {
+    try {
+      sessionStorage.setItem('sf_gpu_fallback', '1'); const g = id => document.getElementById(id) || {};
+      sessionStorage.setItem('sf_autostart', 'sp'); sessionStorage.setItem('sf_autoopts', JSON.stringify({ race: g('raceSel').value, aiCount: g('aiCount').value, disasters: !!g('disastersOn').checked, name: g('playerName').value }));
+    } catch (e) {}
+    try { game.renderer.setAnimationLoop(null); } catch (e) {}
+    location.reload(); return;
+  }
+  if (document.getElementById('gpuLost')) return;
+  const d = document.createElement('div'); d.id = 'gpuLost'; d.style.cssText = 'position:fixed;inset:auto 0 40% 0;margin:auto;width:max-content;max-width:90vw;z-index:2000;padding:14px 20px;background:#0b1018e6;border:1px solid #5aa9d6;border-radius:8px;color:#e9f2f8;font:600 15px Rajdhani,sans-serif;text-align:center';
+  d.innerHTML = 'The 3D view could not be drawn on this graphics card. <button style="margin-left:10px;font:inherit;padding:4px 12px;cursor:pointer">Reload</button>'; d.querySelector('button').onclick = () => location.reload(); document.body.appendChild(d);
+}
 export const FAST = /[?&]fast=1\b/.test(location.search);
 export const DEBUG = /[?&]debug=1\b/.test(location.search); // ?debug=1: Shift+A instant age-up (single player only)
 const tmp = new THREE.Vector3();
@@ -73,7 +106,7 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 1200);
     this.camTarget = new THREE.Vector3(BASES[this.me].x - Math.sign(BASES[this.me].x) * 12, 0, BASES[this.me].z - Math.sign(BASES[this.me].z) * 12); this.camDist = 52;
     // render pipeline (post-processing) is built before the first frame; nothing renders until it exists (see post.js)
-    this.pipe = null; this.pipePending = true;
+    this.pipe = null; this.pipePending = true; this._probeAt = 12; this._drawn = 0;
     makePipeline(THREE, renderer, scene, this.camera, sun).then(p => { this.pipe = p; }).catch(e => { console.error('[post]', e); this.pipe = null; })
       .finally(() => { this.pipePending = false; this.setQuality(this.quality, true); });
     this.terrain = new Terrain(scene); this.anims = new AnimSystem(this);
@@ -710,8 +743,9 @@ export class Game {
     if (!paused) this.updateRaces(dt);
     this.wonderFx();
     this.updateCamera(dt); this.updateGhost(); this.updateVisuals(this.userPaused && paused ? 0 : dt); this.anims.update(paused ? 0 : dt * reps);
-    if (this._warming) { /* staged first-render warm-up in progress (behind the load screen): nothing is drawn yet */ }
-    else if (this.userPaused && paused && this._pauseDrawn) { /* pause menu: the frozen frame stays on screen, no redraw (keeps the menu responsive) */ } else if (this.pipe) this.pipe.render(); else if (!this.pipePending) this.renderer.render(this.scene, this.camera);
+    // v38: drawFrame() never lets a stuck warm-up / post pipeline / throwing draw keep the 3D view blank, and checks that frames really reach the canvas
+    if (this.userPaused && paused && this._pauseDrawn) { /* pause menu: the frozen frame stays on screen, no redraw (keeps the menu responsive) */ }
+    else if (this.drawFrame() && !paused && !this._probeDone && this._drawn >= this._probeAt) this.probeCanvas();
     this._pauseDrawn = !!(this.userPaused && paused);
     this.fps.tick(performance.now() - now, dt);
     { // selection rings: snap 1.25 -> 1.0 in 180 ms, then an idle breathe (opacity 0.85-1.0, scale +-1.5%, 2.4 s sine, random phase per unit; own material per selected ring)
@@ -844,6 +878,39 @@ export class Game {
     if (hook === 'death_impact') for (let i = 0; i < 3; i++) this.fx.dust(pos, 0.5);
     else if (hook === 'foot' && this.quality !== 'Low' && Math.random() < 0.3) this.fx.dust(pos, 0.15);
   }
+  // ---------- v38: render guard ----------
+  // Brian's v37 report: HUD alive, 3D view solid page-navy (#0b1018 = the html background; scene.background is light blue), i.e. no
+  // frame ever reached the canvas on his hardware WebGPU adapter. Our SwiftShader runs never exercise that path (real WebGPU alone gets
+  // CSM + High-tier TSL post), and every failure there was silent: warm-up draws swallowed, frame() skipped drawing while _warming /
+  // pipePending. Now: warm-up and pending pipeline are capped, draw errors are logged (window.__errs) and degrade, and the canvas is
+  // sampled right after a real draw; a blank canvas steps down post -> shadows -> the WebGL build (restarting this match once).
+  drawFrame() {
+    const t = performance.now();
+    if (this._warming && t - (this._warmT0 || t) > 6000) { this._warming = false; sfErr('warm', 'staged warm-up still running after 6 s; drawing anyway'); }
+    if (this._warming) return false; // staged first-render warm-up (behind the load screen)
+    if (this.pipePending && !this.pipe) { if (!this._pendT0) this._pendT0 = t; if (t - this._pendT0 < 4000) return false; if (!this._pendLogged) { this._pendLogged = true; sfErr('post', 'post pipeline not ready after 4 s; plain render'); } }
+    try {
+      if (this.pipe && !this._noPost) this.pipe.render(); else this.renderer.render(this.scene, this.camera);
+      this._drawErrs = 0; this._drawn = (this._drawn || 0) + 1; return true;
+    } catch (e) {
+      sfErr('draw', e); if ((this._drawErrs = (this._drawErrs || 0) + 1) >= 2) { this._drawErrs = 0; this.degrade('draw error: ' + (e && e.message)); }
+      return false;
+    }
+  }
+  probeCanvas() {
+    const ok = canvasHasImage(this.renderer.domElement);
+    if (ok === null) { this._probeDone = true; return; } // this browser cannot sample the canvas: never guess
+    this._probes = (this._probes || []); this._probes.push([this._drawn, ok ? 1 : 0, this._degrade || 0]);
+    if (ok) { this._probeAt = this._drawn + 90; if (this._probes.filter(p => p[1]).length >= 2) this._probeDone = true; return; }
+    sfErr('blank', 'nothing reached the 3D canvas after ' + this._drawn + ' draws (' + this.rendererName + ', step ' + (this._degrade || 0) + ')');
+    this.degrade('blank canvas'); this._probeAt = this._drawn + 10;
+  }
+  degrade(why) {
+    const lv = this._degrade = (this._degrade || 0) + 1; console.warn('[render] fallback step ' + lv + ': ' + why);
+    if (lv === 1 && this.pipe && !this._noPost) { this._noPost = true; return; } // plain renderer.render (no TSL / composer post)
+    if (lv <= 2) { this._noPost = true; this.sun.castShadow = false; if (this.sun.shadow) this.sun.shadow.shadowNode = null; this.scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) if (m) m.needsUpdate = true; }); return; } // no shadows / CSM
+    this._probeDone = true; gpuFallback(this, why);
+  }
   addShake(a) { this.shakeAmt = Math.min(2.5, this.shakeAmt + a); }
   // v29: the first render of a match compiles every program the scene needs in ONE synchronous task (3.6-8.5 s on SwiftShader,
   // frame 1 and all input stuck behind it). Do the same compiles as a sequence of short tasks instead: one distinct material
@@ -851,7 +918,7 @@ export class Game {
   // Behind the load screen; frame() draws nothing while _warming, exactly as it draws nothing while the pipeline is pending.
   async warmStaged() {
     const sc = this.scene, cam = this.camera, draw = () => (this.pipe ? this.pipe.render() : this.renderer.render(sc, cam));
-    this._warming = true; const t0 = performance.now(); let stages = 0, longest = 0; const per = []; this._warmInfo = { stages: 0, per, running: true };
+    this._warming = true; const t0 = this._warmT0 = performance.now(); let stages = 0, longest = 0; const per = []; this._warmInfo = { stages: 0, per, running: true };
     const yieldTask = () => new Promise(r => setTimeout(r, 0));
     try {
       // frame 1 first: wait (1.5 s cap) for the loop's first frame (it draws nothing while _warming), then start compiling
@@ -881,7 +948,7 @@ export class Game {
   }
   setQuality(q, silent) { // Low: no shadows/grass, half FX, DPR 1 | Med: shadows, bloom, DPR<=1.25 | High: + GTAO, SMAA, DPR<=1.5
     this.quality = q; const lo = q === 'Low', dpr = window.devicePixelRatio || 1;
-    this.sun.castShadow = !lo; this.fx.mult = lo ? 0.5 : 1; this.fx.quality = lo ? 0.5 : 1;
+    this.sun.castShadow = !lo && !(this._degrade >= 2); this.fx.mult = lo ? 0.5 : 1; this.fx.quality = lo ? 0.5 : 1;
     if (this.terrain.grass) this.terrain.grass.visible = (q === 'High'); // 7000 alpha tufts are a High-only cost; Med keeps splat + 1024 shadows
     // Med: 1024 shadow map; High: 2048. Same PCF-soft filter. The 2048 map was the bulk of Med's cost and left Med ≈ High on WebGL (bloom is cheap at 640×360).
     const mapSz = q === 'High' ? 2048 : 1024;

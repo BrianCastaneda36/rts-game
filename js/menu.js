@@ -52,14 +52,20 @@ export class Menu {
     requestAnimationFrame(() => { try { if (window.__sfDismissBoot) window.__sfDismissBoot(); } catch (e) {} try { import('./textures.js').then(m => m.prefetchDetailNormals && m.prefetchDetailNormals()).catch(() => {}); } catch (e) {} });
     // daily reward: the modal only opens once the menu has sat untouched for 3 s, so it never swallows a quick Single Player
     // click (it used to pop up 400 ms after the menu appeared, right under the player's first click); the 🎁 dot shows it meanwhile
+    // v38: the 3 s rule still lost clicks (step27: the popup opened between hover and click). Now any input (pointer moves too)
+    // restarts a 5 s idle window, it never opens within 1.2 s of a press, while a press is held, or while a start is stashed/pending.
     if (profile.daily().available) {
-      let quiet = performance.now(); const poke = () => { quiet = performance.now(); };
-      addEventListener('pointerdown', poke, true); addEventListener('keydown', poke, true);
-      const done = () => { this.dailyT = null; removeEventListener('pointerdown', poke, true); removeEventListener('keydown', poke, true); };
+      const EV = ['pointerdown', 'pointerup', 'pointermove', 'keydown', 'wheel', 'touchstart'];
+      let quiet = performance.now(), press = 0, held = false;
+      const poke = e => { quiet = performance.now(); if (e && (e.type === 'pointerdown' || e.type === 'keydown' || e.type === 'touchstart')) { press = quiet; held = e.type === 'pointerdown'; } if (e && e.type === 'pointerup') held = false; };
+      for (const k of EV) addEventListener(k, poke, { capture: true, passive: true });
+      const done = () => { clearTimeout(this.dailyT); this.dailyT = null; for (const k of EV) removeEventListener(k, poke, { capture: true }); };
+      const pending = () => { try { return !!sessionStorage.getItem('sf_autostart'); } catch (e) { return false; } };
       const tick = () => { this.dailyT = setTimeout(() => {
-        if ($('menu').classList.contains('hidden') || window.__sfStarting) return done();
-        if (performance.now() - quiet >= 3000) { done(); this.daily(); } else tick();
-      }, 500); };
+        if ($('menu').classList.contains('hidden') || window.__sfStarting || window.__sfReloading || document.body.classList.contains('ingame') || pending()) return done();
+        const now = performance.now();
+        if (!held && !document.hidden && now - quiet >= 5000 && now - press >= 1200 && $('modal').classList.contains('hidden')) { done(); this.daily(); } else tick();
+      }, 400); };
       tick();
     }
   }
