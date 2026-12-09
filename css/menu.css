@@ -10,6 +10,8 @@ body.menu3d-live #menuHero { background-image: none; background-color: transpare
 .menu-race .race-sel-l { display: none; }
 #raceInfo { font-family: "Exo 2", sans-serif; font-size: 14px; min-height: 3.6em; }
 #raceCards { --cw: min(calc((100vw - 560px) / 4 - 14px), calc(46vh * 2 / 3), 270px); align-self: flex-end; margin-bottom: 4vh !important; display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; justify-content: center; max-width: calc(var(--cw) * 4 + 60px); margin: auto 0; }
+/* v31: until the cards are built the (empty) card column has no width, so the Single Player button sat ~360 px left of where it ends up and a click aimed at the boot screen's button area missed it. Reserve the final column box (same formula as #sfBootCards) so the button's layout box is the same during boot and after. Visually nothing changes: the column is empty. */
+#raceCards:empty { width: calc(var(--cw) * 4 + 57px); height: 302px; }
 .race-card { --acc: #2fb8ff; position: relative; width: var(--cw); aspect-ratio: 2 / 3; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 10px;
   opacity: 0; transform: translateY(12px);
   transition: transform var(--t-base) var(--ease-out), opacity var(--t-base) var(--ease-out), filter var(--t-base) var(--ease-out); }
@@ -34,6 +36,7 @@ body.menu3d-live #menuHero { background-image: none; background-color: transpare
   #menu { flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 30vh; } /* the 3D centrepiece shows in the band above the cards */
   #raceCards { align-self: center; margin-bottom: 0 !important; }
   #raceCards { --cw: min(calc((100vw - 64px) / 4), 160px); gap: 8px; margin: 0; }
+  #raceCards:empty { width: calc(var(--cw) * 4 + 32px); height: calc(var(--cw) * 1.9); }
   .rc-random { padding: 6px 14px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

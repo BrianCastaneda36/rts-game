@@ -28,9 +28,11 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
 // v2 turrets (aaa_v2, KTX2 + meshopt): _hq on the High tier, _lq on Low/Med (tier at load time); v1 file if v2 fails.
 // The 4 v2 ships sit in assets/models/v2/ but are not wired up yet.
 async function loadOne(loader, merge, key, d) {
+  if (GLB.halted) throw new Error('halted');
   let gltf = null;
   if (d.v2 && GLB.ktx2 && !/[?&]v2=0\b/.test(location.search)) try { gltf = await loader.loadAsync(`assets/models/v2/${d.v2}${GLB.tierSuffix}.glb`); GLB.v2[key] = d.v2 + GLB.tierSuffix; } catch (e) { console.warn('[glb] v2 failed, using v1:', key, e.message); }
   if (!gltf) gltf = await loader.loadAsync('assets/models/' + d.f + '.glb');
+  if (GLB.halted) throw new Error('halted'); // v31: the page is being replaced: no merge/clone/upload work for a loader that outlived halt()
   const scene = gltf.scene;
   if (GLB.singleInstance === null) GLB.singleInstance = scene instanceof THREE.Object3D; // same three instance as the game?
   scene.updateMatrixWorld(true);
@@ -120,7 +122,7 @@ const BASIS = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basi
 // startGame() moves the match's races to the front of the queue (prioritizeRaces) instead of waiting for all 25 models.
 const ESSENTIAL = ['lm_planetfall'];
 const QUEUE = []; let active = 0; const CONC = 3;
-GLB.halt = () => { QUEUE.length = 0; GLB._loader = null; try { if (GLB.ktx2Loader && GLB.ktx2Loader.dispose) GLB.ktx2Loader.dispose(); } catch (e) {} }; // page replacement: no new fetches, decoder workers terminated
+GLB.halt = () => { GLB.halted = true; window.__sfNoWorkers = true; QUEUE.length = 0; GLB._loader = null; try { if (GLB.ktx2Loader && GLB.ktx2Loader.dispose) GLB.ktx2Loader.dispose(); } catch (e) {} }; // page replacement: no new fetches, decoder workers terminated
 export const RACE_KEYS = r => ({ BlueAvian: ['orb'], Reptilian: ['shifter'], Nordic: ['berserker'], Mantis: ['swarmling', 'queen'] }[r] || [])
   .concat(['turret_', 'aa_', 'wall_', 'gate_'].map(p => p + r));
 function want(k, front) {
@@ -138,7 +140,7 @@ function pump() {
       .then(() => {
         if (GLB.singleInstance === false) { GLB.ok = false; GLB.error = 'GLTFLoader returned objects from a different three.js instance'; GLB.models = {}; }
         else if (GLB.models[j.k]) for (const f of GLB._listeners) try { f(j.k); } catch (e) { console.warn('[glb] listener', e); }
-      }, e => { GLB.failed[j.k] = e.message; console.warn('[glb] model failed', j.k, e.message); })
+      }, e => { GLB.failed[j.k] = e.message; if (!GLB.halted) console.warn('[glb] model failed', j.k, e.message); })
       .finally(() => { active--; GLB.done++; for (const f of GLB._progress) try { f(GLB.done, GLB.total, j.k); } catch (e) {} j.res(!!GLB.models[j.k]); pump(); });
   }
 }

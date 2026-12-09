@@ -142,7 +142,7 @@ async function boot() {
       try { if (world.menu3d && world.menu3d.dispose) world.menu3d.dispose(); } catch (e) {}
       try { if (window.GLB && window.GLB.halt) window.GLB.halt(); } catch (e) {} // empties the model queue, stops the KTX2/meshopt workers
       try { audio.quiet(); } catch (e) {}
-      try { for (const w of window.__sfWorkers || []) w.terminate(); } catch (e) {} // v30: every tracked worker, not only the GLB loader's pools
+      window.__sfNoWorkers = true; try { for (const w of window.__sfWorkers || []) w.terminate(); } catch (e) {} // v30: every tracked worker, not only the GLB loader's pools
       try { for (const m of document.querySelectorAll('video,audio')) { m.pause(); m.removeAttribute('src'); m.load(); } } catch (e) {} // also ends in-flight media streams
       try { window.requestAnimationFrame = () => 0; } catch (e) {} // every self-re-arming rAF loop (HUD, menu, cutscene, portraits) ends after its current callback
       try {
@@ -248,10 +248,11 @@ async function boot() {
         w = reg.installing || reg.waiting;
       }
       if (!w) return;
-      await Promise.race([new Promise(res => { navigator.serviceWorker.addEventListener('controllerchange', res, { once: true }); w.addEventListener('statechange', () => { if (w.state === 'redundant') res(); }); }), cap(8000)]);
+      await Promise.race([new Promise(res => { navigator.serviceWorker.addEventListener('controllerchange', res, { once: true }); w.addEventListener('statechange', () => { if (w.state === 'redundant') res(); }); }), cap(4000)]);
     })();
-    // only a controlling worker means this is an update (a first visit's installing SW is not stale). Hard-capped: it never waits longer than ~13.5 s in total.
+    // only a controlling worker means this is an update (a first visit's installing SW is not stale). Hard-capped (v31): about 4.5 s from the click.
     window.__sfEnsureFresh = kind => within((async () => {
+      const t0 = performance.now(); // v31: the click never waits more than ~4.5 s for an update (matches the 4 s request gate); a hung install starts the current build
       if (!hadSW || !navigator.serviceWorker || !navigator.serviceWorker.controller) return false;
       let r = await within(navigator.serviceWorker.getRegistration(), 1500);
       let ver = await askVersion(navigator.serviceWorker.controller);
@@ -269,7 +270,7 @@ async function boot() {
       if (r) { pingSkip(r.waiting); pingSkip(r.installing); r.update && r.update().catch(() => {}); }
       let claimed = false;
       // a worker already sitting in waiting often never claims (v22: ~22%). Give it ~3 s, then start on this build; never loop.
-      const waitMs = (r && r.waiting) ? 3000 : 12000;
+      const waitMs = Math.max(1200, Math.min((r && r.waiting) ? 3000 : 4000, 4500 - (performance.now() - t0)));
       const iv = setInterval(() => {
         navigator.serviceWorker.getRegistration().then(reg => { if (reg) { pingSkip(reg.waiting); pingSkip(reg.installing); } }).catch(() => {});
       }, 400);
@@ -286,7 +287,7 @@ async function boot() {
       }
       console.warn('[sw] update still pending after ' + (waitMs / 1000) + 's; starting on controlling build', ver2);
       return false; // start on whatever is still controlling
-    })(), 13500, false).then(v => { if (v === false) { const u = document.getElementById('sfUpdating'); if (u && !window.__sfReloading) { u.hidden = true; document.documentElement.classList.remove('sf-boot'); } } return v; });
+    })(), 6000, false).then(v => { if (v === false) { const u = document.getElementById('sfUpdating'); if (u && !window.__sfReloading) { u.hidden = true; document.documentElement.classList.remove('sf-boot'); } } return v; });
     setTimeout(() => { try { sessionStorage.removeItem('sf_reloaded'); } catch (e) {} }, 20000); // the loop guard only has to outlive the reload it guards
   }
 

@@ -22,7 +22,7 @@
 <title>Starfall - real-time strategy</title>
 <script>
 // v30: every dedicated Worker the page creates is tracked so the update reload can terminate all of them (KTX2/meshopt/decode pools included)
-(function () { var W = window.Worker; if (!W) return; var L = window.__sfWorkers = []; var T = function (u, o) { var w = new W(u, o); L.push(w); return w; }; T.prototype = W.prototype; try { window.Worker = T; } catch (e) {} })();
+(function () { var W = window.Worker; if (!W) return; var L = window.__sfWorkers = []; var T = function (u, o) { if (window.__sfNoWorkers) { return { postMessage: function () {}, terminate: function () {}, addEventListener: function () {}, removeEventListener: function () {}, onmessage: null, onerror: null }; } var w = new W(u, o); L.push(w); return w; }; /* v31: after quiet no new worker is created (an inert stand-in for loaders that outlive GLB.halt) */ T.prototype = W.prototype; try { window.Worker = T; } catch (e) {} })();
 </script>
 <script>
 // first-frame update backdrop: set a class before any stylesheet so this document can paint
@@ -62,9 +62,9 @@ html.sf-boot #sfBootStatus{display:block}
 #sfUpdating{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#6a6b7b;color:#e9f2f8;font:700 22px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;text-align:center}
 #sfUpdating[hidden]{display:none!important}
 </style>
-<meta name="sf-build" content="starfall-v30">
+<meta name="sf-build" content="starfall-v31">
 <script>
-window.__SF_BUILD = 'starfall-v30';
+window.__SF_BUILD = 'starfall-v31';
 window.__sfDismissBoot = function () {
   try {
     if (window.__sfHoldBoot) return;
