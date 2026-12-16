@@ -62,6 +62,7 @@ body > .hm-delta { z-index: 40; font-size: var(--fs-md); }
 .pf { position: relative; isolation: isolate; flex: none; width: calc(150 * var(--u)); height: calc(150 * var(--u)); --kb: 32; }
 .pf::after { content: ""; position: absolute; inset: 0; border-style: solid; border-width: calc(32 * var(--u) * .8); border-image: var(--k-pf-b) 32 / calc(32 * var(--u) * .8) stretch; pointer-events: none; }
 .pf img, .pf .enemy { position: absolute; inset: calc(10 * var(--u)); width: calc(100% - 20 * var(--u)); height: calc(100% - 20 * var(--u)); object-fit: cover; border-radius: 4px; }
+.pf canvas.sf-pt, .pf .enemy { position: absolute; inset: calc(10 * var(--u)); width: calc(100% - 20 * var(--u)); height: calc(100% - 20 * var(--u)); object-fit: cover; border-radius: 4px; } /* v41: canvas portraits */
 .pf .enemy { display: flex; align-items: center; justify-content: center; font-size: 40px; background: #1a1010; }
 .selmain { flex: 1; min-width: 0; }
 .selmain h2 { margin: 0; font-family: "Exo 2", sans-serif; font-weight: 700; font-size: var(--fs-lg); line-height: 1.1; }
@@ -76,6 +77,7 @@ body > .hm-delta { z-index: 40; font-size: var(--fs-md); }
 .multi { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .multi .mu { position: relative; width: calc(56 * var(--u)); height: calc(56 * var(--u)); min-width: 40px; min-height: 40px; background: #0b1118; border: 1px solid color-mix(in srgb, var(--accent) 45%, #000); }
 .multi .mu img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.multi .mu canvas.sf-pt { width: 100%; height: 100%; object-fit: cover; display: block; } /* v41: canvas portraits */
 .multi .mu b { position: absolute; right: 2px; bottom: 0; font-size: var(--fs-xs); text-shadow: 0 0 3px #000; }
 #sidebar { position: fixed; left: auto; top: auto; right: calc(14 * var(--u)); bottom: calc(14 * var(--u)); width: calc(452 * var(--u)); max-height: calc(100vh - 120 * var(--u)); background: none; border: 0; overflow-y: auto; scrollbar-width: thin; }
 #sidebar .hdr { font-size: var(--fs-xs); letter-spacing: .1em; color: var(--accent); margin: calc(4 * var(--u)) 0 calc(4 * var(--u)); }
@@ -85,6 +87,7 @@ body > .hm-delta { z-index: 40; font-size: var(--fs-md); }
 /* order buttons: kit button frame over the portrait/icon */
 .pbtn { border: 0; border-radius: 0; background: #070b10; box-shadow: none; overflow: visible; isolation: isolate; }
 .pbtn img { inset: calc(5 * var(--u)); width: calc(100% - 10 * var(--u)); height: calc(100% - 10 * var(--u)); z-index: -2; border-radius: 3px; }
+.pbtn canvas.sf-pt { inset: calc(5 * var(--u)); width: calc(100% - 10 * var(--u)); height: calc(100% - 10 * var(--u)); z-index: -2; border-radius: 3px; } /* v41: canvas portraits */
 .pbtn::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border: calc(14 * var(--u)) solid transparent; border-image: var(--k-btn-normal) 22 / calc(14 * var(--u)) stretch; }
 .pbtn:hover::before { border-image-source: var(--k-btn-hover); }
 .pbtn:active::before { border-image-source: var(--k-btn-pressed); }
@@ -98,6 +101,7 @@ body > .hm-delta { z-index: 40; font-size: var(--fs-md); }
 .pbtn .prog { z-index: 4; background: var(--accent); }
 .pbtn .clock { display: none; } .pbtn .hm-cooldown { z-index: 1; display: none; } .pbtn.building .hm-cooldown { display: block; }
 .pbtn.race img { box-shadow: inset 0 0 0 2px var(--accent); }
+.pbtn.race canvas.sf-pt { box-shadow: inset 0 0 0 2px var(--accent); } /* v41: canvas portraits */
 .btn.locked::after { z-index: 5; }
 #ageBtns .pbtn { border: 0; box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 25%, transparent); }
 /* Mantis command card: kit contrast. Labels #FF8A2A on #1D130B. Names sit on their own solid plate rgba(0,0,0,.92); cost backing rgba(0,0,0,.85). Disabled: #FFC890 labels/costs at full opacity, portrait desaturated at 60%; glow and hover are removed rather than dropping text contrast. Enabled and disabled names/costs get a 2px black text-shadow outline. */
@@ -128,6 +132,7 @@ body[data-race=Mantis] #sidebar .pbtn.dis .name,
 body[data-race=Mantis] #sidebar .pbtn.dis .cost,
 body[data-race=Mantis] #sidebar .pbtn.dis .q { color: #FFC890; opacity: 1; } /* disabled text is never dimmed (~12:1 on the plate) */
 body[data-race=Mantis] #sidebar .pbtn.dis img { opacity: 0.6; filter: grayscale(1); } /* disabled reads through the desaturated portrait + the disabled border */
+body[data-race=Mantis] #sidebar .pbtn.dis canvas.sf-pt { opacity: 0.6; filter: grayscale(1); } /* disabled reads through the desaturated portrait + the disabled border */ /* v41: canvas portraits */
 /* tooltip */
 #tip { position: fixed; z-index: 30; width: calc(340 * var(--u)); max-width: 80vw; pointer-events: none; font-size: var(--fs-sm); left: 0; top: 0; }
 #tip h3 { margin: 0 0 2px; font-family: "Exo 2", sans-serif; font-size: var(--fs-md); font-weight: 700; display: flex; justify-content: space-between; gap: 10px; }

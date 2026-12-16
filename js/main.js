@@ -49,11 +49,20 @@ async function boot() {
     if (rs && bad > 0 && Date.now() - bad < 7 * 864e5 && window.__THREE_BUILD === 'webgl') {
       const r = JSON.parse(rs);
       (window.__errs = window.__errs || []).push({ t: Math.round(performance.now()), kind: 'safe-mode', msg: 'Running in safe graphics mode (WebGL) after a graphics fallback' + (r.t ? ' at ' + new Date(r.t).toLocaleString() : '') + ': ' + r.why, prevErrs: r.errs || [] });
+      const sfPlainReason = why => { // v41: fallback reason in plain words
+        const w = String(why || '').toLowerCase();
+        if (!w) return '';
+        if (w.includes('blank')) return ', because the 3D view stayed blank on the previous graphics setting';
+        if (w.includes('device lost')) return ', because the graphics device stopped responding';
+        if (w.includes('draw error')) return ', because drawing the 3D view failed';
+        if (w.includes('pipeline') || w.includes('post')) return ', because the graphics effects could not start';
+        return ', because of a graphics problem on the previous setting';
+      };
       const note = () => {
         if (document.getElementById('sfSafeNote')) return;
         const d = document.createElement('div'); d.id = 'sfSafeNote'; d.className = 'sf-safemode-note'; d.setAttribute('role', 'status');
         d.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:1500'; // minimal layout only: Motion Designer styles .sf-safemode-note later
-        d.innerHTML = '<span>Safe graphics mode: using the WebGL renderer for stability. You can try full graphics again in Options.</span><button class="sf-safemode-dismiss" aria-label="Dismiss">&#10005;</button>';
+        d.innerHTML = '<span>Safe graphics mode: using the WebGL renderer for stability' + sfPlainReason(r.why) + '. You can try full graphics again in Options.</span><button class="sf-safemode-dismiss" aria-label="Dismiss">&#10005;</button>';
         d.querySelector('button').onclick = () => d.remove(); document.body.appendChild(d);
       };
       if (document.body) note(); else addEventListener('DOMContentLoaded', note);

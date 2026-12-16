@@ -47,16 +47,51 @@ export function portraitQueue(renderer, team, tierOf = () => 0, size = 160) {
       const rim = new THREE.DirectionalLight(0x9fc8ff, 2.2); rim.position.set(-5, 3, -6); scene.add(rim);
       cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
     }
+    // v41: draw the portrait into the top-left corner of the full-size canvas with viewport + scissor instead of resizing the
+    // canvas to 160x160. Resizing reallocated the drawing buffer, and restoring it stalled the main thread for seconds
+    // (WebGLRenderer.setSize 0.8-8.6 s per portrait). The game renders the full frame later in the same rAF, so nothing shows.
+    // Only the WebGLRenderer has getViewport/getScissor; the WebGPU renderer keeps the original resize path.
+    const corner = !renderer.isWebGPURenderer && typeof renderer.getViewport === 'function' && typeof renderer.getScissor === 'function' && typeof renderer.getScissorTest === 'function';
+    if (!corner) {
+      try {
+        renderer.setPixelRatio(1); renderer.setSize(size, size, false); renderer.setClearColor(0x000000, 0);
+        for (const type of q.pending.splice(0, n)) out[type] = shot(renderer, scene, cam, type, team, tierOf, size);
+      } catch (e) { console.warn('Portrait rendering failed', e); q.pending.length = 0; }
+      renderer.setPixelRatio(prevPR); renderer.setSize(prevSize.x, prevSize.y, false); renderer.setClearColor(prevClear, prevAlpha);
+    } else {
+    const prevVP = renderer.getViewport(new THREE.Vector4()), prevSC = renderer.getScissor(new THREE.Vector4()), prevST = renderer.getScissorTest();
+    const prevRT = renderer.getRenderTarget(), prevShadow = renderer.shadowMap.autoUpdate;
+    const ps = Math.min(size, prevSize.x, prevSize.y), py = prevSize.y - ps;
     try {
-      renderer.setPixelRatio(1); renderer.setSize(size, size, false); renderer.setClearColor(0x000000, 0);
-      for (const type of q.pending.splice(0, n)) out[type] = shot(renderer, scene, cam, type, team, tierOf, size);
+      renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = false;
+      renderer.setViewport(0, py, ps, ps); renderer.setScissor(0, py, ps, ps); renderer.setScissorTest(true); renderer.setClearColor(0x000000, 0);
+      for (const type of q.pending.splice(0, n)) out[type] = shot(renderer, scene, cam, type, team, tierOf, size, 0, 0, ps * prevPR);
     } catch (e) { console.warn('Portrait rendering failed', e); q.pending.length = 0; }
-    renderer.setPixelRatio(prevPR); renderer.setSize(prevSize.x, prevSize.y, false); renderer.setClearColor(prevClear, prevAlpha);
+    renderer.setViewport(prevVP); renderer.setScissor(prevSC); renderer.setScissorTest(prevST); renderer.setRenderTarget(prevRT); renderer.shadowMap.autoUpdate = prevShadow;
+    renderer.setClearColor(prevClear, prevAlpha);
+    }
     if (!q.pending.length && !q.done) { q.done = true; if (q.onDone) q.onDone(); }
+  };
+  // v41: start compiling the portrait programs ahead of time (behind the loading screen). Portrait scenes use their own lights,
+  // so their programs differ from the match's; compiling them on first use blocked the main thread 4-5.5 s per portrait.
+  q.precompile = () => {
+    const added = [];
+    try {
+      if (!scene) {
+        scene = new THREE.Scene(); scene.environment = skyEnv();
+        scene.add(new THREE.HemisphereLight(0xdfeaff, 0x30281e, 1.1));
+        const key = new THREE.DirectionalLight(0xfff0dc, 3.2); key.position.set(4, 6, 5); scene.add(key);
+        const rim = new THREE.DirectionalLight(0x9fc8ff, 2.2); rim.position.set(-5, 3, -6); scene.add(rim);
+        cam = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+      }
+      for (const type of types) { const m = makeMesh(type, team, 1, tierOf(type)); m.remove(m.userData.ring); scene.add(m); added.push(m); }
+      if (renderer.compile) renderer.compile(scene, cam);
+    } catch (e) { console.warn('Portrait precompile failed', e); }
+    for (const m of added) scene.remove(m);
   };
   return q;
 }
-function shot(renderer, scene, cam, type, team, tierOf, size) {
+function shot(renderer, scene, cam, type, team, tierOf, size, sx = 0, sy = 0, ss = size) {
       const m = makeMesh(type, team, 1, tierOf(type)); m.remove(m.userData.ring); m.rotation.y = -0.6; scene.add(m);
       const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
       const R = Math.max(sz.x, sz.y, sz.z) * 0.62, dist = R / Math.tan(THREE.MathUtils.degToRad(15));
@@ -67,10 +102,10 @@ function shot(renderer, scene, cam, type, team, tierOf, size) {
       g.addColorStop(0, '#3a4c60'); g.addColorStop(0.55, '#16202c'); g.addColorStop(1, '#05080c'); x.fillStyle = g; x.fillRect(0, 0, size, size);
       x.globalAlpha = 0.22; x.fillStyle = tc; x.fillRect(0, 0, size, size); x.globalAlpha = 1;
       x.strokeStyle = 'rgba(255,255,255,0.05)'; for (let i = 0; i < size; i += 8) { x.beginPath(); x.moveTo(0, i); x.lineTo(size, i); x.stroke(); }
-      x.drawImage(renderer.domElement, 0, 0, size, size);
+      x.drawImage(renderer.domElement, sx, sy, ss, ss, 0, 0, size, size); // v41: top-left corner of the full canvas
       const v = x.createRadialGradient(size / 2, size / 2, size * 0.35, size / 2, size / 2, size * 0.75); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.65)'); x.fillStyle = v; x.fillRect(0, 0, size, size);
       x.strokeStyle = tc; x.lineWidth = 3; x.strokeRect(1.5, 1.5, size - 3, size - 3);
-      const url = cv.toDataURL('image/png'); scene.remove(m); return url;
+      cv.__pt = type; scene.remove(m); return cv; // v41: keep the drawn canvas instead of toDataURL('image/png'), whose readback/encode stalled the main thread for seconds
 }
 
 export function renderPortraits(renderer, team, tierOf = () => 0, size = 160) {

@@ -2,6 +2,9 @@ import { BUILD, UNIT, TEAM_CSS, TEAM_NAMES, AGES, LANDMARKS } from './defs.js';
 import { audio } from './audio.js';
 import { profile } from './profile.js';
 import { portraitQueue, BIO } from './portraits.js';
+// v41: portraits are 160px canvases (no PNG encode). Same look as <img>: the CSS rules for img are mirrored for canvas.sf-pt.
+const sfPT = (src, extra = '') => !src ? '' : typeof src === 'string' ? `<img src="${src}" alt=""${extra}>` : `<canvas class="sf-pt" data-pt="${src.__pt || ''}" width="${src.width}" height="${src.height}"${extra}></canvas>`;
+const sfPTpaint = (root, get) => { for (const c of (root || document).querySelectorAll('canvas.sf-pt[data-pt]')) { const src = get(c.dataset.pt); if (src && typeof src !== 'string' && c.__src !== src) { c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); c.__src = src; } } };
 import { RACES } from './races.js';
 import { MAP, heightAt, colorAt } from './terrain.js';
 // Motion Designer's HUD motion kit (js/hud-motion.js, classic script -> window.HudMotion); no-ops if it failed to load
@@ -32,7 +35,7 @@ export class UI {
     this.scale(); addEventListener('resize', () => this.scale());
     this.bindTips(); this.hpSeen = new WeakMap(); this.atkT = -99; this.selKey = '';
     this.portraitQ = portraitQueue(g.renderer, g.me, t => t === 'tank' ? (g.tdefs[g.me].unit.tank.tier || 0) : 0); this.portraits = this.portraitQ.out; // filled a few per frame by Game.frame()
-    this.portraitQ.onDone = () => { for (const b of document.querySelectorAll('.pbtn[data-type]')) if (!b.querySelector('img') && this.portraits[b.dataset.type]) b.insertAdjacentHTML('afterbegin', `<img src="${this.portraits[b.dataset.type]}" alt="" draggable="false">`); this.selKey = ''; };
+    this.portraitQ.onDone = () => { for (const b of document.querySelectorAll('.pbtn[data-type]')) if (!b.querySelector('img, canvas.sf-pt') && this.portraits[b.dataset.type]) { b.insertAdjacentHTML('afterbegin', sfPT(this.portraits[b.dataset.type], ' draggable="false"')); sfPTpaint(b, t => this.portraits[t]); } this.selKey = ''; };
     this.makeBase(); this.makeButtons(); this.bindMinimap(); this.drawMinimap();
     { const K = HMK(); if (K) { K.hudBoot($('hud')).then(() => K.slideUpCommandCard($('sidebar'), { buttons: '.pbtn', cols: 6 })); } audio.play('hud_boot'); setTimeout(() => audio.play('minimap_scan'), 400); } // draw once now: slow first frames (WebGL2 backend warm-up) left it blank
   }
@@ -79,11 +82,11 @@ export class UI {
     const mk = (parent, type, def, onClick, onRight) => {
       const b = document.createElement('div'); b.className = 'btn pbtn order';
       const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = ki ? `assets/ui/icons/${ki}.png` : this.portraits[type];
-      const img = src ? `<img src="${src}" alt="" draggable="false">` : ''; b.dataset.type = type; b.classList.add('hm-btn');
+      const img = sfPT(src, ' draggable="false"'); b.dataset.type = type; b.classList.add('hm-btn');
       b.innerHTML = `${img}<div class="clock"></div><div class="hm-cooldown"></div><span class="name${def.name.length > 10 ? ' long' : ''}">${def.name.replace(/^Shapeshifter$/, 'Shape\u00ADshifter')}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
       b.onclick = () => { const cost = (UNIT[type] ? this.g.tdefs[this.g.me].unit[type] : this.g.bdef(this.g.me, type)).cost; if (this.g.teams[this.g.me].credits < cost) { const K = HMK(); if (K) K.denyShake(b.querySelector('.cost')); audio.play('place_deny'); } onClick(); }; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
       if (UNIT[type] && UNIT[type].race) b.classList.add('race');
-      $(parent).appendChild(b); this.btns[type] = b;
+      $(parent).appendChild(b); sfPTpaint(b, t => this.portraits[t]); this.btns[type] = b;
     };
     for (const t of [...LANDMARKS, 'wonder']) mk('ageBtns', t, BUILD[t], () => this.g.startPlacing(t));
     for (const t of this.bldTypes) mk('buildBtns', t, this.g.bdef(this.g.me, t), () => this.g.startPlacing(t));
@@ -150,7 +153,7 @@ export class UI {
     let html = '';
     if (sel.length === 1) {
       const e = sel[0];
-      const bio = BIO[e.type] || {}, d = e.def, src = portrait(e), pimg = src ? `<img src="${src}" alt="" class="hm-xfade">` : `<div class="enemy" style="color:${TEAM_CSS[e.team]}">?</div>`;
+      const bio = BIO[e.type] || {}, d = e.def, src = portrait(e), pimg = src ? sfPT(src, ' class="hm-xfade"') : `<div class="enemy" style="color:${TEAM_CSS[e.team]}">?</div>`;
       const hpF = Math.max(0, e.hp / e.maxHp), S = (k, v) => `<span>${k} <b>${v}</b></span>`;
       const stats = [S('HP', `${Math.ceil(e.hp)}/${e.maxHp}`)];
       if (e.isBuilding) { if (d.turret) stats.push(S('DMG', d.dmg), S('RNG', d.range), `<span>${d.aa ? 'air only' : 'ground only'}</span>`); if (e.powered === false) stats.push('<span style="color:var(--bad)">NO POWER</span>'); stats.push(S('Power', (d.power > 0 ? '+' : '') + d.power), S('$', d.cost)); }
@@ -159,7 +162,7 @@ export class UI {
       html = `<div class="selcard"><div class="pf">${pimg}</div><div class="selmain"><h2 style="color:${e.team === g.me ? 'var(--text)' : TEAM_CSS[e.team]}">${d.name}</h2><div class="role">${bio.role || ''}</div><div class="hpbar"><i style="width:${hpF * 100}%;background:${hpF > 0.6 ? 'var(--good)' : hpF > 0.3 ? 'var(--warn)' : 'var(--bad)'}"></i></div>${e.shieldMax ? `<div class="hpbar sh"><i style="width:${(e.shield || 0) / e.shieldMax * 100}%"></i></div>` : ''}<div class="stats">${stats.join('')}</div><div class="selmeta">${meta}</div><div class="flavor">${bio.text || ''}</div></div></div>`;
     } else if (sel.length > 1) {
       const c = {}; sel.forEach(e => { const k = e.type; (c[k] = c[k] || { n: 0, e }).n++; });
-      html = `<div class="selmain"><h2>${sel.length} selected</h2><div class="multi">` + Object.values(c).map(({ n, e }) => { const src = portrait(e); return `<div class="mu" title="${e.def.name}">${src ? `<img src="${src}" alt="">` : ''}<b>${n}</b></div>`; }).join('') + '</div></div>';
+      html = `<div class="selmain"><h2>${sel.length} selected</h2><div class="multi">` + Object.values(c).map(({ n, e }) => { const src = portrait(e); return `<div class="mu" title="${e.def.name}">${src ? sfPT(src) : ''}<b>${n}</b></div>`; }).join('') + '</div></div>';
     }
     const key = sel.map(e => e.id).join(',');
     if (key !== this.selKey) { // selection change: card sound + slide up 12px / fade (hud-motion)
@@ -171,7 +174,7 @@ export class UI {
       const hk = units ? '<b>A</b>+click attack-move · <b>S</b> stop · <b>H</b> hold · <b>Ctrl+1–9</b> set group · <b>Shift+1–9</b> add to group · <b>1–9</b> select (2× centre)' : prod ? '<b>Right-click</b> ground: set rally point' + (mine[0].rally ? ' (set)' : '') : mine.some(e => e.type === 'harvester') ? '<b>Double-click</b> / <b>Ctrl+click</b>: select all harvesters on screen' : '';
       if (hk) html += `<div class="sf-hotkeys">${hk}</div>`;
     }
-    if (html) $('selinfo').innerHTML = html;
+    if (html) { $('selinfo').innerHTML = html; sfPTpaint($('selinfo'), t => this.portraits[t]); }
     const thought = (g.slots.length > 2 ? g.slots.map((s, i) => `<span style="color:${TEAM_CSS[i]}">■ ${s.name}${g.teams[i].alive ? '' : ' ✖'}</span>`).join(' ') + '<br>' : '') + (g.commander.thoughtHTML || '');
     $('thoughtBody').innerHTML = thought; window.__thoughtHTML = thought;
   }

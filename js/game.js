@@ -67,7 +67,7 @@ export function setNextId(n) { NEXT_ID = Math.max(NEXT_ID, n); }
 export const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export const ORE_REGROW = 3; // credits/s per field at full strength (centre field); near-base fields get 20% (0.6/s). One harvester mines 35/s
-const WARM_CHUNK = 3; // distinct material signatures compiled per task in the staged first-render warm-up
+const WARM_CHUNK = 1; // v41: one distinct material signature compiled per task in the staged first-render warm-up (was 3)
 export class Game {
   constructor(renderer, rendererName, opts = {}) {
     // deferred extras (HDRI, splat layers, ford art): start shortly after the first playable frames, when the main thread is idle
@@ -402,6 +402,14 @@ export class Game {
     for (let t = 0; t < this.teams.length; t++) {
       const pw = this.power(t), mult = pw.prod >= pw.use ? 1 : 0.5;
       if (t === this.me && mult < 1) audio.play('lowpower');
+      if (t === this.me && mult < 1) { // v41: small HUD hint while low power slows or stalls production (throttled to once per 30 s)
+        try {
+          const busy = ['barracks', 'factory'].some(k => (this.teams[t].queues[k] || []).length) || this.entities.some(e => !e.dead && e.team === t && e.isBuilding && e.constructing);
+          const hasProd = this.entities.some(e => !e.dead && e.team === t && e.isBuilding && !e.constructing && ['cy', 'barracks', 'factory'].includes(e.type));
+          const now = performance.now();
+          if ((busy || hasProd) && now - (this._lowPowHintT ?? -1e9) > 30000 && window.sfNotify) { this._lowPowHintT = now; window.sfNotify('Low power: build more Power Plants', { variant: 'warn' }); }
+        } catch (e) {}
+      }
       for (const k of ['barracks', 'factory']) {
         const q = this.teams[t].queues[k]; if (!q.length) continue;
         const bs = this.entities.filter(e => !e.dead && e.team === t && e.type === k && !e.constructing); // every finished Barracks / War Factory works the shared queue in parallel
@@ -740,7 +748,7 @@ export class Game {
   frame() {
     this._frames = (this._frames || 0) + 1;
     if (!this.fps) this.fps = new FpsMeter(this);
-    if (!this._warming && this.ui && this.ui.portraitQ && this.ui.portraitQ.pending.length && this.time > 0.3) this.ui.portraitQ.step(2); // same rAF as the game render below: never presents a portrait frame
+    if (!this._warming && (this._drawn || 0) >= 3 && this.ui && this.ui.portraitQ && this.ui.portraitQ.pending.length && this.time > 0.3) this.ui.portraitQ.step(1); // v41: after the first real frames, one portrait per frame (same rAF as the game render below: never presents a portrait frame)
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     const paused = this.mode === 'sp' && (cutscenePlaying() || this.userPaused); // single player pauses for age cutscenes and the pause menu; multiplayer keeps running
     const reps = FAST && this.mode === 'sp' ? 4 : 1; // ?fast=1 test flag: 4x single-player game speed
@@ -953,6 +961,34 @@ export class Game {
       for (const c of sc.children) { if (c.isLight || !c.visible) continue; const k = sig(c); if (!k) continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(c); }
       const CH = Math.max(1, +(new URLSearchParams(location.search).get('wchunk')) || WARM_CHUNK), glist = [...groups.values()], chunks = [];
       for (let i = 0; i < glist.length; i += CH) chunks.push(glist.slice(i, i + CH).flat());
+      // v41: start every scene program's compile + link first (renderer.compile links without waiting), then let the links finish in
+      // the background while polling COMPLETION_STATUS_KHR without blocking. The staged draws below then find programs already linked
+      // instead of blocking 1-4 s each inside getProgramParameter.
+      const waitLinked = async (budget) => {
+        try {
+          const tW = performance.now(); let quiet = 0;
+          for (;;) {
+            const progs = (this.renderer.info && this.renderer.info.programs) || [];
+            const pending = progs.filter(pr => { try { return pr.isReady && !pr.isReady(); } catch (e) { return false; } });
+            if (!pending.length) { if (++quiet >= 2) break; } else quiet = 0;
+            if (performance.now() - tW > budget || (window.game && window.game !== this)) break;
+            await new Promise(r => setTimeout(r, 20));
+          }
+        } catch (e) {}
+      };
+      const canPoll = (() => { try { const gl = this.renderer.getContext(); return !!(gl && gl.getExtension && gl.getExtension('KHR_parallel_shader_compile')); } catch (e) { return false; } })();
+      if (typeof this.renderer.compile === 'function' && !this.renderer.isWebGPURenderer) { // WebGPURenderer.compile throws (isShadowNodeMaterial); WebGPU keeps the v40 staged warm-up
+        const t = performance.now();
+        try { this.renderer.compile(sc, cam); } catch (e) {}
+        try { if (this.ui && this.ui.portraitQ && this.ui.portraitQ.precompile) this.ui.portraitQ.precompile(); } catch (e) {} // v41: portrait programs link during the settle wait too
+        per.push('c' + Math.round(performance.now() - t));
+        if (canPoll) await waitLinked(8000);
+        else { // no KHR_parallel_shader_compile (e.g. SwiftShader): linkProgram returns early and the link finishes off-thread; give it time without querying
+          const budget = Math.max(1500, Math.min(6000, +(new URLSearchParams(location.search).get('wsettle')) || 4000));
+          for (const tE = performance.now(); performance.now() - tE < budget && !(window.game && window.game !== this);) await new Promise(r => setTimeout(r, 50));
+        }
+        per.push('w' + Math.round(performance.now() - t));
+      }
       for (const list of chunks) {
         if (window.game && window.game !== this) break; // match replaced
         const all = sc.children.filter(c => !c.isLight), was = all.map(c => c.visible), show = new Set(list), t = performance.now();

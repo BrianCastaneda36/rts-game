@@ -47,7 +47,7 @@ export function initPause(game) {
     if (fb) {
       let bad = 0; try { bad = +localStorage.getItem('sf_gpu_bad'); } catch (e) {}
       fb.hidden = !(bad > 0 && Date.now() - bad < 7 * 864e5);
-      fb.onclick = () => { try { localStorage.removeItem('sf_gpu_bad'); localStorage.removeItem('sf_gpu_reason'); sessionStorage.removeItem('sf_gpu_fallback'); } catch (e) {} location.reload(); };
+      fb.onclick = () => ask('Try full graphics? The page reloads and this match is lost.', () => { try { localStorage.removeItem('sf_gpu_bad'); localStorage.removeItem('sf_gpu_reason'); sessionStorage.removeItem('sf_gpu_fallback'); } catch (e) {} location.reload(); }); // v41: same confirmation as Restart / Quit
     }
   }
   $('sfPauseRestart').onclick = () => ask('Restart this match? Progress in it is lost.', () => {
