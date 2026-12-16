@@ -15,7 +15,9 @@ export function initPause(game) {
       if (!root.hidden || game.over || !document.body.classList.contains('ingame')) return;
       root.hidden = false; root.classList.add('is-open'); view('main'); game.keys = {}; game.drag = null;
       if (game.mode === 'sp') { game.userPaused = true; try { if (audio.ctx && audio.ctx.state === 'running') audio.ctx.suspend(); } catch (e) {} }
-      $('sfPauseNote').textContent = game.mode === 'sp' ? 'Game paused' : 'Multiplayer: the match keeps running';
+      $('sfPauseNote').textContent = game.mode === 'sp' ? 'Game paused' : 'Match continues — multiplayer';
+      $('sfPauseTitle').textContent = game.mode === 'sp' ? 'PAUSED' : 'MENU';
+      root.classList.toggle('is-mp', game.mode !== 'sp');
       $('sfPauseRestart').hidden = game.mode !== 'sp';
       const tip = $('tip'); if (tip) tip.classList.remove('show');
       window.dispatchEvent(new Event('sf-pause-open')); window.dispatchEvent(new Event('sf:pause-open'));

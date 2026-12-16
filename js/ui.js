@@ -168,7 +168,7 @@ export class UI {
     }
     if (html && sel.some(e => e.team === me)) { // hotkey hints for what is selected
       const mine = sel.filter(e => e.team === me), units = mine.some(e => !e.isBuilding && e.type !== 'harvester'), prod = mine.some(e => e.isBuilding && (e.type === 'barracks' || e.type === 'factory'));
-      const hk = units ? '<b>A</b>+click attack-move · <b>S</b> stop · <b>H</b> hold · <b>Ctrl+1–9</b> group · <b>1–9</b> select (2× centre)' : prod ? '<b>Right-click</b> ground: set rally point' + (mine[0].rally ? ' (set)' : '') : mine.some(e => e.type === 'harvester') ? '<b>Double-click</b> / <b>Ctrl+click</b>: select all harvesters on screen' : '';
+      const hk = units ? '<b>A</b>+click attack-move · <b>S</b> stop · <b>H</b> hold · <b>Ctrl+1–9</b> set group · <b>Shift+1–9</b> add to group · <b>1–9</b> select (2× centre)' : prod ? '<b>Right-click</b> ground: set rally point' + (mine[0].rally ? ' (set)' : '') : mine.some(e => e.type === 'harvester') ? '<b>Double-click</b> / <b>Ctrl+click</b>: select all harvesters on screen' : '';
       if (hk) html += `<div class="sf-hotkeys">${hk}</div>`;
     }
     if (html) $('selinfo').innerHTML = html;

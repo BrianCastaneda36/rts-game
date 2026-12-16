@@ -403,7 +403,11 @@ export class Game {
       for (const k of ['barracks', 'factory']) {
         const q = this.teams[t].queues[k]; if (!q.length) continue;
         const bs = this.entities.filter(e => !e.dead && e.team === t && e.type === k && !e.constructing); // every finished Barracks / War Factory works the shared queue in parallel
-        if (!bs.length && k === 'factory' && q[0].type === 'harvester') { const h = this.harvSrc(t); if (h) bs.push(h); }
+        if (!bs.length && k === 'factory') { // no War Factory: the CY / a Refinery still builds the first queued Harvester, even behind tanks waiting for a new factory
+          const hi = q.findIndex(x => x.type === 'harvester'), h = hi >= 0 ? this.harvSrc(t) : null;
+          if (h) { const it = q[hi]; it.t += dt * mult; if (it.t >= this.tdefs[t].unit.harvester.time) { q.splice(hi, 1); this.spawnFrom(h, 'harvester'); } }
+          continue;
+        }
         if (!bs.length) continue;
         const n = Math.min(bs.length, q.length), done = [];
         for (let i = 0; i < n; i++) { if (!bs[i] || (bs[i].type !== k && q[i].type !== 'harvester')) break; q[i].t += dt * mult; if (q[i].t >= this.tdefs[t].unit[q[i].type].time) done.push(i); }
@@ -1204,9 +1208,9 @@ export class Game {
       }
       if (pz && pz.isOpen) return; // paused: no game hotkeys
       const mods = e.ctrlKey || e.metaKey || e.altKey;
-      if (/^Digit[1-9]$/.test(e.code) && !e.shiftKey) { // control groups: Ctrl(or Alt)+1-9 assigns, 1-9 selects, double-tap centres the camera
+      if (/^Digit[1-9]$/.test(e.code)) { // control groups: Ctrl(or Alt/Cmd)+1-9 replaces the group with the selection, Shift+1-9 adds the selection to the group (RTS convention; also works when the browser takes Ctrl+digit), 1-9 selects, double-tap centres the camera. Shift+click / Shift+drag add-to-selection are mouse bindings and unaffected.
         const n = +e.code.slice(5); e.preventDefault();
-        if (mods) { const ids = this.myUnitsSel().map(u => u.id); this.groups[n] = ids; if (ids.length) { audio.play('select'); this.ui && this.ui.alert && this.ui.alert(`Group ${n}: ${ids.length} unit${ids.length > 1 ? 's' : ''}`, 'good'); } return; }
+        if (mods || e.shiftKey) { if (e.repeat) return; const sel = this.myUnitsSel().map(u => u.id); let ids = sel; if (!mods) { const keep = (this.groups[n] || []).filter(id => this.entities.some(x => x.id === id && !x.dead)); ids = [...new Set([...keep, ...sel])]; } this.groups[n] = ids; if (sel.length) { audio.play('select'); this.ui && this.ui.alert && this.ui.alert(`Group ${n}: ${ids.length} unit${ids.length > 1 ? 's' : ''}`, 'good'); } return; }
         if (e.repeat) return;
         const list = (this.groups[n] || []).map(id => this.entities.find(x => x.id === id)).filter(x => x && !x.dead); this.groups[n] = list.map(x => x.id);
         if (!list.length) return;
