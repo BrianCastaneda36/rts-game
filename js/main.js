@@ -43,6 +43,22 @@ const RNAME = { BlueAvian: 'Blue Avian', Reptilian: 'Reptilian', Nordic: 'Nordic
 
 async function boot() {
   profile.load();
+  // v40: after a fallback to the WebGL build (safe graphics mode), carry the reason from the previous page into window.__errs and say so
+  try {
+    const bad = +localStorage.getItem('sf_gpu_bad'), rs = localStorage.getItem('sf_gpu_reason');
+    if (rs && bad > 0 && Date.now() - bad < 7 * 864e5 && window.__THREE_BUILD === 'webgl') {
+      const r = JSON.parse(rs);
+      (window.__errs = window.__errs || []).push({ t: Math.round(performance.now()), kind: 'safe-mode', msg: 'Running in safe graphics mode (WebGL) after a graphics fallback' + (r.t ? ' at ' + new Date(r.t).toLocaleString() : '') + ': ' + r.why, prevErrs: r.errs || [] });
+      const note = () => {
+        if (document.getElementById('sfSafeNote')) return;
+        const d = document.createElement('div'); d.id = 'sfSafeNote'; d.className = 'sf-safemode-note'; d.setAttribute('role', 'status');
+        d.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:1500'; // minimal layout only: Motion Designer styles .sf-safemode-note later
+        d.innerHTML = '<span>Safe graphics mode: using the WebGL renderer for stability. You can try full graphics again in Options.</span><button class="sf-safemode-dismiss" aria-label="Dismiss">&#10005;</button>';
+        d.querySelector('button').onclick = () => d.remove(); document.body.appendChild(d);
+      };
+      if (document.body) note(); else addEventListener('DOMContentLoaded', note);
+    }
+  } catch (e) {}
   let settleGlb; const world = { renderer: null, name: '', menu3d: null, glbReady: new Promise(r => { settleGlb = r; }) };
 
   // a second call (double-click on Single Player, a harness click on top of the user's) returns the match already starting: a second Game would build
@@ -234,6 +250,21 @@ async function boot() {
       askVersion(navigator.serviceWorker.controller).then(ver => { if (onThisBuild(ver)) clearUpdatingFlag(); });
       r.update().catch(() => {});
       watch(r);
+      // v40 self-heal: in plain Chrome about 1 in 6 jumps from an old page left the new worker 'installed' (waiting) and never activated, even after
+      // the one SKIP_WAITING per worker above. If a worker has been waiting for more than ~5 s, post SKIP_WAITING to it again (and nudge the old
+      // worker once), every ~5 s, up to 6 times per worker. Never during a match (the update then applies on the next menu or visit).
+      let waitW = null, waitT = 0;
+      const heal = () => {
+        if (window.__sfReloading) return;
+        const w = r.waiting;
+        if (!w || !r.active || w === navigator.serviceWorker.controller) { waitW = null; return; }
+        if (w !== waitW) { waitW = w; waitT = performance.now(); w.__sfHeals = w.__sfHeals || 0; return; }
+        if (performance.now() - waitT < 5000 || w.__sfHeals >= 6 || world.matchStarted || window.game || document.body.classList.contains('ingame')) return;
+        w.__sfHeals++; waitT = performance.now(); window.__sfHeals = (window.__sfHeals || 0) + 1;
+        try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+        fetch('sw-nudge.txt?heal=' + Date.now(), { cache: 'no-store' }).catch(() => {});
+      };
+      window.__sfHealT = setInterval(heal, 1000);
     }).catch(e => console.warn('SW registration failed', e));
     // Settles once we know whether an update is about to land. A landing update ends in a reload, so the 3D menu scene (a multi-second
     // main-thread task that also starves controllerchange, the reload, and clicks) and the cutscene prefetch (which shares the link with
@@ -322,7 +353,7 @@ async function boot() {
       renderer.onDeviceLost = info => {
         if (window.__gpuLost) return; window.__gpuLost = true; console.warn('[gpu] WebGPU device lost (' + (info && info.message) + '); reload the page to recover');
         renderer.setAnimationLoop(null); // every later GPU call would throw
-        try { (window.__errs = window.__errs || []).push({ t: Math.round(performance.now()), kind: 'gpu-lost', msg: String(info && info.message).slice(0, 300) }); localStorage.setItem('sf_gpu_bad', String(Date.now())); } catch (e) {} // v38: the next load takes the WebGL build
+        try { (window.__errs = window.__errs || []).push({ t: Math.round(performance.now()), kind: 'gpu-lost', msg: String(info && info.message).slice(0, 300) }); localStorage.setItem('sf_gpu_bad', String(Date.now())); localStorage.setItem('sf_gpu_reason', JSON.stringify({ t: Date.now(), why: 'WebGPU device lost: ' + String(info && info.message).slice(0, 200), build: window.__THREE_BUILD })); } catch (e) {} // v38: the next load takes the WebGL build
         if (window.game && window.__sfGpuFallback) { window.__sfGpuFallback(window.game, 'WebGPU device lost'); return; } // v38: early in a single-player match: restart it once on the WebGL build
         const d = document.createElement('div'); d.id = 'gpuLost'; d.style.cssText = 'position:fixed;inset:auto 0 40% 0;margin:auto;width:max-content;z-index:2000;padding:14px 20px;background:#0b1018e6;border:1px solid #5aa9d6;border-radius:8px;color:#e9f2f8;font:600 15px Rajdhani,sans-serif;text-align:center';
         d.innerHTML = 'The graphics device was lost. <button style="margin-left:10px;font:inherit;padding:4px 12px;cursor:pointer">Reload</button>'; d.querySelector('button').onclick = () => location.reload(); document.body.appendChild(d);

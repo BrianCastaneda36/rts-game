@@ -45,6 +45,8 @@ function gpuFallback(game, why) {
   let once = false; try { once = sessionStorage.getItem('sf_gpu_fallback') === '1'; } catch (e) {}
   const onGPU = window.__THREE_BUILD === 'webgpu';
   if (onGPU) try { localStorage.setItem('sf_gpu_bad', String(Date.now())); } catch (e) {}
+  // v40: keep the reason, so the page after the auto-restart can still report it in window.__errs
+  try { localStorage.setItem('sf_gpu_reason', JSON.stringify({ t: Date.now(), why: String(why).slice(0, 300), build: window.__THREE_BUILD, renderer: (game && game.rendererName) || window.__rendererName || '', errs: (window.__errs || []).slice(-6) })); } catch (e) {}
   if (onGPU && !once && game.mode === 'sp' && game.time < 120 && !game.over) {
     try {
       sessionStorage.setItem('sf_gpu_fallback', '1'); const g = id => document.getElementById(id) || {};
@@ -107,7 +109,7 @@ export class Game {
     this.camTarget = new THREE.Vector3(BASES[this.me].x - Math.sign(BASES[this.me].x) * 12, 0, BASES[this.me].z - Math.sign(BASES[this.me].z) * 12); this.camDist = 52;
     // render pipeline (post-processing) is built before the first frame; nothing renders until it exists (see post.js)
     this.pipe = null; this.pipePending = true; this._probeAt = 12; this._drawn = 0;
-    makePipeline(THREE, renderer, scene, this.camera, sun).then(p => { this.pipe = p; }).catch(e => { console.error('[post]', e); this.pipe = null; })
+    makePipeline(THREE, renderer, scene, this.camera, sun).then(p => { this.pipe = p; this.reprobe('post pipeline attached'); }).catch(e => { sfErr('post', e); console.error('[post]', e); this.pipe = null; })
       .finally(() => { this.pipePending = false; this.setQuality(this.quality, true); });
     this.terrain = new Terrain(scene); this.anims = new AnimSystem(this);
     this.pgrid = new PlacementGrid(scene, heightAt); this.terrain.bakedMat = this.terrain.mesh.material; // 6c: splat terrain swaps in once its layers load
@@ -749,7 +751,12 @@ export class Game {
     this.updateCamera(dt); this.updateGhost(); this.updateVisuals(this.userPaused && paused ? 0 : dt); this.anims.update(paused ? 0 : dt * reps);
     // v38: drawFrame() never lets a stuck warm-up / post pipeline / throwing draw keep the 3D view blank, and checks that frames really reach the canvas
     if (this.userPaused && paused && this._pauseDrawn) { /* pause menu: the frozen frame stays on screen, no redraw (keeps the menu responsive) */ }
-    else if (this.drawFrame() && !paused && !this._probeDone && this._drawn >= this._probeAt) this.probeCanvas();
+    else if (this.drawFrame() && !paused) {
+      // v40: the blank-view check used to stop for good after its two good probes, so a post pipeline that attached later (or a quality /
+      // renderer change) could draw black unnoticed. Re-arm it whenever the render path differs from the one that was checked.
+      if (this._probeDone && this._probeSig && this._probeSig !== this.renderSig()) this.reprobe('render path changed');
+      if (!this._probeDone && this._drawn >= this._probeAt) this.probeCanvas();
+    }
     this._pauseDrawn = !!(this.userPaused && paused);
     this.fps.tick(performance.now() - now, dt);
     { // selection rings: snap 1.25 -> 1.0 in 180 ms, then an idle breathe (opacity 0.85-1.0, scale +-1.5%, 2.4 s sine, random phase per unit; own material per selected ring)
@@ -890,7 +897,7 @@ export class Game {
   // sampled right after a real draw; a blank canvas steps down post -> shadows -> the WebGL build (restarting this match once).
   drawFrame() {
     const t = performance.now();
-    if (this._warming && t - (this._warmT0 || t) > 6000) { this._warming = false; sfErr('warm', 'staged warm-up still running after 6 s; drawing anyway'); }
+    if (this._warming && t - (this._warmT0 || t) > 6000) { this._warming = false; this._warmCapped = true; } // v40: logged only if no good frame follows (slow but healthy machines hit the cap)
     if (this._warming) return false; // staged first-render warm-up (behind the load screen)
     if (this.pipePending && !this.pipe) { if (!this._pendT0) this._pendT0 = t; if (t - this._pendT0 < 4000) return false; if (!this._pendLogged) { this._pendLogged = true; sfErr('post', 'post pipeline not ready after 4 s; plain render'); } }
     try {
@@ -901,12 +908,25 @@ export class Game {
       return false;
     }
   }
+  renderSig() { return [this.renderer === this._sigR ? 'r' : 'r2', this.pipe ? 'post' : 'plain', this.quality, this._noPost ? 'nopost' : '', (this._degrade || 0) >= 2 ? 'noshadow' : ''].join('|'); }
+  markProbed() { this._sigR = this.renderer; this._probeSig = this.renderSig(); } // remember the render path that was checked
+  reprobe(why) { // v40: check the canvas again a few draws after the render path changed (only once probing had finished)
+    if (!this._probeDone || !this._probeSig || (this._degrade || 0) >= 3) return; // the last step (safe mode / banner) is final
+    this._probeDone = false; this._probeBase = (this._probes || []).length; this._probeAt = this._drawn + 6; this._reprobeWhy = why;
+  }
   probeCanvas() {
     const ok = canvasHasImage(this.renderer.domElement);
-    if (ok === null) { this._probeDone = true; return; } // this browser cannot sample the canvas: never guess
+    if (ok === null) { this._probeDone = true; this._probeSig = null; return; } // this browser cannot sample the canvas: never guess
     this._probes = (this._probes || []); this._probes.push([this._drawn, ok ? 1 : 0, this._degrade || 0]);
-    if (ok) { this._probeAt = this._drawn + 90; if (this._probes.filter(p => p[1]).length >= 2) this._probeDone = true; return; }
-    sfErr('blank', 'nothing reached the 3D canvas after ' + this._drawn + ' draws (' + this.rendererName + ', step ' + (this._degrade || 0) + ')');
+    if (ok) {
+      this._warmCapped = false; // a good frame followed the warm-up cap: nothing to report
+      const since = this._probes.slice(this._probeBase || 0);
+      if (since.filter(p => p[1]).length >= 2) { this._probeDone = true; this.markProbed(); }
+      else this._probeAt = this._drawn + ((this._probeBase || 0) ? 12 : 90);
+      return;
+    }
+    if (this._warmCapped) { this._warmCapped = false; sfErr('warm', 'staged warm-up still running after 6 s, and no good frame followed'); }
+    sfErr('blank', 'nothing reached the 3D canvas after ' + this._drawn + ' draws (' + this.rendererName + ', step ' + (this._degrade || 0) + (this._reprobeWhy ? ', re-check: ' + this._reprobeWhy : '') + ')');
     this.degrade('blank canvas'); this._probeAt = this._drawn + 10;
   }
   degrade(why) {

@@ -42,6 +42,14 @@ export function initPause(game) {
     const m = $('vol_' + k); if (m) m.value = e.target.value; // keep the main-menu slider in step
   };
   $('sfPauseBack').onclick = () => view('main');
+  { // v40: way out of safe graphics mode (WebGL remembered after a WebGPU fallback): forget it and reload on the normal renderer choice
+    const fb = $('sfPauseFullGfx');
+    if (fb) {
+      let bad = 0; try { bad = +localStorage.getItem('sf_gpu_bad'); } catch (e) {}
+      fb.hidden = !(bad > 0 && Date.now() - bad < 7 * 864e5);
+      fb.onclick = () => { try { localStorage.removeItem('sf_gpu_bad'); localStorage.removeItem('sf_gpu_reason'); sessionStorage.removeItem('sf_gpu_fallback'); } catch (e) {} location.reload(); };
+    }
+  }
   $('sfPauseRestart').onclick = () => ask('Restart this match? Progress in it is lost.', () => {
     const g = id => document.getElementById(id) || {};
     try { sessionStorage.setItem('sf_autostart', 'sp'); sessionStorage.setItem('sf_autoopts', JSON.stringify({ race: g('raceSel').value, aiCount: g('aiCount').value, disasters: !!g('disastersOn').checked, name: g('playerName').value })); } catch (e) {}
