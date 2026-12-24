@@ -24,6 +24,7 @@ export const BUILD = {
 export const UNIT = {
   rifle:     { name: 'Rifleman',  cost: 100, hp: 100, speed: 3.6, range: 9,  dmg: 9,  rof: 0.9, weapon: 'bullet', armor: 'inf', r: 0.5, from: 'barracks', time: 4,  muzzle: 0.8, air: 0.6 },
   rocket:    { name: 'Rocketeer', cost: 250, hp: 90,  speed: 3.1, range: 11, dmg: 32, rof: 2.2, weapon: 'rocket', armor: 'inf', r: 0.5, from: 'barracks', time: 6,  muzzle: 1.0, age: 1, air: 1 },
+  demolition:{ name: 'Demolition Specialist', cost: 350, hp: 135, speed: 3.9, range: 7.5, dmg: 14, rof: 1.0, weapon: 'bullet', armor: 'inf', r: 0.52, from: 'barracks', time: 6, muzzle: 0.85, air: 0.4, c4: true },
   tank:      { name: 'Tank',      cost: 700, hp: 450, speed: 5.0, range: 12, dmg: 40, rof: 2.0, weapon: 'shell',  armor: 'veh', r: 1.3, from: 'factory',  time: 10, muzzle: 1.1 },
   // race units (only buildable by that race)
   orb:       { name: 'Orb Glider', cost: 510, shield: 0.3, hp: 220, speed: 6.5, range: 11, dmg: 26, rof: 1.4, weapon: 'rocket', armor: 'veh', r: 1.0, from: 'factory', time: 8, muzzle: 0.2, fly: 3.6, race: 'BlueAvian', age: 1, air: 1 },

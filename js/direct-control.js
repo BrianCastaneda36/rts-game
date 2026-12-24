@@ -50,6 +50,23 @@ function weaponProfileFor(unit, isSpace) {
       color: 0xffb347,
     };
   }
+  if (t === 'demolition') {
+    return {
+      name: 'SAPPER CARBINE + C4',
+      role: 'infantry',
+      magSize: 24,
+      reserve: 120,
+      fireRate: 0.14,
+      reloadTime: 1.25,
+      dmg: Math.max(16, (unit.def.dmg || 14) * 1.4),
+      range: 62,
+      speed: 98,
+      spread: 0.016,
+      adsSpread: 0.005,
+      recoilPitch: 0.017,
+      color: 0xffa638,
+    };
+  }
   if (t === 'rocket' || t === 'sniper') {
     return {
       name: t === 'rocket' ? 'AT-4 LANCER LAUNCHER' : 'LONGSHOT PULSE RIFLE',
@@ -143,6 +160,11 @@ export class DirectControl {
 
     this._bindEvents();
     this._syncButton();
+    window.addEventListener('sf:camera-shake', ev => {
+      if (this.active && this.shake && ev.detail && ev.detail.trauma > 0) {
+        this.shake.add(clamp(ev.detail.trauma, 0.08, 1.0));
+      }
+    });
     this._exposeHook();
   }
 
@@ -354,6 +376,23 @@ export class DirectControl {
         if (e.code === 'Digit2') { e.preventDefault(); e.stopImmediatePropagation(); this.setMode('tps'); return; }
         if (e.code === 'Digit3') { e.preventDefault(); e.stopImmediatePropagation(); this.setMode('fps'); return; }
         if (e.code === 'KeyR') { e.preventDefault(); e.stopImmediatePropagation(); this.startReload(); return; }
+        if (e.code === 'KeyE' && !this.isSpace && this.unit && !this.unit.dead && this.game.destruction) {
+          const b = this.game.destruction.findNearestDestructibleBuilding(this.unit.pos, 10.5, false);
+          if (b) {
+            e.preventDefault(); e.stopImmediatePropagation();
+            this.game.destruction.plantC4(this.unit, b);
+            this._showC4Banner('C4 ARMED — 3.0s · PRESS [G] TO DETONATE');
+            return;
+          }
+        }
+        if ((e.code === 'KeyG' || e.code === 'KeyX') && !this.isSpace && this.game.destruction) {
+          const n = this.game.destruction.detonateAll();
+          if (n > 0) {
+            e.preventDefault(); e.stopImmediatePropagation();
+            this._showC4Banner('C4 DETONATED');
+            return;
+          }
+        }
         if (e.code === 'KeyC' && !this.isSpace) { this.crouching = !this.crouching; this._emitAimState(); }
         if (e.code === 'Space' && !this.isSpace && this.grounded) {
           e.preventDefault();
@@ -436,7 +475,7 @@ export class DirectControl {
       this._savedCam = { x: this.game.camTarget.x, z: this.game.camTarget.z, dist: this.game.camDist };
       this._diveFrom.copy(this.game.camera.position);
       if (this.dive) this.dive.start('in');
-      this.yaw = u.mesh ? u.mesh.rotation.y : 0;
+      this.yaw = u.mesh ? (u.mesh.rotation.y - Math.PI) : 0;
       this.pitch = this.isSpace ? 0 : -0.05;
       this.roll = 0;
       this.vy = 0;
@@ -1034,6 +1073,20 @@ export class DirectControl {
     }
   }
 
+  _showC4Banner(text) {
+    let el = document.getElementById('sfC4Prompt');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'sfC4Prompt';
+      el.style.cssText = 'position:fixed;left:50%;bottom:138px;transform:translateX(-50%);z-index:26;pointer-events:none;padding:6px 14px;border-radius:4px;background:rgba(12,18,28,0.82);border:1px solid rgba(245,158,11,0.75);color:#fde68a;font:600 12px/1.2 Rajdhani,Orbitron,sans-serif;letter-spacing:0.12em;text-transform:uppercase;box-shadow:0 4px 16px rgba(0,0,0,0.45);transition:opacity .18s ease;';
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.style.opacity = '1';
+    clearTimeout(this._c4PromptTimer);
+    this._c4PromptTimer = setTimeout(() => { if (el) el.style.opacity = '0'; }, 2200);
+  }
+
   _exposeHook() {
     window.__SF_DC = {
       setMode: m => this.setMode(m),
@@ -1044,6 +1097,14 @@ export class DirectControl {
         return u ? { id: u.id, type: u.type, name: u.def.name } : null;
       },
       fireOnce: () => this.tryFire(),
+      aimAt: (x, z, pitch = -0.06) => {
+        if (!this.unit) return false;
+        const dx = x - this.unit.pos.x, dz = z - this.unit.pos.z;
+        this.yaw = Math.atan2(-dx, -dz);
+        this.pitch = pitch;
+        if (this.unit.mesh) this.unit.mesh.rotation.y = this.yaw + Math.PI;
+        return true;
+      },
       getState: () => ({
         mode: this.mode,
         space: this.isSpace,

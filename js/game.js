@@ -24,6 +24,7 @@ import { audio } from './audio.js';
 import { initPause } from './pause.js';
 import { DirectControl } from './direct-control.js';
 import { SpaceArena } from './space-mode.js';
+import { PhysicsDestruction } from './physics-destruction.js';
 
 let NEXT_ID = 1;
 // v38: swallowed render / GPU errors are kept here (window.__errs) instead of vanishing
@@ -164,7 +165,8 @@ export class Game {
     this.fordArt = this.isSpaceMode ? { update() {}, setQuality() {} } : new FordArt(this);
     import('./glb.js').then(({ onGLBModel }) => onGLBModel(k => { if (/^(turret|aa|wall|gate)_/.test(k)) this.swapDefenseModels([k]); else if (!k.startsWith('lm_')) this.swapUnitModels(); })); // models that stream in after the match started
     this.ui = new UI(this);
-    this.bindInput(); this.pause = initPause(this); this.dc = new DirectControl(this);
+    this.bindInput(); this.pause = initPause(this); this.dc = new DirectControl(this); this.destruction = new PhysicsDestruction(this);
+    window.addEventListener('sf:camera-shake', ev => { if ((!this.dc || !this.dc.active) && ev.detail && ev.detail.trauma > 0) this.shakeAmt = Math.min(1.6, (this.shakeAmt || 0) + ev.detail.trauma * 1.15); });
     window.addEventListener('resize', () => this.resize()); this.resize();
   }
 
@@ -229,6 +231,7 @@ export class Game {
       const dx = -Math.sign(b.x), dz = -Math.sign(b.z);
       for (let i = 0; i < 3; i++) this.createUnit(t, 'rifle', b.x + dx * 9 + i * 1.5, b.z + dz * 7);
       for (let i = 0; i < 2; i++) this.createUnit(t, 'tank', b.x + dx * 12 + i * 3, b.z + dz * 11);
+      if (this.isHuman(t) && !this.isSpaceMode) this.createUnit(t, 'demolition', b.x + dx * 10.5, b.z + dz * 9.5);
     });
   }
   bdef(team, type) { const d = BUILD[type], n = d.defense && this.raceOf(team).defNames; return n && n[type] ? { ...d, name: n[type] } : d; }
@@ -518,6 +521,20 @@ export class Game {
       const ed = this.edist(u, u.target);
       if (u.hold && !u.chase && ed > d.range) u.target = null; // hold position: fire at what is in range, never step out
       else if (!u.chase && ed > d.range + 8) u.target = null;
+      else if (u.type === 'demolition' && u.target.isBuilding && this.destruction) {
+        if (ed > 2.6) {
+          this.moveToward(u, u.target.pos, dt);
+        } else {
+          this.faceDir(u, u.target.pos.x - u.pos.x, u.target.pos.z - u.pos.z, dt);
+          if (!this.destruction.hasArmedChargeOn(u.target.id)) {
+            this.destruction.plantC4(u, u.target);
+            // Back off to a safe blast radius after planting C4
+            const dx = u.pos.x - u.target.pos.x, dz = u.pos.z - u.target.pos.z, len = Math.hypot(dx, dz) || 1;
+            u.moveTo = new THREE.Vector3(u.pos.x + (dx / len) * 9, 0, u.pos.z + (dz / len) * 9);
+            u.target = null; u.chase = false; u.moveSet = this.time;
+          }
+        }
+      }
       else if (ed > d.range) this.moveToward(u, u.target.pos, dt);
       else {
         this.faceDir(u, u.target.pos.x - u.pos.x, u.target.pos.z - u.pos.z, dt);
@@ -676,7 +693,7 @@ export class Game {
     if (by === this.me && e.team !== this.me) { this.kills++; this.awardPoints(Math.max(2, Math.round(e.def.cost / 25)), 'kill'); }
     const veh = !e.isBuilding && e.def.armor === 'veh', ud = e.mesh.userData;
     if (ud.orig) { for (const [o, m] of ud.orig) o.material = m; ud.orig = null; }
-    if (e.isBuilding) { this.fx.explosion(e.pos, e.r * 0.9, { debris: 30 }); this.fx.wreck(e.mesh, 'bld', e); audio.play('collapse', e.pos); audio.play('explode', e.pos, { gain: 0.7 }); }
+    if (e.isBuilding) { this.fx.explosion(e.pos, e.r * 0.9, { debris: 14 }); if (this.destruction && !this.isSpaceMode) this.destruction.collapseBuilding(e, e._lastBlastPos || e.pos, e._lastBlastOpts || {}); else this.fx.wreck(e.mesh, 'bld', e); audio.play('collapse', e.pos); audio.play('explode', e.pos, { gain: 0.7 }); }
     else if (this.anims.kill(e)) { if (veh) this.fx.explosion(e.pos, 1.2, { debris: 6 }); } // skinned unit: Death clip, then sinks (anim.js)
     else if (veh) { this.fx.explosion(e.pos, 1.9, { debris: 14 }); this.fx.wreck(e.mesh, 'veh', e); audio.play('explode', e.pos); }
     else { audio.play('impact', e.pos, { rate: 0.7 }); for (let i = 0; i < 4; i++) this.fx.dust(e.pos, 0.4); this.fx.wreck(e.mesh, 'inf', e); }
@@ -789,6 +806,7 @@ export class Game {
     if (!paused) this.updateRaces(dt);
     this.wonderFx();
     if (this.spaceArena && !paused) this.spaceArena.update(dt);
+    if (this.destruction) this.destruction.update(paused ? 0 : dt);
     if (this.dc) this.dc.update(paused ? 0 : dt);
     this.updateCamera(dt); this.updateGhost(); this.updateVisuals(this.userPaused && paused ? 0 : dt); this.anims.update(paused ? 0 : dt * reps);
     // v38: drawFrame() never lets a stuck warm-up / post pipeline / throwing draw keep the 3D view blank, and checks that frames really reach the canvas

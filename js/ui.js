@@ -11,6 +11,7 @@ import { MAP, heightAt, colorAt } from './terrain.js';
 const HMK = () => window.HudMotion || null;
 // 6e HUD: race kit (assets/ui), emblem per race (circle/diamond/shield/hexagon) on frames, minimap markers and rings
 export const KIT = { BlueAvian: 'avian', Reptilian: 'reptilian', Nordic: 'nordic', Mantis: 'mantis' };
+const DEMO_SVG_ICON = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2210%22%20fill%3D%22%23101824%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%2222%22%20width%3D%2236%22%20height%3D%2224%22%20rx%3D%224%22%20fill%3D%22%232c3746%22%20stroke%3D%22%23f59e0b%22%20stroke-width%3D%222.5%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2222%22%20width%3D%226%22%20height%3D%2224%22%20fill%3D%22%23f59e0b%22%2F%3E%3Crect%20x%3D%2238%22%20y%3D%2222%22%20width%3D%226%22%20height%3D%2224%22%20fill%3D%22%23f59e0b%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2234%22%20r%3D%224.5%22%20fill%3D%22%23ff3b20%22%2F%3E%3Cpath%20d%3D%22M32%2010%20L36%2018%20L28%2018%20Z%22%20fill%3D%22%23f59e0b%22%2F%3E%3Cpath%20d%3D%22M22%2014%20L26%2020%20M42%2014%20L38%2020%22%20stroke%3D%22%23fbbf24%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E';
 const KIT_ICON = {
   power: () => 'C1_power_plant', refinery: () => 'C2_refinery', barracks: () => 'C3_barracks', factory: () => 'C4_war_factory', vault: () => 'C5_vault',
   rifle: () => 'C6_rifleman', rocket: () => 'C7_rocketeer', tank: () => 'C8_tank', harvester: () => 'C9_harvester',
@@ -114,10 +115,10 @@ export class UI {
   }
   makeButtons() {
     this.btns = {};
-    const R = this.g.raceOf(this.g.me); this.unitTypes = ['rifle', 'rocket', 'tank', 'harvester', ...R.units]; this.bldTypes = ['power', 'refinery', 'barracks', 'factory', 'vault', 'turret', 'aaturret', 'wall', 'gate'];
+    const R = this.g.raceOf(this.g.me); this.unitTypes = ['rifle', 'rocket', 'demolition', 'tank', 'harvester', ...R.units]; this.bldTypes = ['power', 'refinery', 'barracks', 'factory', 'vault', 'turret', 'aaturret', 'wall', 'gate'];
     const mk = (parent, type, def, onClick, onRight) => {
       const b = document.createElement('div'); b.className = 'btn pbtn order';
-      const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = ki ? `assets/ui/icons/${ki}.png` : this.portraits[type];
+      const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = type === 'demolition' ? DEMO_SVG_ICON : (ki ? `assets/ui/icons/${ki}.png` : this.portraits[type]);
       // v42: while a portrait is still pending (deferred draw), show the player's race emblem dimmed, next to the text label
       const img = src ? sfPT(src, ' draggable="false"') : (ki ? '' : `<img class="sf-emb-ph" src="assets/ui/emblems/${this.kit}_64.png" alt="" draggable="false" style="opacity:.35;object-fit:contain">`); b.dataset.type = type; b.classList.add('hm-btn');
       b.innerHTML = `${img}<div class="clock"></div><div class="hm-cooldown"></div><span class="name${def.name.length > 10 ? ' long' : ''}">${def.name.replace(/^Shapeshifter$/, 'Shape\u00ADshifter')}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
@@ -199,7 +200,7 @@ export class UI {
     for (const b of g.entities) { if (b.dead || b.team !== me || !b.isBuilding) continue; const was = this.hpSeen.get(b); this.hpSeen.set(b, b.hp);
       if (was !== undefined && b.hp < was - 0.5 && g.time - this.atkT > 20 && !b.constructing) { this.atkT = g.time; this.alert('Base under attack', 'bad', b.pos); } }
     const sel = [...g.selected].filter(e => !e.dead), sp = $('selPanel');
-    const portrait = e => { const ki = KIT_ICON[e.type] && KIT_ICON[e.type](KIT[(g.slots[e.team] && g.slots[e.team].race)] || this.kit); return ki ? `assets/ui/portraits/${ki}.png` : (e.team === g.me ? this.portraits[e.type] : null); };
+    const portrait = e => { if (e.type === 'demolition') return DEMO_SVG_ICON; const ki = KIT_ICON[e.type] && KIT_ICON[e.type](KIT[(g.slots[e.team] && g.slots[e.team].race)] || this.kit); return ki ? `assets/ui/portraits/${ki}.png` : (e.team === g.me ? this.portraits[e.type] : null); };
     const unitCmdsHTML = () => `<div class="sel-cmds" aria-label="Unit commands"><div class="sel-cmds-hdr">Orders</div><button type="button" class="sel-cmd-btn${g.amove ? ' is-active' : ''}" data-cmd="amove" title="Attack-Move (A)"><span class="cmd-k">A</span><span>Attack-Move</span></button><button type="button" class="sel-cmd-btn" data-cmd="stop" title="Stop (S)"><span class="cmd-k">S</span><span>Stop</span></button><button type="button" class="sel-cmd-btn" data-cmd="guard" title="Guard / Hold Position (H)"><span class="cmd-k">H</span><span>Guard</span></button></div>`;
     const bldCmdsHTML = e => {
       const damaged = !e.constructing && e.hp < e.maxHp - 0.5;

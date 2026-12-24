@@ -12,6 +12,7 @@ export const BIO = {
   factory: { role: 'Vehicle production', text: 'Heavy assembly hall for tanks and harvesters.' },
   rifle: { role: 'Anti-infantry', text: 'Cheap, fast and plentiful. Shreds soft targets, plinks off armour.' },
   rocket: { role: 'Anti-armour', text: 'Shoulder-launched rockets that punch through tanks and buildings.' },
+  demolition: { role: 'Siege · C4 Demolition', text: 'Combat sapper armed with C4 satchel charges. Right-click enemy structures (or press E / G in Direct Control) to plant and detonate.' },
   tank: { role: 'Main battle tank', text: 'Tracked armour with a high-velocity cannon. Evolves to Mk II / Mk III.' },
   harvester: { role: 'Resource gathering', text: 'Armoured ore scoop. Protect it - it is your income.' },
   vault: { role: 'Defense · anti-raid stockpile', text: 'Buried, armoured credit store. Each Vault cuts credits stolen by raiders by 40% (max 2). Available to every race.' },

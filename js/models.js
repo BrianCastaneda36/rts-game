@@ -126,7 +126,7 @@ function tank(g, root, T, tier = 0) {
     body.rotation.x = -ud.recoil * 0.06 + Math.sin(st.t * 18) * 0.008 * st.speed;
   };
 }
-function soldier(g, root, T, rocket) {
+function soldier(g, root, T, rocket, demo) {
   const F = pbr('fatigue'), Sk = pbr('skin'), B = pbr('boot'), K = pbr('gun'), D = pbr('dark');
   const body = grp(root);
   const legs = [], knees = [];
@@ -138,6 +138,13 @@ function soldier(g, root, T, rocket) {
   part(g.box, F, 0.42, 0.42, 0.24, 0, 0.84, 0, body);
   part(g.box, T, 0.44, 0.24, 0.27, 0, 0.88, 0.01, body);
   part(g.box, D, 0.3, 0.32, 0.14, 0, 0.86, -0.19, body);
+  if (demo) {
+    const H = pbr('gold'), E = new THREE.MeshStandardMaterial({ color: 0xff3b1f, emissive: 0xff2200, emissiveIntensity: 2.2, roughness: 0.25 });
+    part(g.box, H, 0.34, 0.12, 0.16, 0, 0.94, -0.22, body);
+    part(g.box, D, 0.24, 0.16, 0.12, 0, 0.78, -0.25, body);
+    part(g.sph, E, 0.055, 0.055, 0.055, 0.11, 0.98, -0.28, body);
+    part(g.box, H, 0.22, 0.06, 0.07, 0, 1.22, 0.13, body);
+  }
   part(g.box, B, 0.44, 0.06, 0.26, 0, 0.64, 0, body);
   part(g.cyl8, Sk, 0.1, 0.08, 0.1, 0, 1.08, 0, body);
   part(g.sph, Sk, 0.22, 0.25, 0.23, 0, 1.2, 0.01, body);
@@ -446,7 +453,7 @@ export function makeMesh(type, team, r = 1, tier = 0) {
   const T = pbr('team' + team + (type === 'tank' || type === 'cy' || type === 'factory' || type.startsWith('lm_') ? 'c' : ''));
   switch (type) {
     case 'tank': tank(g, root, T, tier); break;
-    case 'rifle': case 'rocket': soldier(g, root, pbr('team' + team), type === 'rocket'); break;
+    case 'rifle': case 'rocket': case 'demolition': soldier(g, root, pbr('team' + team), type === 'rocket', type === 'demolition'); break;
     case 'harvester': harvester(g, root, pbr('team' + team)); break;
     case 'shifter': shifter(g, root, pbr('team' + team)); break;
     case 'berserker': berserker(g, root, pbr('team' + team)); break;
