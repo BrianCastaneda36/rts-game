@@ -116,3 +116,149 @@ body.menu3d-live #menuHero { background-image: none; background-color: transpare
 .sf-diff__opt:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .sf-diff__opt[aria-checked="true"] { background: linear-gradient(#ffe9a0, #e0b84a); color: #1a1406; border-color: #ffe9a0; }
 .sf-diff__hint { margin: 5px 0 0; font-size: 11.5px; opacity: .8; min-height: 1.2em; }
+
+/* =====================================================================
+   STARFALL v43 — AAA Main Menu Overhaul (aligned with Pause/End Kit)
+   ===================================================================== */
+.sf-ico { width: 15px; height: 15px; flex: 0 0 auto; display: inline-block; vertical-align: -2px; }
+
+#menu .menu-card {
+  width: min(468px, 92vw);
+  max-height: calc(100vh - 28px);
+  overflow-y: auto;
+  padding: 18px 22px 16px;
+  background: linear-gradient(180deg, rgba(10, 17, 28, 0.94), rgba(6, 11, 19, 0.96));
+  border: 1px solid color-mix(in srgb, var(--accent, #2fb8ff) 42%, rgba(255,255,255,0.14));
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 34px color-mix(in srgb, var(--accent, #2fb8ff) 14%, transparent);
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  border-radius: 0;
+}
+
+/* Darken unselected race cards so 3D ships don't bleed through, raise contrast */
+#raceCards .race-card {
+  background: rgba(8, 14, 22, 0.82);
+  border: 1px solid rgba(180, 215, 255, 0.22);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+}
+#raceCards .race-card:not(.is-selected) img { opacity: 0.84; filter: brightness(0.86) saturate(0.92); }
+#raceCards .race-card.is-selected { border-color: var(--accent, #2fb8ff); box-shadow: 0 0 0 1px var(--accent, #2fb8ff), 0 12px 32px rgba(0, 0, 0, 0.7); }
+#raceCards .race-card.rc-random { background: rgba(10, 17, 28, 0.86); color: #dce9f8; font-family: Orbitron, Rajdhani, sans-serif; font-size: 13px; letter-spacing: 0.14em; }
+
+/* Stats strip */
+#menu .menu-stats {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px 16px;
+  margin: 4px 0 10px; padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 13px; color: #c7d9ec;
+}
+#menu .menu-stats .ms-pill { display: inline-flex; align-items: center; gap: 5px; }
+#menu .menu-stats .sf-ico { color: var(--accent, #2fb8ff); }
+#menu .menu-stats b { color: #fff; font-weight: 700; }
+
+/* Race info bar: >= 12px crisp readable subtitle */
+#menu .menu-race { margin: 4px 0 10px; }
+#menu #raceInfo {
+  font-size: 12.5px; line-height: 1.38; color: #d6e4f2;
+  background: rgba(14, 24, 38, 0.76); border-left: 3px solid var(--accent, #2fb8ff);
+  padding: 7px 10px; text-align: left; border-radius: 0 4px 4px 0;
+}
+#menu #raceInfo b { color: #ffffff; font-weight: 700; }
+#menu #raceInfo i { display: block; margin-top: 2px; font-style: normal; font-size: 12px; color: #a7bfd6; }
+
+/* 2-column setup row: AI Opponents + AI Difficulty */
+.sf-setup-grid { display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 10px; margin: 4px 0 2px; }
+.sf-setup-grid .sf-diff { margin: 0; }
+.sf-diff__lbl { font-size: 11px; letter-spacing: 0.13em; color: #a7bfd6; opacity: 1; margin-bottom: 5px; font-weight: 700; }
+.sf-diff__opt {
+  font-family: Rajdhani, sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 8px 6px; border-radius: 3px;
+  border: 1px solid rgba(160, 200, 240, 0.24); background: rgba(14, 23, 36, 0.86); color: #cde0f4;
+}
+.sf-diff__opt:hover { border-color: var(--accent, #2fb8ff); color: #fff; background: rgba(24, 39, 60, 0.92); }
+.sf-diff__opt[aria-checked="true"] {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, #2fb8ff) 92%, #fff), color-mix(in srgb, var(--accent, #2fb8ff) 70%, #0a1420));
+  color: #06101a; border-color: color-mix(in srgb, var(--accent, #2fb8ff) 90%, #fff); font-weight: 800;
+}
+#sfDiffHint { font-size: 12px; color: #9eb7cf; text-align: left; margin: 5px 0 10px; line-height: 1.3; opacity: 1; }
+
+/* Primary Hero CTA */
+#menu .big { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 3px; }
+#menu .sf-hero-cta {
+  width: 100%; padding: 13px 18px; margin: 2px 0 10px;
+  font-family: Orbitron, Rajdhani, sans-serif; font-size: 16px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+  color: #06111c;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, #2fb8ff) 95%, #ffffff) 0%, var(--accent, #2fb8ff) 55%, color-mix(in srgb, var(--accent, #2fb8ff) 72%, #00203a) 100%);
+  border: 1px solid color-mix(in srgb, var(--accent, #2fb8ff) 95%, #ffffff);
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--accent, #2fb8ff) 38%, transparent), inset 0 1px 0 rgba(255,255,255,0.65);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease;
+}
+#menu .sf-hero-cta:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 10px 30px color-mix(in srgb, var(--accent, #2fb8ff) 52%, transparent); }
+#menu .sf-hero-cta:active { transform: translateY(0); }
+#menu .sf-hero-cta .sf-ico { width: 16px; height: 16px; }
+
+/* Subordinate 2x2 action grid + Settings bar */
+.menu-subgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 0 0 7px; }
+#menu .sf-sub-btn {
+  width: 100%; margin: 0; padding: 9px 10px;
+  font-family: Rajdhani, sans-serif; font-size: 13.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: #d6e6f5; background: rgba(16, 26, 40, 0.85);
+  border: 1px solid rgba(160, 200, 240, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+  position: relative;
+}
+#menu .sf-sub-btn:hover { background: rgba(24, 40, 62, 0.94); border-color: color-mix(in srgb, var(--accent, #2fb8ff) 70%, #fff); color: #fff; }
+#menu .sf-sub-btn .sf-ico { color: var(--accent, #2fb8ff); }
+#menu .sf-settings-btn { padding: 8px 12px; font-size: 13px; background: rgba(11, 18, 29, 0.82); color: #b9cde2; }
+
+/* Menu Modals (Settings & Multiplayer) */
+.sf-menu-modal {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px;
+  background: rgba(3, 7, 13, 0.76); backdrop-filter: blur(6px);
+}
+.sf-menu-modal[hidden] { display: none; }
+.sf-menu-modal-card {
+  width: min(440px, 94vw);
+  background: linear-gradient(180deg, rgba(11, 19, 31, 0.98), rgba(7, 12, 21, 0.98));
+  border: 1px solid color-mix(in srgb, var(--accent, #2fb8ff) 48%, rgba(255,255,255,0.16));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  padding: 18px 22px 20px; color: #e9f2f8;
+}
+.sf-menu-modal-hdr { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px; margin-bottom: 14px; }
+.sf-menu-modal-hdr h2 { margin: 0; font-family: Orbitron, sans-serif; font-size: 16px; font-weight: 800; letter-spacing: 0.16em; color: var(--accent-2, #a6e1ff); }
+.sf-modal-x { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); color: #dce9f8; width: 30px; height: 30px; font-size: 20px; line-height: 1; cursor: pointer; border-radius: 3px; }
+.sf-modal-x:hover { background: rgba(255,77,94,0.22); border-color: #ff4d5e; color: #fff; }
+.sf-field-row { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.sf-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #9fb7ce; }
+.sf-field input { background: rgba(6, 11, 18, 0.9); border: 1px solid rgba(160, 200, 240, 0.28); color: #fff; padding: 8px 10px; font: 600 14px Rajdhani, sans-serif; border-radius: 3px; }
+.sf-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: #dce9f8; cursor: pointer; }
+.sf-mp-desc { margin: 0 0 12px; font-size: 13px; color: #a8bfd6; line-height: 1.4; }
+.sf-menu-modal .menu-row.join { display: flex; gap: 8px; margin-top: 10px; }
+.sf-menu-modal .menu-row.join input { flex: 1; background: rgba(6, 11, 18, 0.9); border: 1px solid rgba(160, 200, 240, 0.28); color: #fff; padding: 9px 10px; font: 700 14px Orbitron, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; border-radius: 3px; }
+.sf-menu-modal .menu-row.join .big { width: auto; min-width: 96px; }
+.sf-menu-modal .menu-vol { margin-top: 4px; }
+.sf-menu-modal .menu-vol .vol-hdr { font-family: Orbitron, sans-serif; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent, #2fb8ff); margin-bottom: 8px; }
+.sf-menu-modal .menu-vol label { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 10px; font-size: 13px; color: #d6e6f5; margin: 6px 0; }
+
+/* Pause Options segmented toggles */
+.sf-opt-grid { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; padding: 10px 12px; background: rgba(8, 14, 24, 0.65); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; }
+.sf-opt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sf-opt-lbl { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #b8cde0; }
+.sf-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 176px; }
+.sf-seg.sf-seg-2 { grid-template-columns: repeat(2, 1fr); width: 120px; }
+.sf-seg-btn { font: 700 12px/1 Rajdhani, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; padding: 7px 6px; border-radius: 3px; border: 1px solid rgba(160,200,240,0.22); background: rgba(14,22,34,0.85); color: #bcd0e4; cursor: pointer; }
+.sf-seg-btn:hover { border-color: var(--accent, #2fb8ff); color: #fff; }
+.sf-seg-btn.is-active { background: var(--accent, #2fb8ff); color: #06101a; border-color: var(--accent, #2fb8ff); font-weight: 800; }
+
+/* Guarantee <= 680px front card height at 1366x768 */
+@media (min-width: 901px) and (max-height: 820px) {
+  #menu .menu-card { padding: 12px 18px 12px; max-height: calc(100vh - 20px); }
+  #menu .sf-menu { width: min(100%, 275px); }
+  #menu .menu-stats { margin: 2px 0 6px; padding: 4px 10px; font-size: 12.5px; }
+  #menu #raceInfo { padding: 5px 9px; font-size: 12px; }
+  #sfDiffHint { margin: 4px 0 7px; font-size: 11.5px; }
+  #menu .sf-hero-cta { padding: 10px 14px; margin: 2px 0 7px; font-size: 15px; }
+  .menu-subgrid { gap: 6px; margin-bottom: 6px; }
+  #menu .sf-sub-btn { padding: 7px 8px; font-size: 13px; }
+}

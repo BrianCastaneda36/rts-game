@@ -11,10 +11,16 @@ import { MAP, heightAt, colorAt } from './terrain.js';
 const HMK = () => window.HudMotion || null;
 // 6e HUD: race kit (assets/ui), emblem per race (circle/diamond/shield/hexagon) on frames, minimap markers and rings
 export const KIT = { BlueAvian: 'avian', Reptilian: 'reptilian', Nordic: 'nordic', Mantis: 'mantis' };
-const KIT_ICON = { turret: r => ({ avian: '05_avian_turret_v2', reptilian: '07_reptilian_turret_v2', nordic: '09_nordic_turret_v2', mantis: '11_mantis_turret_v2' })[r],
+const KIT_ICON = {
+  power: () => 'C1_power_plant', refinery: () => 'C2_refinery', barracks: () => 'C3_barracks', factory: () => 'C4_war_factory', vault: () => 'C5_vault',
+  rifle: () => 'C6_rifleman', rocket: () => 'C7_rocketeer', tank: () => 'C8_tank', harvester: () => 'C9_harvester',
+  orb: () => '13_avian_orb_glider', shifter: () => '14_reptilian_shapeshifter', berserker: () => '15_nordic_berserker', swarmling: () => '16_mantis_swarmling', queen: () => '17_mantis_hive_queen',
+  aaturret: r => ({ avian: '18_avian_aa_turret', reptilian: '19_reptilian_aa_turret', nordic: '20_nordic_aa_turret', mantis: '21_mantis_aa_turret' })[r],
+  turret: r => ({ avian: '05_avian_turret_v2', reptilian: '07_reptilian_turret_v2', nordic: '09_nordic_turret_v2', mantis: '11_mantis_turret_v2' })[r],
   gate: r => ({ avian: '05b_avian_gate', reptilian: '07b_reptilian_gate', nordic: '09b_nordic_gate', mantis: '11b_mantis_gate' })[r],
   wall: r => ({ avian: '06_avian_wall', reptilian: '08_reptilian_wall', nordic: '10_nordic_wall', mantis: '12_mantis_wall' })[r],
-  lm_planetfall: () => 'L1_planetfall_drop_beacon', lm_colony: () => 'L2_colony_dome_hub', lm_interstellar: () => 'L3_interstellar_orbital_spire', lm_dominion: () => 'L4_galactic_dominion_wonder_citadel', wonder: () => 'L4_galactic_dominion_wonder_citadel' };
+  lm_planetfall: () => 'L1_planetfall_drop_beacon', lm_colony: () => 'L2_colony_dome_hub', lm_interstellar: () => 'L3_interstellar_orbital_spire', lm_dominion: () => 'L4_galactic_dominion_wonder_citadel', wonder: () => 'L4_galactic_dominion_wonder_citadel'
+};
 const EMB = {}; // tinted minimap emblem sprites per team
 function emblemSprite(kit, css, px) {
   const k = kit + css + px; if (EMB[k] !== undefined) return EMB[k]; EMB[k] = null;
@@ -30,7 +36,37 @@ export class UI {
     this.mm = $('minimap'); this.mctx = this.mm.getContext('2d'); this.t = 0; this.mmT = 0;
     $('renderer').textContent = g.rendererName; window.__rendererName = g.rendererName;
     this.race = (g.slots[g.me] && g.slots[g.me].race) || 'BlueAvian'; this.kit = KIT[this.race] || 'avian';
-    document.body.dataset.race = this.race; document.documentElement.dataset.race = this.kit; // kit tokens key off <html data-race="avian|reptilian|nordic|mantis">
+    const hud = $('hud');
+    document.body.dataset.race = this.race; document.documentElement.dataset.race = this.kit;
+    if (hud) { hud.dataset.race = this.race; hud.dataset.age = '0'; hud.dataset.lowPower = 'false'; }
+    document.body.dataset.age = '0'; document.body.dataset.lowPower = 'false';
+    this._lastAge = 0; this._lastLowPow = null;
+    window.dispatchEvent(new CustomEvent('sf:race-changed', { detail: { race: this.race, kit: this.kit } }));
+    const pb = $('hudPauseBtn'); if (pb) pb.onclick = () => { if (window.sfPause) window.sfPause.toggle(); };
+    const mb = $('hudMuteBtn');
+    if (mb) {
+      let savedMaster = audio.vol.master > 0 ? audio.vol.master : 0.8;
+      const syncMute = () => { const muted = (audio.vol.master || 0) <= 0.001; mb.setAttribute('aria-pressed', muted ? 'true' : 'false'); mb.classList.toggle('is-muted', muted); };
+      syncMute();
+      mb.onclick = () => {
+        const muted = (audio.vol.master || 0) <= 0.001;
+        if (muted) { audio.setVol('master', savedMaster || 0.8); } else { savedMaster = audio.vol.master || 0.8; audio.setVol('master', 0); }
+        const mv = $('vol_master'), pv = $('sfVol_master'), pct = Math.round((audio.vol.master || 0) * 100);
+        if (mv) mv.value = pct; if (pv) pv.value = pct;
+        syncMute();
+      };
+    }
+    const spEl = $('selPanel');
+    if (spEl) spEl.addEventListener('click', ev => {
+      const btn = ev.target.closest && ev.target.closest('.sel-cmd-btn'); if (!btn || btn.disabled) return;
+      const act = btn.dataset.cmd, id = +btn.dataset.id;
+      const myU = g.myUnitsSel();
+      if (act === 'repair' && id) { g.command({ c: 'repair', id }); this.selKey = ''; }
+      else if (act === 'sell' && id) { g.command({ c: 'sell', id }); this.selKey = ''; }
+      else if (act === 'amove' && myU.length) { g.setAmove(true); }
+      else if (act === 'stop' && myU.length) { g.command({ c: 'stop', ids: myU.map(u => u.id) }); audio.play('move'); }
+      else if (act === 'guard' && myU.length) { g.command({ c: 'hold', ids: myU.map(u => u.id) }); audio.play('move'); }
+    });
     { const R = g.raceOf(g.me); $('raceName').textContent = R.name; $('emblem').src = `assets/ui/emblems/${this.kit}_64.png`; }
     this.scale(); addEventListener('resize', () => this.scale());
     this.bindTips(); this.hpSeen = new WeakMap(); this.atkT = -99; this.selKey = '';
@@ -119,7 +155,14 @@ export class UI {
       const cr = Math.floor(tm.credits), el = $('credits'); if (this.crShown === undefined) { this.crShown = cr; el.textContent = cr; }
       this.crT = (this.crT || 0) + 0.15;
       if (cr !== this.crShown && this.crT > 0.6) { this.crT = 0; const K = HMK(), d = cr - this.crShown; if (K) K.countUp(el, this.crShown, cr, { delta: Math.abs(d) >= 25, format: n => String(Math.round(n)) }); else el.textContent = cr; if (d >= 25 && d < 400) audio.play('harvest_chime'); this.crShown = cr; } }
-    $('power').textContent = `${pw.prod - pw.use} (${pw.prod}/${pw.use})`; $('power').style.color = pw.prod >= pw.use ? '#7f7' : '#f66';
+    const lowPow = pw.prod < pw.use;
+    $('power').textContent = `${pw.prod - pw.use} (${pw.prod}/${pw.use})`; $('power').style.color = lowPow ? '#f66' : '#7f7';
+    if (lowPow !== this._lastLowPow) {
+      this._lastLowPow = lowPow;
+      const hud = $('hud'); if (hud) hud.dataset.lowPower = lowPow ? 'true' : 'false';
+      document.body.dataset.lowPower = lowPow ? 'true' : 'false';
+      window.dispatchEvent(new CustomEvent('sf:power-changed', { detail: { prod: pw.prod, use: pw.use, surplus: pw.prod - pw.use, lowPower: lowPow } }));
+    }
     const s = Math.floor(g.time); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     const cy = !!g.getCY(me);
     for (const t of [...this.bldTypes, ...LANDMARKS, 'wonder']) {
@@ -131,6 +174,12 @@ export class UI {
     // age HUD: current age, next landmark button, construction progress
     const age = tm.age || 0, next = LANDMARKS[age], lm = next && g.entities.find(e => !e.dead && e.team === me && e.type === next);
     $('ageName').textContent = AGES[age].name;
+    if (age !== this._lastAge) {
+      this._lastAge = age;
+      const hud = $('hud'); if (hud) hud.dataset.age = String(age);
+      document.body.dataset.age = String(age);
+      window.dispatchEvent(new CustomEvent('sf:age-changed', { detail: { age, name: AGES[age].name } }));
+    }
     for (const t of LANDMARKS) this.btns[t].style.display = t === next ? '' : 'none';
     this.btns.wonder.style.display = age >= 3 ? '' : 'none';
     let prog = '';
@@ -150,25 +199,36 @@ export class UI {
     for (const b of g.entities) { if (b.dead || b.team !== me || !b.isBuilding) continue; const was = this.hpSeen.get(b); this.hpSeen.set(b, b.hp);
       if (was !== undefined && b.hp < was - 0.5 && g.time - this.atkT > 20 && !b.constructing) { this.atkT = g.time; this.alert('Base under attack', 'bad', b.pos); } }
     const sel = [...g.selected].filter(e => !e.dead), sp = $('selPanel');
-    const portrait = e => { const ki = e.isBuilding && KIT_ICON[e.type] && KIT_ICON[e.type](KIT[(g.slots[e.team] && g.slots[e.team].race)] || this.kit); return ki ? `assets/ui/portraits/${ki}.png` : (e.team === g.me ? this.portraits[e.type] : null); };
+    const portrait = e => { const ki = KIT_ICON[e.type] && KIT_ICON[e.type](KIT[(g.slots[e.team] && g.slots[e.team].race)] || this.kit); return ki ? `assets/ui/portraits/${ki}.png` : (e.team === g.me ? this.portraits[e.type] : null); };
+    const unitCmdsHTML = () => `<div class="sel-cmds" aria-label="Unit commands"><div class="sel-cmds-hdr">Orders</div><button type="button" class="sel-cmd-btn${g.amove ? ' is-active' : ''}" data-cmd="amove" title="Attack-Move (A)"><span class="cmd-k">A</span><span>Attack-Move</span></button><button type="button" class="sel-cmd-btn" data-cmd="stop" title="Stop (S)"><span class="cmd-k">S</span><span>Stop</span></button><button type="button" class="sel-cmd-btn" data-cmd="guard" title="Guard / Hold Position (H)"><span class="cmd-k">H</span><span>Guard</span></button></div>`;
+    const bldCmdsHTML = e => {
+      const damaged = !e.constructing && e.hp < e.maxHp - 0.5;
+      const repCost = damaged ? Math.max(10, Math.round((1 - e.hp / e.maxHp) * (e.def.cost || 200) * 0.45)) : 0;
+      const canSell = e.type !== 'cy' && (e.def.cost || 0) > 0;
+      const refund = Math.round((e.def.cost || 0) * 0.5);
+      return `<div class="sel-cmds" aria-label="Structure commands"><div class="sel-cmds-hdr">Structure</div><button type="button" class="sel-cmd-btn" data-cmd="repair" data-id="${e.id}" ${damaged ? '' : 'disabled'} title="Repair structure"><span>Repair</span><span class="cmd-val">${damaged ? '$' + repCost : 'Full'}</span></button>${canSell ? `<button type="button" class="sel-cmd-btn sel-cmd-danger" data-cmd="sell" data-id="${e.id}" title="Sell structure for 50% refund"><span>Sell</span><span class="cmd-val">+$${refund}</span></button>` : '<div class="sel-cmd-note">Core Command</div>'}</div>`;
+    };
     let html = '';
     if (sel.length === 1) {
       const e = sel[0];
       const bio = BIO[e.type] || {}, d = e.def, src = portrait(e), pimg = src ? sfPT(src, ' class="hm-xfade"') : `<div class="enemy" style="color:${TEAM_CSS[e.team]}">?</div>`;
       const hpF = Math.max(0, e.hp / e.maxHp), S = (k, v) => `<span>${k} <b>${v}</b></span>`;
       const stats = [S('HP', `${Math.ceil(e.hp)}/${e.maxHp}`)];
-      if (e.isBuilding) { if (d.turret) stats.push(S('DMG', d.dmg), S('RNG', d.range), `<span>${d.aa ? 'air only' : 'ground only'}</span>`); if (e.powered === false) stats.push('<span style="color:var(--bad)">NO POWER</span>'); stats.push(S('Power', (d.power > 0 ? '+' : '') + d.power), S('$', d.cost)); }
-      else { if (e.shieldMax) stats.push(S('Shield', `${Math.ceil(e.shield)}/${e.shieldMax}`)); if (d.dmg) stats.push(S('DMG', Math.round(d.dmg)), S('RNG', d.range)); stats.push(S('SPD', d.speed.toFixed(1)), S('$', d.cost)); }
+      if (e.isBuilding) { if (d.turret) stats.push(S('DMG', d.dmg), S('RNG', d.range), `<span>${d.aa ? 'air only' : 'ground only'}</span>`); if (e.powered === false) stats.push('<span style="color:var(--bad)">NO POWER</span>'); if (d.power) stats.push(S('Power', (d.power > 0 ? '+' : '') + d.power)); if (d.cost > 0) stats.push(S('$', d.cost)); }
+      else { if (e.shieldMax) stats.push(S('Shield', `${Math.ceil(e.shield)}/${e.shieldMax}`)); if (d.dmg) stats.push(S('DMG', Math.round(d.dmg)), S('RNG', d.range)); stats.push(S('SPD', d.speed.toFixed(1))); if (d.cost > 0) stats.push(S('$', d.cost)); }
       const meta = e.isBuilding ? (e.constructing ? `Building ${Math.floor(e.progress * 100)}%` : 'Operational') : `Mood: ${e.mood} · agg ${e.traits.aggression.toFixed(2)} / cau ${e.traits.caution.toFixed(2)} / greed ${e.traits.greed.toFixed(2)}` + (e.type === 'harvester' ? ` · Cargo ${Math.floor(e.cargo)}/${e.def.cap}` : '');
-      html = `<div class="selcard"><div class="pf">${pimg}</div><div class="selmain"><h2 style="color:${e.team === g.me ? 'var(--text)' : TEAM_CSS[e.team]}">${d.name}</h2><div class="role">${bio.role || ''}</div><div class="hpbar"><i style="width:${hpF * 100}%;background:${hpF > 0.6 ? 'var(--good)' : hpF > 0.3 ? 'var(--warn)' : 'var(--bad)'}"></i></div>${e.shieldMax ? `<div class="hpbar sh"><i style="width:${(e.shield || 0) / e.shieldMax * 100}%"></i></div>` : ''}<div class="stats">${stats.join('')}</div><div class="selmeta">${meta}</div><div class="flavor">${bio.text || ''}</div></div></div>`;
+      const cmds = e.team === me ? (e.isBuilding ? bldCmdsHTML(e) : (e.type !== 'harvester' ? unitCmdsHTML() : '')) : '';
+      html = `<div class="selcard"><div class="pf">${pimg}</div><div class="selmain"><h2 style="color:${e.team === g.me ? 'var(--text)' : TEAM_CSS[e.team]}">${d.name}</h2><div class="role">${bio.role || ''}</div><div class="hpbar"><i style="width:${hpF * 100}%;background:${hpF > 0.6 ? 'var(--good)' : hpF > 0.3 ? 'var(--warn)' : 'var(--bad)'}"></i></div>${e.shieldMax ? `<div class="hpbar sh"><i style="width:${(e.shield || 0) / e.shieldMax * 100}%"></i></div>` : ''}<div class="stats">${stats.join('')}</div><div class="selmeta">${meta}</div><div class="flavor">${bio.text || ''}</div></div>${cmds}</div>`;
     } else if (sel.length > 1) {
       const c = {}; sel.forEach(e => { const k = e.type; (c[k] = c[k] || { n: 0, e }).n++; });
-      html = `<div class="selmain"><h2>${sel.length} selected</h2><div class="multi">` + Object.values(c).map(({ n, e }) => { const src = portrait(e); return `<div class="mu" title="${e.def.name}">${src ? sfPT(src) : ''}<b>${n}</b></div>`; }).join('') + '</div></div>';
+      const hasMyCombat = sel.some(e => e.team === me && !e.isBuilding && e.type !== 'harvester');
+      html = `<div class="selcard selcard-multi"><div class="selmain"><h2>${sel.length} selected</h2><div class="multi">` + Object.values(c).map(({ n, e }) => { const src = portrait(e); return `<div class="mu" title="${e.def.name}">${src ? sfPT(src) : ''}<b>${n}</b></div>`; }).join('') + `</div></div>${hasMyCombat ? unitCmdsHTML() : ''}</div>`;
     }
     const key = sel.map(e => e.id).join(',');
     if (key !== this.selKey) { // selection change: card sound + slide up 12px / fade (hud-motion)
       if (sel.length) { audio.play('card'); sp.classList.remove('is-hidden'); const K = HMK(); if (K) K.slideUpCommandCard(sp, { buttons: '.mu', cols: 8 }); } else sp.classList.add('is-hidden');
       this.selKey = key;
+      window.dispatchEvent(new CustomEvent('sf:selection-changed', { detail: { count: sel.length, ids: sel.map(e => e.id), types: [...new Set(sel.map(e => e.type))] } }));
     }
     if (html && sel.some(e => e.team === me)) { // hotkey hints for what is selected
       const mine = sel.filter(e => e.team === me), units = mine.some(e => !e.isBuilding && e.type !== 'harvester'), prod = mine.some(e => e.isBuilding && (e.type === 'barracks' || e.type === 'factory'));
@@ -222,15 +282,36 @@ export class UI {
     if (g.drag) { const d = g.drag; c.strokeStyle = '#6f6'; c.lineWidth = 1; c.strokeRect(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0); }
   }
   showEnd(win, pts = 0, winner = -1) {
-    const m = $('msg'); m.style.display = 'block';
-    if (win === null) { // local player did not take part (AI-only / spectator): name the winning race instead of VICTORY/DEFEAT
-      const sl = this.g.slots[winner], R = sl && RACES[sl.race];
-      m.style.color = winner >= 0 ? TEAM_CSS[winner] : '#ddd';
-      m.innerHTML = SF_LOGO + (winner >= 0 ? `${(R ? R.name : this.g.teamName(winner)).toUpperCase()} WINS` : 'DRAW') + `<div class="endpts">${winner >= 0 ? this.g.teamName(winner) : 'No team left standing'}</div><button class="big sf-end-btn" id="sfEndMenu" data-sf-action="main-menu" onclick="location.reload()">&#9664; Main menu</button>`;
+    const g = this.g, neutral = win === null, sl = g.slots[winner], R = sl && RACES[sl.race];
+    const restart = () => { const f = id => document.getElementById(id) || {}; try { sessionStorage.setItem('sf_autostart', 'sp'); sessionStorage.setItem('sf_autoopts', JSON.stringify({ race: f('raceSel').value, aiCount: f('aiCount').value, disasters: !!f('disastersOn').checked, name: f('playerName').value })); } catch (e) {} location.reload(); };
+    const canRestart = g.mode === 'sp' && !!document.getElementById('raceSel');
+    if (!window.SfEndScreen) {
+      const m = $('msg'); m.style.display = 'block'; m.style.color = neutral ? '#ddd' : win ? '#7f7' : '#f66';
+      m.innerHTML = SF_LOGO + (neutral ? (winner >= 0 ? `${(R ? R.name : g.teamName(winner)).toUpperCase()} WINS` : 'DRAW') : win ? 'VICTORY' : 'DEFEAT') + '<button class="big sf-end-btn" id="sfEndMenu" data-sf-action="main-menu" onclick="location.reload()">&#9664; Main menu</button>';
       return;
     }
-    m.style.color = win ? '#7f7' : '#f66';
-    m.innerHTML = SF_LOGO + (win ? 'VICTORY' : 'DEFEAT') + `<div class="endpts">+${pts} points earned · ${this.g.kills} kills</div><button class="big sf-end-btn" id="sfEndMenu" data-sf-action="main-menu" onclick="location.reload()">&#9664; Main menu</button>`;
+    const tm = g.teams[g.me] || {}, secs = Math.floor(g.time || 0), dur = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+    const bldStanding = g.entities.filter(e => !e.dead && e.isBuilding && e.team === g.me).length;
+    const bldTotal = Math.max(g.buildingsBuilt || 0, bldStanding);
+    const creditsStat = Math.floor(tm.earned || tm.credits || 0);
+    const stats = neutral ? [] : [
+      { label: 'Match Time', value: dur },
+      { label: 'Kills', value: g.kills || 0 },
+      { label: 'Units Built', value: g.unitsBuilt || 0 },
+      { label: 'Buildings', value: bldTotal },
+      { label: 'Credits', value: creditsStat, prefix: '$' },
+      { label: 'Score', value: pts || 0, prefix: '+' },
+    ];
+    window.SfEndScreen.show({
+      result: neutral ? 'neutral' : win ? 'victory' : 'defeat',
+      title: neutral ? (winner >= 0 ? (R ? R.name : g.teamName(winner)) + ' wins' : 'Draw') : undefined,
+      accent: neutral && winner >= 0 ? TEAM_CSS[winner] : undefined,
+      sub: neutral ? (winner >= 0 ? g.teamName(winner) : 'No team left standing') : `${g.raceOf(g.me).name} · ${AGES[tm.age || 0].name} Age`,
+      stats,
+      logoHtml: SF_LOGO,
+      actions: [{ id: 'restart', label: 'Play Again', primary: true }, { id: 'menu', label: 'Main Menu' }].filter(a => a.id !== 'restart' || canRestart),
+      onSelect: id => id === 'restart' ? restart() : location.reload(),
+    });
   }
 
 }

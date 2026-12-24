@@ -13,7 +13,8 @@ export class Menu {
     $('playerName').value = d.name;
     $('playerName').onchange = e => { d.name = e.target.value.slice(0, 16) || 'Commander'; profile.save(); };
     const rs = $('raceSel'); rs.value = d.race || 'random';
-    const info = () => { const R = RACES[rs.value]; $('raceInfo').innerHTML = R ? `<b>${R.icon} ${R.name}</b>: ${R.perk}<br><i>${R.lore}</i>` : 'A random race each match.'; };
+    const KIT_MAP = { BlueAvian: 'avian', Reptilian: 'reptilian', Nordic: 'nordic', Mantis: 'mantis' };
+    const info = () => { const R = RACES[rs.value]; $('raceInfo').innerHTML = R ? `<b>${esc(R.name)}</b> — ${esc(R.perk)}<br><i>${esc(R.lore)}</i>` : 'A random faction each match.'; const kit = KIT_MAP[rs.value] || 'avian'; document.body.dataset.race = R ? rs.value : 'BlueAvian'; document.documentElement.dataset.race = kit; window.dispatchEvent(new CustomEvent('sf:race-changed', { detail: { race: rs.value, kit } })); };
     // 6f race cards (ui_kit/menu art as-is); the hidden <select> stays the single source of truth
     const CARDS = [['BlueAvian', 'avian'], ['Reptilian', 'reptilian'], ['Nordic', 'nordic'], ['Mantis', 'mantis']], rc = $('raceCards');
     rc.innerHTML = CARDS.map(([v, k], i) => `<button class="race-card" role="radio" data-race="${v}" data-kit="${k}" style="--i:${i}" aria-label="${esc(RACES[v] ? RACES[v].name : v)}"><img src="assets/ui/menu/card_${k}.webp" alt="" draggable="false"><span class="rc-glow"></span></button>`).join('')
@@ -40,8 +41,26 @@ export class Menu {
       const el = $('sfDiff'); if (el) { el.onclick = e => { const b = e.target.closest('.sf-diff__opt'); if (b) set(b.dataset.diff); };
         el.onkeydown = e => { const o = ['easy', 'normal', 'hard'], i = o.indexOf(this.difficulty); if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); set(o[(i + (e.key === 'ArrowRight' ? 1 : 2)) % 3]); el.querySelector('[aria-checked="true"]').focus(); } }; }
     }
-    $('btnHost').onclick = () => { go('host', () => this.host()); };
-    $('btnJoin').onclick = () => { go('join', () => this.join()); };
+    { // AI opponent count segmented control synced with hidden #aiCount
+      const aiSel = $('aiCount'), aiGrp = $('sfAiCount');
+      const setAi = v => { const val = ['1', '2', '3'].includes(String(v)) ? String(v) : '1'; if (aiSel) aiSel.value = val; if (!aiGrp) return; for (const b of aiGrp.querySelectorAll('.sf-diff__opt')) { const on = b.dataset.ai === val; b.setAttribute('aria-checked', on); b.classList.toggle('is-selected', on); b.tabIndex = on ? 0 : -1; } };
+      if (aiGrp) { setAi(aiSel ? aiSel.value : '1'); aiGrp.onclick = e => { const b = e.target.closest('.sf-diff__opt'); if (b) setAi(b.dataset.ai); }; }
+    }
+    const wireModal = (openId, modalId, closeId) => {
+      const m = $(modalId), o = $(openId), c = $(closeId);
+      if (!m) return { open() {}, close() {} };
+      const close = () => { m.hidden = true; m.classList.remove('is-open'); };
+      const open = () => { m.hidden = false; void m.offsetWidth; m.classList.add('is-open'); };
+      if (o) o.onclick = open;
+      if (c) c.onclick = close;
+      m.onclick = e => { if (e.target === m) close(); };
+      addEventListener('keydown', e => { if (e.key === 'Escape' && !m.hidden) close(); });
+      return { open, close };
+    };
+    const mpMod = wireModal('btnMpOpen', 'sfMpModal', 'sfMpClose');
+    wireModal('btnSettingsOpen', 'sfSettingsModal', 'sfSettingsClose');
+    $('btnHost').onclick = () => { mpMod.close(); go('host', () => this.host()); };
+    $('btnJoin').onclick = () => { mpMod.close(); go('join', () => this.join()); };
     $('joinCode').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
     $('btnShop').onclick = () => this.shop();
     $('btnDaily').onclick = () => this.daily();

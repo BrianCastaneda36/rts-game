@@ -62,9 +62,9 @@ html.sf-boot #sfBootStatus{display:block}
 #sfUpdating{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#6a6b7b;color:#e9f2f8;font:700 22px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;text-align:center}
 #sfUpdating[hidden]{display:none!important}
 </style>
-<meta name="sf-build" content="starfall-v42">
+<meta name="sf-build" content="starfall-v43">
 <script>
-window.__SF_BUILD = 'starfall-v42';
+window.__SF_BUILD = 'starfall-v43';
 window.__sfDismissBoot = function () {
   try {
     if (window.__sfHoldBoot) return;
@@ -96,11 +96,12 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
 <script>
 // Stylesheets and hud-motion must not block first paint (upgrade or cold). media=print + onload is the non-blocking pattern.
 (function () {
-  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css'];
+  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css', 'css/pause-menu.css', 'css/end-screen.css', 'css/starfall_overlay.css'];
   for (var i = 0; i < hrefs.length; i++) {
     document.write('<link rel="stylesheet" href="' + hrefs[i] + '" media="print" onload="this.media=\'all\'">');
   }
   document.write('<script src="js/hud-motion.js" defer><\/script>');
+  document.write('<script src="js/pause-menu.js" defer><\/script>');
 })();
 </script>
 <script>
@@ -192,9 +193,15 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
 <canvas id="overlay"></canvas>
 <div id="hud">
   <div id="topbar">
-    <div id="crest" class="kp kp-panel hm-frame" data-hm-boot data-hm-from="left"><img id="emblem" class="emblem" alt=""><div><div id="raceName" class="title">-</div><div class="sub"><span class="pts">&#9733; <b id="points">0</b> <small id="mpts"></small></span></div></div></div>
-    <div id="ageBox" class="kp kp-bar hm-frame" data-hm-boot data-hm-from="top"><span class="lbl">&#9201; <b id="clock">0:00</b></span><b id="ageName" class="accent">Planetfall</b><small id="ageProg"></small></div>
-    <div id="res" class="kp kp-bar hm-frame" data-hm-boot data-hm-from="right"><span class="cr" title="Credits">$ <b id="credits">0</b><i id="crDelta"></i></span><span class="pw" title="Power: surplus (produced/used)">&#9889; <b id="power">0</b></span></div>
+    <div id="crest" class="kp kp-panel hm-frame" data-hm-boot data-hm-from="left"><img id="emblem" class="emblem" alt=""><div><div id="raceName" class="title">-</div><div class="sub"><span class="pts"><svg class="sf-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1.2l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z"/></svg> <b id="points">0</b> <small id="mpts"></small></span></div></div></div>
+    <div id="ageBox" class="kp kp-bar hm-frame" data-hm-boot data-hm-from="top"><span class="lbl"><svg class="sf-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M8 5.5v3.2l2.2 1.3M6 1.5h4"/></svg> <b id="clock">0:00</b></span><b id="ageName" class="accent">Planetfall</b><small id="ageProg"></small></div>
+    <div id="resWrap" data-hm-boot data-hm-from="right">
+      <div id="res" class="kp kp-bar hm-frame"><span class="cr" title="Credits">$ <b id="credits">0</b><i id="crDelta"></i></span><span class="pw" title="Power: surplus (produced/used)"><svg class="sf-ico sf-ico-pw" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M9.3 1L3.5 9h4.1l-1 6L12.5 7H8.4z"/></svg> <b id="power">0</b></span></div>
+      <div id="hudUtils" class="hud-utils">
+        <button type="button" id="hudMuteBtn" class="hud-util-btn" title="Mute / Unmute Audio" aria-label="Toggle Mute" aria-pressed="false"><svg class="sf-ico ico-unmuted" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M3 7.5h3.5L11 3.5v13l-4.5-4H3z"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M14 7.2a4.2 4.2 0 010 5.6M16.4 4.8a7.4 7.4 0 010 10.4"/></svg><svg class="sf-ico ico-muted" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M3 7.5h3.5L11 3.5v13l-4.5-4H3z"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M14 7.5l4 5m0-5l-4 5"/></svg></button>
+        <button type="button" id="hudPauseBtn" class="hud-util-btn" title="Pause Menu (Esc)" aria-label="Pause Menu"><svg class="sf-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="4" width="3.8" height="12" rx="1" fill="currentColor"/><rect x="11.7" y="4" width="3.8" height="12" rx="1" fill="currentColor"/></svg><span class="hud-util-key">ESC</span></button>
+      </div>
+    </div>
     <div id="dbgline" class="desk">Renderer: <b id="renderer">...</b> &middot; <span title="Q quality, N damage numbers, X random disaster (debug), C cutscenes, Shift+A instant age-up (debug)">[Q] gfx <b id="qName"></b> &middot; [N] dmg <b id="dmgToggle">on</b> &middot; [X] &middot; [C] &middot; [&#8679;A]</span></div>
   </div>
   <button id="sideToggle" class="fab" aria-label="Toggle build menu">&#128736;</button>
@@ -227,11 +234,16 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
     </div>
     <div class="sf-slot"></div><!-- reserved: difficulty picker / skin slot -->
     <div id="sfPauseOpts" class="sf-pause-view" hidden>
-      <div class="menu-vol sf-pause-vol"><div class="vol-hdr">&#128266; Sound</div>
+      <div class="menu-vol sf-pause-vol"><div class="vol-hdr">Audio Mix</div>
         <label>Master<input type="range" id="sfVol_master" min="0" max="100" step="1"></label>
+        <label>Effects<input type="range" id="sfVol_sfx" min="0" max="100" step="1"></label>
         <label>Music<input type="range" id="sfVol_music" min="0" max="100" step="1"></label>
-        <label>Effects<input type="range" id="sfVol_sfx" min="0" max="100" step="1"></label></div>
-      <button class="big sf-pause-btn sf-btn-fullgfx" id="sfPauseFullGfx" data-sf-action="fullgfx" hidden>&#128421; Try full graphics</button>
+        <label>Ambient<input type="range" id="sfVol_ambient" min="0" max="100" step="1"></label></div>
+      <div class="sf-opt-grid">
+        <div class="sf-opt-row"><span class="sf-opt-lbl">Graphics</span><div class="sf-seg" id="sfOptQuality" role="radiogroup" aria-label="Graphics Quality"><button type="button" class="sf-seg-btn" data-q="Low">Low</button><button type="button" class="sf-seg-btn" data-q="Med">Med</button><button type="button" class="sf-seg-btn" data-q="High">High</button></div></div>
+        <div class="sf-opt-row"><span class="sf-opt-lbl">Damage Numbers</span><div class="sf-seg sf-seg-2" id="sfOptDmg" role="radiogroup" aria-label="Damage Numbers"><button type="button" class="sf-seg-btn" data-dmg="1">On</button><button type="button" class="sf-seg-btn" data-dmg="0">Off</button></div></div>
+      </div>
+      <button class="big sf-pause-btn sf-btn-fullgfx" id="sfPauseFullGfx" data-sf-action="fullgfx" hidden>Try full graphics</button>
       <button class="big sf-pause-btn" id="sfPauseBack" data-sf-action="back">Back</button>
     </div>
     <div id="sfPauseConfirm" class="sf-pause-view" hidden>
@@ -249,23 +261,56 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
   <div id="raceCards" role="radiogroup" aria-label="Race"></div>
   <div class="menu-card">
     <h1 class="sf-h1"><span class="sr-only">STARFALL</span><div class="sf-logo sf-menu" role="img" aria-label="STARFALL"><div class="sf-in"><picture><source srcset="assets/branding/starfall_logo.webp" type="image/webp"><img src="assets/branding/starfall_logo_2048.png" alt="" width="1600" height="325" decoding="async"></picture><span class="sf-sweep" aria-hidden="true"></span></div></div></h1>
-    <div class="menu-stats"><span>★ <b id="menuPoints">0</b> points</span><span>🔥 streak <b id="menuStreak">0</b></span><span id="menuRecord"></span></div>
-    <div class="menu-race"><label class="race-sel-l">Race <select id="raceSel"><option value="random">🎲 Random</option><option value="BlueAvian">🪶 Blue Avians</option><option value="Reptilian">🦎 Reptilians</option><option value="Nordic">🪓 Nordics</option><option value="Mantis">🦗 Mantis Beings</option></select></label><div id="raceInfo"></div></div>
-    <div class="menu-row"><label>AI opponents <select id="aiCount"><option>1</option><option>2</option><option>3</option></select></label></div>
-    <div class="sf-diff" id="sfDiff" role="radiogroup" aria-label="AI difficulty">
-      <span class="sf-diff__lbl" aria-hidden="true">AI difficulty</span>
-      <div class="sf-diff__seg"><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-diff="easy">Easy</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="true" data-diff="normal">Normal</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-diff="hard">Hard</button></div>
-      <p class="sf-diff__hint" id="sfDiffHint"></p>
+    <div class="menu-stats">
+      <span class="ms-pill"><svg class="sf-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1.2l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z"/></svg><b id="menuPoints">0</b> pts</span>
+      <span class="ms-pill"><svg class="sf-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8.5 1.2c.2 2.1-1.3 3.4-1.3 4.9 0 .9.7 1.5 1.4 1.5.9 0 1.6-.9 1.6-2.2 1.8 1.3 2.8 3.1 2.8 5.1A5 5 0 013 10.5c0-2.8 2.1-5.1 3.7-6.8.7-.8 1.4-1.6 1.8-2.5z"/></svg>Streak <b id="menuStreak">0</b></span>
+      <span id="menuRecord" class="ms-rec"></span>
     </div>
-    <button class="big" id="btnSP">▶ Single Player</button>
-    <button class="big" id="btnHost">📡 Host Multiplayer</button>
-    <div class="menu-row join"><input id="joinCode" maxlength="5" placeholder="ROOM CODE" autocomplete="off"><button class="big" id="btnJoin">🔗 Join</button></div>
-    <div class="menu-row two"><button class="big" id="btnShop">⚙ Upgrades</button><button class="big" id="btnDaily">🎁 Daily Reward<span id="dailyDot"></span></button></div>
-    <button class="big" id="btnCutscenes">🎬 Cutscenes</button>
-    <div class="menu-vol"><div class="vol-hdr">🔊 Sound</div><label>Master<input type="range" id="vol_master" min="0" max="100" step="1"></label><label>Effects<input type="range" id="vol_sfx" min="0" max="100" step="1"></label><label>Music<input type="range" id="vol_music" min="0" max="100" step="1"></label><label>Ambient<input type="range" id="vol_ambient" min="0" max="100" step="1"></label></div>
-    <div class="menu-row"><label>Name <input id="playerName" maxlength="16"></label><label><input type="checkbox" id="disastersOn" checked> Natural disasters</label></div>
+    <div class="menu-race">
+      <label class="race-sel-l">Race <select id="raceSel"><option value="random">Random</option><option value="BlueAvian">Blue Avians</option><option value="Reptilian">Reptilians</option><option value="Nordic">Nordics</option><option value="Mantis">Mantis Beings</option></select></label>
+      <div id="raceInfo"></div>
+    </div>
+    <div class="sf-setup-grid">
+      <div class="sf-diff sf-ai-count" id="sfAiCount" role="radiogroup" aria-label="AI opponents">
+        <span class="sf-diff__lbl" aria-hidden="true">AI Opponents</span>
+        <select id="aiCount" class="sr-only" aria-hidden="true" tabindex="-1"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+        <div class="sf-diff__seg"><button type="button" class="sf-diff__opt" role="radio" aria-checked="true" data-ai="1">1</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-ai="2">2</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-ai="3">3</button></div>
+      </div>
+      <div class="sf-diff" id="sfDiff" role="radiogroup" aria-label="AI difficulty">
+        <span class="sf-diff__lbl" aria-hidden="true">AI Difficulty</span>
+        <div class="sf-diff__seg"><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-diff="easy">Easy</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="true" data-diff="normal">Normal</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-diff="hard">Hard</button></div>
+      </div>
+    </div>
+    <p class="sf-diff__hint" id="sfDiffHint"></p>
+    <button class="big sf-hero-cta" id="btnSP"><svg class="sf-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 2.5v11l9.5-5.5z"/></svg><span>Single Player</span></button>
+    <div class="menu-subgrid">
+      <button class="big sf-sub-btn" id="btnMpOpen"><svg class="sf-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M4.8 4.8a4.5 4.5 0 000 6.4m6.4-6.4a4.5 4.5 0 010 6.4M2.5 2.5a7.8 7.8 0 000 11m11-11a7.8 7.8 0 010 11"/></svg><span>Multiplayer</span></button>
+      <button class="big sf-sub-btn" id="btnShop"><svg class="sf-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1.5l1.3 2.7 3 .4-2.2 2.1.5 3L8 8.3 5.4 9.7l.5-3-2.2-2.1 3-.4zM3 13h10v1.5H3z"/></svg><span>Upgrades</span></button>
+      <button class="big sf-sub-btn" id="btnDaily"><svg class="sf-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="5.5" width="12" height="8.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path stroke="currentColor" stroke-width="1.4" d="M2 8.5h12M8 5.5V14"/><path fill="none" stroke="currentColor" stroke-width="1.4" d="M8 5.5c-1.8 0-3-.8-3-1.8S6.2 2 8 3.5C9.8 2 11 2.7 11 3.7s-1.2 1.8-3 1.8z"/></svg><span>Daily Reward</span><span id="dailyDot"></span></button>
+      <button class="big sf-sub-btn" id="btnCutscenes"><svg class="sf-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="3" width="12.4" height="10" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/><path fill="currentColor" d="M6.6 5.6v4.8L10.8 8z"/></svg><span>Cutscenes</span></button>
+    </div>
+    <button class="big sf-sub-btn sf-settings-btn" id="btnSettingsOpen"><svg class="sf-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M8 1.8v1.6m0 9.2v1.6M1.8 8h1.6m9.2 0h1.6M3.6 3.6l1.1 1.1m6.6 6.6l1.1 1.1m0-8.8l-1.1 1.1m-6.6 6.6l-1.1 1.1"/></svg><span>Settings &amp; Audio</span></button>
     <div id="menuMsg"></div>
     <div id="bootProg" hidden><span class="bootProg-msg">Loading 3D…</span><div class="bootProg-track"><i class="bootProg-bar"></i></div></div>
+  </div>
+</div>
+<div id="sfSettingsModal" class="sf-menu-modal" hidden role="dialog" aria-modal="true" aria-labelledby="sfSettingsTitle">
+  <div class="sf-menu-modal-card">
+    <div class="sf-menu-modal-hdr"><h2 id="sfSettingsTitle">SETTINGS &amp; AUDIO</h2><button type="button" class="sf-modal-x" id="sfSettingsClose" aria-label="Close settings">&times;</button></div>
+    <div class="sf-menu-modal-body">
+      <div class="sf-field-row"><label class="sf-field"><span>Commander Name</span><input id="playerName" maxlength="16" autocomplete="off"></label><label class="sf-check"><input type="checkbox" id="disastersOn" checked><span>Natural Disasters</span></label></div>
+      <div class="menu-vol"><div class="vol-hdr">Audio Mix</div><label>Master<input type="range" id="vol_master" min="0" max="100" step="1"></label><label>Effects<input type="range" id="vol_sfx" min="0" max="100" step="1"></label><label>Music<input type="range" id="vol_music" min="0" max="100" step="1"></label><label>Ambient<input type="range" id="vol_ambient" min="0" max="100" step="1"></label></div>
+    </div>
+  </div>
+</div>
+<div id="sfMpModal" class="sf-menu-modal" hidden role="dialog" aria-modal="true" aria-labelledby="sfMpTitle">
+  <div class="sf-menu-modal-card">
+    <div class="sf-menu-modal-hdr"><h2 id="sfMpTitle">MULTIPLAYER</h2><button type="button" class="sf-modal-x" id="sfMpClose" aria-label="Close multiplayer">&times;</button></div>
+    <div class="sf-menu-modal-body">
+      <p class="sf-mp-desc">Host a private match and share the 5-character room code, or enter a friend's code to join.</p>
+      <button class="big sf-hero-cta" id="btnHost"><svg class="sf-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M4.8 4.8a4.5 4.5 0 000 6.4m6.4-6.4a4.5 4.5 0 010 6.4"/></svg><span>Host Multiplayer</span></button>
+      <div class="menu-row join"><input id="joinCode" maxlength="5" placeholder="ROOM CODE" autocomplete="off"><button class="big sf-sub-btn" id="btnJoin"><span>Join</span></button></div>
+    </div>
   </div>
 </div>
 <div id="modal" class="hidden"><div class="modal-card"><button class="close" id="modalClose">✕</button><div id="modalBody"></div></div></div>

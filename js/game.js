@@ -153,7 +153,7 @@ export class Game {
     if (this.authority) for (const sl of this.slots) if (!sl.human) this.commanders[sl.team] = new Commander(this, sl.team);
     this.commander = Object.values(this.commanders)[0] || { thoughtHTML: this.isClient ? 'Multiplayer client: the host runs all AI.' : 'No AI players', brain: { save() {} }, removeFromWave() {} };
     this.disasters = new Disasters(this, opts.disasters !== false);
-    this.matchPoints = 0; this.kills = 0;
+    this.matchPoints = 0; this.kills = 0; this.unitsBuilt = 0; this.buildingsBuilt = 0;
     this.fog = new Fog(this); // 6f fog of war (local player; computed per client)
     this.fordArt = new FordArt(this);
     import('./glb.js').then(({ onGLBModel }) => onGLBModel(k => { if (/^(turret|aa|wall|gate)_/.test(k)) this.swapDefenseModels([k]); else if (!k.startsWith('lm_')) this.swapUnitModels(); })); // models that stream in after the match started
@@ -398,12 +398,15 @@ export class Game {
     tm.credits -= cost; const nb = this.createBuilding(team, type, x, z, true);
     if (def.landmark) audio.play('landmark', team === this.me ? null : nb.pos);
     audio.play('dustring', nb.pos); // dust ring at the building's spot
+    if (team === this.me) { this.buildingsBuilt++; window.dispatchEvent(new CustomEvent('sf:build-queued', { detail: { type, kind: 'building' } })); }
     return nb;
   }
   enqueue(team, type) {
     const def = UNIT[type], tm = this.teams[team];
     if (tm.credits < def.cost || this.unitWhy(team, type) || tm.queues[def.from].length >= 8) return false;
-    tm.credits -= def.cost; tm.queues[def.from].push({ type, t: 0 }); return true;
+    tm.credits -= def.cost; tm.queues[def.from].push({ type, t: 0 });
+    if (team === this.me) window.dispatchEvent(new CustomEvent('sf:build-queued', { detail: { type, kind: 'unit' } }));
+    return true;
   }
   queueWhy(team, type) { const def = UNIT[type], tm = this.teams[team]; return this.unitWhy(team, type) || (tm.queues[def.from].length >= 8 ? 'Queue full (8)' : '') || (tm.credits < this.tdefs[team].unit[type].cost ? `Not enough credits: need $${this.tdefs[team].unit[type].cost}` : ''); }
   queueUnit(type) { const why = this.queueWhy(this.me, type); if (why) { sfNotify(why, { variant: 'error' }); return false; } return this.command({ c: 'queue', type }); } // player's unit buttons: failed queue -> one short message
@@ -415,7 +418,7 @@ export class Game {
     let dx = -b.pos.x, dz = -b.pos.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
     const sx = b.pos.x + dx * (b.r + 1.6), sz = b.pos.z + dz * (b.r + 1.6);
     const u = this.createUnit(b.team, type, sx, sz);
-    if (b.team === this.me) audio.play('ready');
+    if (b.team === this.me) { this.unitsBuilt++; audio.play('ready'); }
     if (type !== 'harvester' && b.rally) { u.moveTo = new THREE.Vector3(b.rally.x + (Math.random() - 0.5) * 4, 0, b.rally.z + (Math.random() - 0.5) * 4); u.moveSet = this.time; u.attackMove = true; } // rally point
     else if (type !== 'harvester') { u.moveTo = new THREE.Vector3(sx + dx * 6 + (Math.random() - 0.5) * 6, 0, sz + dz * 6 + (Math.random() - 0.5) * 6); u.moveSet = this.time; }
     return u;
@@ -1283,6 +1286,25 @@ export class Game {
         return true;
       }
       case 'rally': { const b = this.entities.find(e => e.id === c.id && !e.dead && e.isBuilding && e.team === team && (e.type === 'barracks' || e.type === 'factory')); if (!b) return false; b.rally = { x: c.x, z: c.z }; return true; }
+      case 'repair': {
+        const b = this.entities.find(e => e.id === c.id && !e.dead && e.isBuilding && e.team === team && !e.constructing);
+        if (!b || b.hp >= b.maxHp - 0.5) return false;
+        const tm = this.teams[team], miss = 1 - b.hp / b.maxHp, fullCost = Math.max(10, Math.round(miss * (b.def.cost || 200) * 0.45));
+        if (tm.credits < 10) { if (team === this.me) sfNotify('Not enough credits to repair', { variant: 'error' }); return false; }
+        const spend = Math.min(tm.credits, fullCost), frac = spend / fullCost;
+        tm.credits -= spend; b.hp = Math.min(b.maxHp, b.hp + (b.maxHp - b.hp) * frac);
+        if (team === this.me) { audio.play('build'); this.effect(b.pos, 1.4, 0x63e38a, 0.35); }
+        return true;
+      }
+      case 'sell': {
+        const b = this.entities.find(e => e.id === c.id && !e.dead && e.isBuilding && e.team === team && e.type !== 'cy');
+        if (!b) return false;
+        const refund = Math.round((b.def.cost || 0) * 0.5);
+        this.teams[team].credits += refund;
+        b.dead = true; this.scene.remove(b.mesh); this.selected.delete(b);
+        if (team === this.me) { audio.play('build'); this.effect(b.pos, 1.6, 0xffcf3f, 0.4); sfNotify(`Sold ${b.def.name} (+${refund})`, { variant: 'info' }); }
+        return true;
+      }
     }
     return false;
   }

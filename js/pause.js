@@ -1,13 +1,44 @@
-// In-game pause menu (Esc / P / F10). Markup: #sfPause (index.html), styled with the main-menu classes (.menu-card, button.big,
-// .menu-vol) so a HUD skin can restyle it later via #sfPause / .sf-pause-* hooks. API: window.sfPause.open() / close() / toggle() / isOpen,
-// and 'sf-pause-open' / 'sf-pause-close' window events. Single player: the whole simulation is frozen (game.userPaused stops update():
-// AI, waves, disasters, cooldowns, production, ages) and game audio is suspended. Multiplayer: the menu opens but the match keeps running.
+// In-game pause menu (Esc / P / F10). Markup: #sfPause (index.html), styled with pause-menu.css + starfall_overlay.css.
+// API: window.sfPause.open() / close() / toggle() / isOpen, and 'sf-pause-open' / 'sf-pause-close' / 'sf:pause-changed' window events.
 import { audio } from './audio.js';
 export const OPTS_KEY = 'starfall-options-v1'; // new key (the existing irondom-audio key is left as is)
 const $ = id => document.getElementById(id);
 export function initPause(game) {
   const root = $('sfPause'); if (!root) return null;
-  const view = v => { for (const [id, k] of [['sfPauseMain', 'main'], ['sfPauseOpts', 'opts'], ['sfPauseConfirm', 'confirm']]) $(id).hidden = v !== k; };
+  const syncTitle = v => {
+    const t = $('sfPauseTitle'), n = $('sfPauseNote');
+    if (v === 'opts') {
+      if (t) t.textContent = 'OPTIONS';
+      if (n) n.textContent = 'Audio & display settings';
+    } else if (v === 'confirm') {
+      if (t) t.textContent = 'CONFIRM';
+      if (n) n.textContent = '';
+    } else {
+      if (t) t.textContent = game.mode === 'sp' ? 'PAUSED' : 'MENU';
+      if (n) n.textContent = game.mode === 'sp' ? 'Game paused' : 'Match continues — multiplayer';
+    }
+  };
+  const syncOptsUI = () => {
+    for (const k of ['master', 'sfx', 'music', 'ambient']) {
+      const el = $('sfVol_' + k);
+      if (el) el.value = Math.round((audio.vol[k] ?? 0.8) * 100);
+    }
+    const qGrp = $('sfOptQuality');
+    if (qGrp) for (const b of qGrp.querySelectorAll('.sf-seg-btn')) {
+      const on = b.dataset.q === game.quality;
+      b.classList.toggle('is-active', on); b.setAttribute('aria-checked', on);
+    }
+    const dGrp = $('sfOptDmg');
+    if (dGrp) for (const b of dGrp.querySelectorAll('.sf-seg-btn')) {
+      const on = (b.dataset.dmg === '1') === !!game.showDmg;
+      b.classList.toggle('is-active', on); b.setAttribute('aria-checked', on);
+    }
+  };
+  const view = v => {
+    for (const [id, k] of [['sfPauseMain', 'main'], ['sfPauseOpts', 'opts'], ['sfPauseConfirm', 'confirm']]) $(id).hidden = v !== k;
+    syncTitle(v);
+    if (v === 'opts') syncOptsUI();
+  };
   let confirmFn = null;
   const P = {
     get isOpen() { return !root.hidden; },
@@ -15,31 +46,44 @@ export function initPause(game) {
       if (!root.hidden || game.over || !document.body.classList.contains('ingame')) return;
       root.hidden = false; root.classList.add('is-open'); view('main'); game.keys = {}; game.drag = null;
       if (game.mode === 'sp') { game.userPaused = true; try { if (audio.ctx && audio.ctx.state === 'running') audio.ctx.suspend(); } catch (e) {} }
-      $('sfPauseNote').textContent = game.mode === 'sp' ? 'Game paused' : 'Match continues — multiplayer';
-      $('sfPauseTitle').textContent = game.mode === 'sp' ? 'PAUSED' : 'MENU';
       root.classList.toggle('is-mp', game.mode !== 'sp');
       $('sfPauseRestart').hidden = game.mode !== 'sp';
-      const tip = $('tip'); if (tip) tip.classList.remove('show');
+      const tip = $('tip'); if (tip) tip.classList.remove('show', 'is-open');
       window.dispatchEvent(new Event('sf-pause-open')); window.dispatchEvent(new Event('sf:pause-open'));
+      window.dispatchEvent(new CustomEvent('sf:pause-changed', { detail: { paused: true, mode: game.mode } }));
       $('sfPauseResume').focus();
     },
     close() {
       if (root.hidden) return; root.hidden = true; root.classList.remove('is-open'); game.userPaused = false; game.last = performance.now(); // no catch-up step after the pause
       try { if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume(); } catch (e) {}
       window.dispatchEvent(new Event('sf-pause-close')); window.dispatchEvent(new Event('sf:pause-close'));
+      window.dispatchEvent(new CustomEvent('sf:pause-changed', { detail: { paused: false, mode: game.mode } }));
     },
     toggle() { if (P.isOpen) { if (!$('sfPauseMain').hidden) P.close(); else view('main'); } else P.open(); },
   };
   const ask = (text, fn) => { $('sfPauseConfirmText').textContent = text; confirmFn = fn; view('confirm'); $('sfPauseNo').focus(); };
   $('sfPauseResume').onclick = () => P.close();
-  $('sfPauseOptions').onclick = () => {
-    for (const k of ['master', 'music', 'sfx']) { const el = $('sfVol_' + k); el.value = Math.round((audio.vol[k] ?? 0.8) * 100); }
-    view('opts');
+  $('sfPauseOptions').onclick = () => view('opts');
+  for (const k of ['master', 'sfx', 'music', 'ambient']) {
+    const el = $('sfVol_' + k); if (!el) continue;
+    el.oninput = e => {
+      audio.setVol(k, e.target.value / 100);
+      try { const o = JSON.parse(localStorage.getItem(OPTS_KEY) || '{}'); o.vol = Object.assign(o.vol || {}, { [k]: e.target.value / 100 }); localStorage.setItem(OPTS_KEY, JSON.stringify(o)); } catch (err) {}
+      const m = $('vol_' + k); if (m) m.value = e.target.value;
+    };
+  }
+  const qGrp = $('sfOptQuality');
+  if (qGrp) qGrp.onclick = e => {
+    const b = e.target.closest('.sf-seg-btn'); if (!b || !b.dataset.q) return;
+    if (game.setQuality) game.setQuality(b.dataset.q);
+    syncOptsUI();
   };
-  for (const k of ['master', 'music', 'sfx']) $('sfVol_' + k).oninput = e => {
-    audio.setVol(k, e.target.value / 100);
-    try { const o = JSON.parse(localStorage.getItem(OPTS_KEY) || '{}'); o.vol = Object.assign(o.vol || {}, { [k]: e.target.value / 100 }); localStorage.setItem(OPTS_KEY, JSON.stringify(o)); } catch (err) {}
-    const m = $('vol_' + k); if (m) m.value = e.target.value; // keep the main-menu slider in step
+  const dGrp = $('sfOptDmg');
+  if (dGrp) dGrp.onclick = e => {
+    const b = e.target.closest('.sf-seg-btn'); if (!b) return;
+    game.showDmg = b.dataset.dmg === '1';
+    const el = $('dmgToggle'); if (el) el.textContent = game.showDmg ? 'on' : 'off';
+    syncOptsUI();
   };
   $('sfPauseBack').onclick = () => view('main');
   { // v40: way out of safe graphics mode (WebGL remembered after a WebGPU fallback): forget it and reload on the normal renderer choice
