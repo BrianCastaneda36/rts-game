@@ -37,6 +37,28 @@ function canvasHasImage(cv) {
     return lit > 0;
   } catch (e) { return null; }
 }
+// v42: cheap blank check. Reads five small 8x8 patches straight from the default framebuffer with gl.readPixels instead of
+// copying the whole canvas into a 2D canvas and calling getImageData (that readback stalled 9-25 s on SwiftShader).
+// Same test as canvasHasImage: lit when alpha > 8 and r+g+b > 24. Returns null when it cannot read (caller falls back).
+// v42: probe patches as fractions of the drawing buffer, GL origin bottom-left. The top-left corner (x < 0.3, y > 0.7) is where
+// v41 portraits were drawn, so no patch goes there.
+const PROBE_SPOTS = [[0.5, 0.5], [0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.5, 0.2]];
+function fbHasImage(renderer) {
+  try {
+    if (!renderer || renderer.isWebGPURenderer) return null;
+    const gl = renderer.getContext && renderer.getContext(); if (!gl || !gl.readPixels || (gl.isContextLost && gl.isContextLost())) return null;
+    if (renderer.getRenderTarget && renderer.getRenderTarget()) return null;
+    const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight; if (!W || !H) return false;
+    const S = 8, px = fbHasImage.px || (fbHasImage.px = new Uint8Array(S * S * 4));
+    const spots = PROBE_SPOTS; // v42: all patches stay out of the top-left portrait corner
+    for (const [fx, fy] of spots) {
+      const x = Math.max(0, Math.min(W - S, Math.floor(W * fx - S / 2))), y = Math.max(0, Math.min(H - S, Math.floor(H * fy - S / 2)));
+      gl.readPixels(x, y, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 8 && px[i] + px[i + 1] + px[i + 2] > 24) return true;
+    }
+    return false;
+  } catch (e) { return null; }
+}
 if (typeof window !== 'undefined') window.__sfGpuFallback = (g, why) => gpuFallback(g, why);
 // last step: this GPU path cannot draw the match. Remember it (7 days) so the next load takes the WebGL build, and restart this
 // single-player match once on it right away (early in the match only); otherwise ask for a reload.
@@ -748,7 +770,7 @@ export class Game {
   frame() {
     this._frames = (this._frames || 0) + 1;
     if (!this.fps) this.fps = new FpsMeter(this);
-    if (!this._warming && (this._drawn || 0) >= 3 && this.ui && this.ui.portraitQ && this.ui.portraitQ.pending.length && this.time > 0.3) this.ui.portraitQ.step(1); // v41: after the first real frames, one portrait per frame (same rAF as the game render below: never presents a portrait frame)
+    if (!this._warming && (this._drawn || 0) >= 3 && this.ui && this.ui.portraitQ && this.ui.portraitQ.pending.length && this.time > 0.3 && this.portraitTurn()) this.ui.portraitQ.step(1); // v41: after the first real frames, one portrait per frame (same rAF as the game render below: never presents a portrait frame)
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     const paused = this.mode === 'sp' && (cutscenePlaying() || this.userPaused); // single player pauses for age cutscenes and the pause menu; multiplayer keeps running
     const reps = FAST && this.mode === 'sp' ? 4 : 1; // ?fast=1 test flag: 4x single-player game speed
@@ -922,14 +944,55 @@ export class Game {
     if (!this._probeDone || !this._probeSig || (this._degrade || 0) >= 3) return; // the last step (safe mode / banner) is final
     this._probeDone = false; this._probeBase = (this._probes || []).length; this._probeAt = this._drawn + 6; this._reprobeWhy = why;
   }
+  asyncRead() { // v42: issue an 8x8 readPixels into a PIXEL_PACK_BUFFER plus a fence; poll the fence with timeout 0 on later frames;
+    // only read the buffer once the fence signals, so the main thread never waits for the GPU (sync readbacks stalled 9-60 s on SwiftShader).
+    try {
+      const R = this.renderer; if (!R || R.isWebGPURenderer) return null;
+      const gl = R.getContext && R.getContext(); if (!gl || !gl.fenceSync || !gl.PIXEL_PACK_BUFFER || !gl.getBufferSubData) return null;
+      if (gl.isContextLost && gl.isContextLost()) return null;
+      const a = this._ar;
+      if (!a) {
+        const S = 8, N = PROBE_SPOTS.length;
+        const buf = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, S * S * 4 * N, gl.STREAM_READ);
+        const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+        PROBE_SPOTS.forEach(([fx, fy], k) => {
+          const x = Math.max(0, Math.min(W - S, Math.floor(W * fx - S / 2))), y = Math.max(0, Math.min(H - S, Math.floor(H * fy - S / 2)));
+          gl.readPixels(x, y, S, S, gl.RGBA, gl.UNSIGNED_BYTE, k * S * S * 4);
+        });
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+        this._ar = { buf, f, drawn: this._drawn }; return undefined;
+      }
+      const st = gl.clientWaitSync(a.f, 0, 0);
+      if (st === gl.TIMEOUT_EXPIRED) return undefined;
+      gl.deleteSync(a.f); this._ar = null;
+      if (st === gl.WAIT_FAILED) { gl.deleteBuffer(a.buf); return undefined; } // v42: retry async next time instead of a sync readback
+      const px = this._arPx || (this._arPx = new Uint8Array(8 * 8 * 4 * PROBE_SPOTS.length));
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, a.buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(a.buf);
+      let lit = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 8 && px[i] + px[i + 1] + px[i + 2] > 24) lit++;
+      this._probeDrawn = a.drawn;
+      return lit > 0;
+    } catch (e) { this._ar = null; this._arErr = String(e && e.message || e); return undefined; } // v42: never fall back to a sync readback from here (it stalled 20-60 s)
+  }
+  portraitTurn() { // v42: first draw of some portraits (cy, harvester, lm_colony, orb) blocks 1-5 s, so hold portraits until 45 s after the first
+    // drawn frame and draw at most one per 1.5 s. Buttons show their label meanwhile; portraits fill in when ready.
+    const now = performance.now(); if (!this._ptT0) this._ptT0 = now;
+    const delay = new URLSearchParams(location.search).has('pdelay') ? Math.max(0, +new URLSearchParams(location.search).get('pdelay') || 0) : 45000;
+    if (now - this._ptT0 < delay) return false;
+    if (this._ptLast && now - this._ptLast < 1500) return false;
+    this._ptLast = now; return true;
+  }
   probeCanvas() {
-    const ok = canvasHasImage(this.renderer.domElement);
+    let ok;
+    const rd = this.asyncRead(); // v42: non-blocking small readback; undefined = not ready yet, null = unsupported (sync fallback)
+    if (rd === undefined) return;
+    if (rd !== null) ok = rd; else if (this.renderer && this.renderer.isWebGPURenderer) { ok = canvasHasImage(this.renderer.domElement); } else { this._arFails = (this._arFails || 0) + 1; if (this._arFails < 600) return; ok = fbHasImage(this.renderer); if (ok === null) ok = canvasHasImage(this.renderer.domElement); } // v42: WebGL never does the sync readback unless async stayed unsupported for ~600 checks
     if (ok === null) { this._probeDone = true; this._probeSig = null; return; } // this browser cannot sample the canvas: never guess
     this._probes = (this._probes || []); this._probes.push([this._drawn, ok ? 1 : 0, this._degrade || 0]);
     if (ok) {
       this._warmCapped = false; // a good frame followed the warm-up cap: nothing to report
       const since = this._probes.slice(this._probeBase || 0);
-      if (since.filter(p => p[1]).length >= 2) { this._probeDone = true; this.markProbed(); }
+      if (since.filter(p => p[1]).length >= 1) { this._probeDone = true; this.markProbed(); } // v42: one good frame confirms; re-armed only when the render path changes (reprobe)
       else this._probeAt = this._drawn + ((this._probeBase || 0) ? 12 : 90);
       return;
     }
@@ -984,8 +1047,21 @@ export class Game {
         per.push('c' + Math.round(performance.now() - t));
         if (canPoll) await waitLinked(8000);
         else { // no KHR_parallel_shader_compile (e.g. SwiftShader): linkProgram returns early and the link finishes off-thread; give it time without querying
-          const budget = Math.max(1500, Math.min(6000, +(new URLSearchParams(location.search).get('wsettle')) || 4000));
-          for (const tE = performance.now(); performance.now() - tE < budget && !(window.game && window.game !== this);) await new Promise(r => setTimeout(r, 50));
+          // v42: no fixed wait. Wait at most 4 s, checking every 250 ms, and leave early once a fence placed after the compiles
+          // signals (the driver has finished the link work queued before it) or once every program reports ready.
+          const budget = Math.max(500, Math.min(6000, +(new URLSearchParams(location.search).get('wsettle')) || 4000)); // early exit on fence; 4 s cap as in v41
+          let fence = null, gl2 = null;
+          try { gl2 = this.renderer.getContext(); if (gl2 && gl2.fenceSync) { fence = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0); gl2.flush(); } } catch (e) { fence = null; }
+          for (const tE = performance.now(); performance.now() - tE < budget && !(window.game && window.game !== this);) {
+            await new Promise(r => setTimeout(r, 250));
+            let done = false;
+            try {
+              if (fence) { const st = gl2.clientWaitSync(fence, 0, 0); done = st === gl2.ALREADY_SIGNALED || st === gl2.CONDITION_SATISFIED; }
+              if (!done && canPoll) { const progs = (this.renderer.info && this.renderer.info.programs) || []; done = progs.length > 0 && progs.every(pr => !pr.isReady || pr.isReady()); }
+            } catch (e) {}
+            if (done) { per.push('e' + Math.round(performance.now() - tE)); break; }
+          }
+          try { if (fence) gl2.deleteSync(fence); } catch (e) {}
         }
         per.push('w' + Math.round(performance.now() - t));
       }

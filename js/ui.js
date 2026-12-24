@@ -35,7 +35,7 @@ export class UI {
     this.scale(); addEventListener('resize', () => this.scale());
     this.bindTips(); this.hpSeen = new WeakMap(); this.atkT = -99; this.selKey = '';
     this.portraitQ = portraitQueue(g.renderer, g.me, t => t === 'tank' ? (g.tdefs[g.me].unit.tank.tier || 0) : 0); this.portraits = this.portraitQ.out; // filled a few per frame by Game.frame()
-    this.portraitQ.onDone = () => { for (const b of document.querySelectorAll('.pbtn[data-type]')) if (!b.querySelector('img, canvas.sf-pt') && this.portraits[b.dataset.type]) { b.insertAdjacentHTML('afterbegin', sfPT(this.portraits[b.dataset.type], ' draggable="false"')); sfPTpaint(b, t => this.portraits[t]); } this.selKey = ''; };
+    this.portraitQ.onDone = () => { for (const b of document.querySelectorAll('.pbtn[data-type]')) if (!b.querySelector('img:not(.sf-emb-ph), canvas.sf-pt') && this.portraits[b.dataset.type]) { b.querySelectorAll('img.sf-emb-ph').forEach(e => e.remove()); b.insertAdjacentHTML('afterbegin', sfPT(this.portraits[b.dataset.type], ' draggable="false"')); sfPTpaint(b, t => this.portraits[t]); } this.selKey = ''; };
     this.makeBase(); this.makeButtons(); this.bindMinimap(); this.drawMinimap();
     { const K = HMK(); if (K) { K.hudBoot($('hud')).then(() => K.slideUpCommandCard($('sidebar'), { buttons: '.pbtn', cols: 6 })); } audio.play('hud_boot'); setTimeout(() => audio.play('minimap_scan'), 400); } // draw once now: slow first frames (WebGL2 backend warm-up) left it blank
   }
@@ -82,7 +82,8 @@ export class UI {
     const mk = (parent, type, def, onClick, onRight) => {
       const b = document.createElement('div'); b.className = 'btn pbtn order';
       const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = ki ? `assets/ui/icons/${ki}.png` : this.portraits[type];
-      const img = sfPT(src, ' draggable="false"'); b.dataset.type = type; b.classList.add('hm-btn');
+      // v42: while a portrait is still pending (deferred draw), show the player's race emblem dimmed, next to the text label
+      const img = src ? sfPT(src, ' draggable="false"') : (ki ? '' : `<img class="sf-emb-ph" src="assets/ui/emblems/${this.kit}_64.png" alt="" draggable="false" style="opacity:.35;object-fit:contain">`); b.dataset.type = type; b.classList.add('hm-btn');
       b.innerHTML = `${img}<div class="clock"></div><div class="hm-cooldown"></div><span class="name${def.name.length > 10 ? ' long' : ''}">${def.name.replace(/^Shapeshifter$/, 'Shape\u00ADshifter')}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
       b.onclick = () => { const cost = (UNIT[type] ? this.g.tdefs[this.g.me].unit[type] : this.g.bdef(this.g.me, type)).cost; if (this.g.teams[this.g.me].credits < cost) { const K = HMK(); if (K) K.denyShake(b.querySelector('.cost')); audio.play('place_deny'); } onClick(); }; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
       if (UNIT[type] && UNIT[type].race) b.classList.add('race');

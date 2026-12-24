@@ -67,6 +67,13 @@ export function portraitQueue(renderer, team, tierOf = () => 0, size = 160) {
       renderer.setViewport(0, py, ps, ps); renderer.setScissor(0, py, ps, ps); renderer.setScissorTest(true); renderer.setClearColor(0x000000, 0);
       for (const type of q.pending.splice(0, n)) out[type] = shot(renderer, scene, cam, type, team, tierOf, size, 0, 0, ps * prevPR);
     } catch (e) { console.warn('Portrait rendering failed', e); q.pending.length = 0; }
+    // v42: wipe the portrait corner before the game renders. If the game's own frame (e.g. a blank post pass) does not cover it,
+    // leftover portrait pixels made a blank canvas read as lit, so the post-blank check was caught late (draw 102 instead of 12).
+    try {
+      const gl = renderer.getContext();
+      renderer.setRenderTarget(null); renderer.setScissor(0, py, ps, ps); renderer.setScissorTest(true); renderer.setClearColor(0x000000, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    } catch (e) {}
     renderer.setViewport(prevVP); renderer.setScissor(prevSC); renderer.setScissorTest(prevST); renderer.setRenderTarget(prevRT); renderer.shadowMap.autoUpdate = prevShadow;
     renderer.setClearColor(prevClear, prevAlpha);
     }
