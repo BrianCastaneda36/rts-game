@@ -18,7 +18,7 @@ const DEFAULT_CFG = {
   restitution: 0.18,
   friction: 0.78,
   blast_falloff_radius: 6.5,
-  rubble_sleep_after_sec: 15.0,
+  rubble_sleep_after_sec: 7.0,
   rubble_sink_duration_sec: 2.0,
   max_active_chunks_global: 64,
 };
@@ -200,7 +200,7 @@ export class PhysicsDestruction {
     }
 
     this._ensureVFX();
-    const countdown = opts.countdown != null ? opts.countdown : 3.0;
+    const countdown = opts.countdown != null ? opts.countdown : 8.0;
     const id = 'c4_' + (this._nextChargeId++);
 
     // Compute exterior wall mount point facing the sapper
@@ -244,7 +244,7 @@ export class PhysicsDestruction {
       if (!tpl || charge.detonated) return;
       group.remove(fallbackGroup);
       const clone = tpl.clone(true);
-      clone.scale.setScalar(1.45);
+      clone.scale.setScalar(1.95);
       // Orient C4 flat against the building wall
       clone.rotation.x = Math.PI * 0.5;
       let ledMat = null;
@@ -253,7 +253,7 @@ export class PhysicsDestruction {
           o.material = o.material.clone();
           if (o.name === 'c4_led' || /led/i.test(o.name)) {
             o.material.emissive = new THREE.Color(0xff2a1a);
-            o.material.emissiveIntensity = 4.0;
+            o.material.emissiveIntensity = 6.0;
             ledMat = o.material;
           }
         }
@@ -599,7 +599,7 @@ export class PhysicsDestruction {
       vel: new THREE.Vector3(vx, vy, vz),
       ang: new THREE.Vector3(ax, ay, az),
       age: 0,
-      sleepAfter: this.cfg.rubble_sleep_after_sec || 15.0,
+      sleepAfter: this.cfg.rubble_sleep_after_sec || 7.0,
       sinkDur: this.cfg.rubble_sink_duration_sec || 2.0,
       impacts: 0,
       splashDealt: false,

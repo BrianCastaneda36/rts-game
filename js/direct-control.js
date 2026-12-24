@@ -107,7 +107,7 @@ export class DirectControl {
     this.mode = 'aerial'; // 'aerial' | 'tps' | 'fps'
     this.unit = null;
     this.yaw = 0;
-    this.pitch = -0.06;
+    this.pitch = -0.16;
     this.roll = 0;
     this.vy = 0;
     this.grounded = true;
@@ -381,7 +381,7 @@ export class DirectControl {
           if (b) {
             e.preventDefault(); e.stopImmediatePropagation();
             this.game.destruction.plantC4(this.unit, b);
-            this._showC4Banner('C4 ARMED — 3.0s · PRESS [G] TO DETONATE');
+            this._showC4Banner('C4 ARMED — 8.0s · PRESS [G] TO DETONATE');
             return;
           }
         }
@@ -476,7 +476,7 @@ export class DirectControl {
       this._diveFrom.copy(this.game.camera.position);
       if (this.dive) this.dive.start('in');
       this.yaw = u.mesh ? (u.mesh.rotation.y - Math.PI) : 0;
-      this.pitch = this.isSpace ? 0 : -0.05;
+      this.pitch = this.isSpace ? -0.04 : -0.16;
       this.roll = 0;
       this.vy = 0;
       this.grounded = true;
@@ -500,7 +500,8 @@ export class DirectControl {
     const isFps = mode === 'fps';
     if (this.unit.mesh) this.unit.mesh.visible = !isFps;
     this.fpRig.visible = isFps;
-    if (this.fpWeaponGroup) this.fpWeaponGroup.visible = isFps && !this.isSpace;
+    const isVehicle = !!(this.unit && (this.unit.type === 'tank' || this.unit.type === 'harvester' || this.unit.type === 'queen' || this.unit.type === 'orb' || (this.unit.def && this.unit.def.armor === 'veh') || (this.weapon && this.weapon.role === 'ARMOR')));
+    if (this.fpWeaponGroup) this.fpWeaponGroup.visible = isFps && !this.isSpace && !isVehicle;
     if (this.fpCockpitGroup) this.fpCockpitGroup.visible = isFps && this.isSpace;
 
     // Near plane 0.1 in 1st-person so weapon/cockpit rig never clips; 0.35 in 3rd-person
@@ -544,8 +545,19 @@ export class DirectControl {
     if (this.unit) {
       this.unit.dcControlled = false;
       if (this.unit.mesh) this.unit.mesh.visible = true;
-      // Snap RTS camTarget cleanly onto the unit we were controlling
-      this.game.camTarget.set(this.unit.pos.x, 0, this.unit.pos.z);
+      // Snap RTS camTarget cleanly onto the player fleet (in Space) or the unit we were controlling
+      if (this.isSpace) {
+        const fleet = this.game.entities.filter(e => !e.dead && !e.isBuilding && e.team === this.game.me);
+        if (fleet.length) {
+          let sx = 0, sz = 0;
+          for (const f of fleet) { sx += f.pos.x; sz += f.pos.z; }
+          this.game.camTarget.set(sx / fleet.length, 0, sz / fleet.length);
+        } else {
+          this.game.camTarget.set(this.unit.pos.x, 0, this.unit.pos.z);
+        }
+      } else {
+        this.game.camTarget.set(this.unit.pos.x, 0, this.unit.pos.z);
+      }
     } else if (this._savedCam) {
       this.game.camTarget.set(this._savedCam.x, 0, this._savedCam.z);
     }
@@ -991,10 +1003,10 @@ export class DirectControl {
       desiredPos.set(u.pos.x, u.pos.y + eyeH, u.pos.z);
     } else {
       // 3rd-person over-the-shoulder / space chase arm
-      const armDist = this.isSpace ? 10.5 : (this.ads ? 3.8 : 6.2);
+      const armDist = this.isSpace ? 14.0 : (this.ads ? 3.8 : 6.2);
       const back = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
-      const upOff = this.isSpace ? 2.4 : 2.25;
+      const upOff = this.isSpace ? 3.8 : 2.25;
       const shoulder = this.isSpace ? 0 : (this.ads ? 0.9 : 1.05);
       desiredPos.copy(u.pos)
         .addScaledVector(back, armDist)

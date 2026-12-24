@@ -380,6 +380,13 @@ function building(type, g, root, T) {
       const star = grp(root, 0, 12.6, 0); part(g.oct, glowMat(0xfff2b0), 1.4, 1.8, 1.4, 0, 0, 0, star); ud.spin.push({ o: star, ax: 'y', s: 1.5 });
       ud.blink.push(part(g.sph, pbr('red'), 0.16, 0.16, 0.16, 0, 11.8, 0.8, root));
       break; }
+    case 'biofarm': { // v47 Bio-Farm hydroponic dome
+      pad(g, root, 4.4, 4.4);
+      part(g.cyl8, C, 3.8, 0.7, 3.8, 0, 0.7, 0, root);
+      part(g.sph, glowMat(0x34d399, 0.65), 2.9, 1.9, 2.9, 0, 1.45, 0, root);
+      part(g.torus, T, 3.3, 3.3, 1.4, 0, 1.15, 0, root, Math.PI / 2);
+      ud.blink.push(part(g.sph, glowMat(0x6ee7b7), 0.16, 0.16, 0.16, 0, 2.55, 0, root));
+      break; }
     case 'vault': { // armoured stockpile bunker with a round vault door
       pad(g, root, 4.2, 4.2);
       part(g.box, C, 3.6, 1.6, 3.4, 0, 1.25, 0, root); part(g.box, T, 3.7, 0.25, 3.5, 0, 2.15, 0, root); part(g.box, RF, 3.0, 0.3, 2.8, 0, 2.4, 0, root);

@@ -9,6 +9,7 @@ export const BUILD = {
   refinery: { name: 'Refinery',          cost: 1000, hp: 900,  r: 3.3, power: -40, time: 10, req: 'power' },
   barracks: { name: 'Barracks',          cost: 300,  hp: 700,  r: 2.7, power: -20, time: 7,  req: 'power' },
   factory:  { name: 'War Factory',       cost: 1000, hp: 1100, r: 3.6, power: -40, time: 12, req: 'refinery', age: 1 },
+  biofarm:  { name: 'Bio-Farm',          cost: 350,  hp: 650,  r: 2.5, power: -10, time: 6,  req: 'power', bio: 14 }, // v47 Bio-Food hydroponic dome
   vault:    { name: 'Vault',             cost: 600,  hp: 1200, r: 2.4, power: -10, time: 8,  req: 'refinery', max: 2 }, // anti-raid stockpile, every race
   wonder:   { name: 'Galactic Wonder',   cost: 8000, hp: 6000, r: 4.6, power: -60, time: 60, age: 3, max: 1, wonder: true }, // hold 7:00 to win
   // defenses (per-race visuals). Turrets need power to fire; walls/gates are 6-unit segments placed by dragging a line.
@@ -42,9 +43,9 @@ export const MULT = {
 // Ages: everyone starts in Planetfall. Bonuses are cumulative multipliers applied to unit stats / harvesting.
 export const AGES = [
   { name: 'Planetfall',        clip: null,                                          hp: 1.00, dmg: 1.00, range: 1.00, harvest: 1.00, tankTierCap: 0 },
-  { name: 'Colony',            clip: 'CUT_AgeTransition_Colony_01.mp4',            hp: 1.05, dmg: 1.05, range: 1.00, harvest: 1.10, tankTierCap: 0 },
-  { name: 'Interstellar',      clip: 'CUT_AgeTransition_Interstellar_01.mp4',      hp: 1.12, dmg: 1.10, range: 1.00, harvest: 1.20, tankTierCap: 1 },
-  { name: 'Galactic Dominion', clip: 'CUT_AgeTransition_GalacticDominion_01.mp4', hp: 1.20, dmg: 1.20, range: 1.10, harvest: 1.30, tankTierCap: 2 },
+  { name: 'Bronze Forge',      clip: 'CUT_AgeTransition_Colony_01.mp4',            hp: 1.08, dmg: 1.08, range: 1.00, harvest: 1.12, tankTierCap: 0 },
+  { name: 'Industrial Steel',  clip: 'CUT_AgeTransition_Interstellar_01.mp4',      hp: 1.16, dmg: 1.15, range: 1.00, harvest: 1.22, tankTierCap: 1 },
+  { name: 'Starfall Singularity', clip: 'CUT_AgeTransition_GalacticDominion_01.mp4', hp: 1.28, dmg: 1.25, range: 1.10, harvest: 1.35, tankTierCap: 2 },
 ];
 export const LANDMARKS = ['lm_colony', 'lm_interstellar', 'lm_dominion'];
 export const WONDER_HOLD = 420; // seconds a completed Wonder must survive

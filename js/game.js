@@ -25,6 +25,8 @@ import { initPause } from './pause.js';
 import { DirectControl } from './direct-control.js';
 import { SpaceArena } from './space-mode.js';
 import { PhysicsDestruction } from './physics-destruction.js';
+import { SandboxSystems } from './sandbox-systems.js';
+import { SandboxUI } from './sandbox-ui.js';
 
 let NEXT_ID = 1;
 // v38: swallowed render / GPU errors are kept here (window.__errs) instead of vanishing
@@ -166,6 +168,7 @@ export class Game {
     import('./glb.js').then(({ onGLBModel }) => onGLBModel(k => { if (/^(turret|aa|wall|gate)_/.test(k)) this.swapDefenseModels([k]); else if (!k.startsWith('lm_')) this.swapUnitModels(); })); // models that stream in after the match started
     this.ui = new UI(this);
     this.bindInput(); this.pause = initPause(this); this.dc = new DirectControl(this); this.destruction = new PhysicsDestruction(this);
+    this.sandbox = new SandboxSystems(this); this.sandboxUI = new SandboxUI(this, this.sandbox);
     window.addEventListener('sf:camera-shake', ev => { if ((!this.dc || !this.dc.active) && ev.detail && ev.detail.trauma > 0) this.shakeAmt = Math.min(1.6, (this.shakeAmt || 0) + ev.detail.trauma * 1.15); });
     window.addEventListener('resize', () => this.resize()); this.resize();
   }
@@ -672,6 +675,7 @@ export class Game {
     if (attacker && this.raceOf(team).raid && team !== t.team && (t.type === 'refinery' || t.type === 'harvester')) this.raid(team, t, amt, attacker);
     this.fx.hitFlash(t.mesh); if (this.showDmg) { this.dmgNums.push({ x: t.pos.x + (Math.random() - .5), y: t.pos.y + (t.isBuilding ? 4 : 2), z: t.pos.z + (Math.random() - .5), amt: Math.round(amt), t: 0, big: amt >= 30 }); if (this.dmgNums.length > 60) this.dmgNums.shift(); } this.teams[t.team].taken += amt; t.lastHit = this.time;
     if (!t.isBuilding && t.type !== 'harvester' && !t.target && attacker && !attacker.dead && (!this.isHuman(t.team) || this.time - t.orderTime > 3)) { t.target = attacker; t.chase = false; }
+    if (this.sandbox && attacker && !attacker.isBuilding) this.sandbox.awardCombatXp(attacker, t.hp <= 0 ? 45 : 10);
     if (t.hp <= 0) this.kill(t, team);
   }
   // Nordic raids: steal credits from the victim (15% cap per raid event, 60 s cooldown per victim); Vaults reduce it
@@ -789,6 +793,7 @@ export class Game {
     for (const e of this.entities) if (!e.dead && !e.isBuilding && this.time >= e.nextThink) { decideUnit(this, e); e.nextThink = this.time + 1.5 + Math.random() * 1.5; }
     for (const c of Object.values(this.commanders)) c.update(dt);
     this.disasters.update(dt);
+    if (this.sandbox) this.sandbox.update(dt);
     const ern = this.teams[this.me].earned, k = Math.floor(ern / 100); if (k > (this.harvPts || 0)) { this.awardPoints((k - (this.harvPts || 0)) * 2, 'harvest'); this.harvPts = k; }
     this.entities = this.entities.filter(e => !e.dead);
     this.hostWonders();
@@ -827,7 +832,7 @@ export class Game {
         const b = reduce ? 1 : Math.sin(w + ud.phase); r.scale.setScalar(ud.base * f * (1 + 0.015 * (reduce ? 0 : b))); if (ud.ownMat) r.material.opacity = 0.925 + 0.075 * b;
       }
     }
-    this.fog.update(dt); this.ui.update(dt); this.ui.drawOverlay(); if (this.showDmg) this.drawDamageNumbers(dt); else this.dmgNums.length = 0;
+    this.fog.update(dt); this.ui.update(dt); if (this.sandboxUI) this.sandboxUI.update(); this.ui.drawOverlay(); if (this.showDmg) this.drawDamageNumbers(dt); else this.dmgNums.length = 0;
   }
 
   // ---------- race mechanics (regen, hive queen, shapeshifter disguise) ----------

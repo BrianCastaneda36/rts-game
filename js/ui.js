@@ -11,6 +11,8 @@ import { MAP, heightAt, colorAt } from './terrain.js';
 const HMK = () => window.HudMotion || null;
 // 6e HUD: race kit (assets/ui), emblem per race (circle/diamond/shield/hexagon) on frames, minimap markers and rings
 export const KIT = { BlueAvian: 'avian', Reptilian: 'reptilian', Nordic: 'nordic', Mantis: 'mantis' };
+const BIOFARM_SVG_ICON = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2210%22%20fill%3D%22%230c1c18%22%2F%3E%3Cpath%20d%3D%22M12%2044a20%2020%200%200%201%2040%200z%22%20fill%3D%22%2310b981%22%20fill-opacity%3D%220.28%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%222.5%22%2F%3E%3Cpath%20d%3D%22M32%2020v24M24%2034c4-4%2012-4%2016%200%22%20stroke%3D%22%236ee7b7%22%20stroke-width%3D%222.5%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2244%22%20width%3D%2244%22%20height%3D%228%22%20rx%3D%223%22%20fill%3D%22%231f2937%22%20stroke%3D%22%2334d399%22%20stroke-width%3D%221.6%22%2F%3E%3C%2Fsvg%3E';
+const STARSHIP_SVG_ICON = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2210%22%20fill%3D%22%23091322%22%2F%3E%3Cpolygon%20points%3D%2232%2C8%2044%2C38%2056%2C48%2038%2C46%2032%2C56%2026%2C46%208%2C48%2020%2C38%22%20fill%3D%22%231d4ed8%22%20fill-opacity%3D%220.42%22%20stroke%3D%22%2338bdf8%22%20stroke-width%3D%222.2%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2228%22%20r%3D%224.5%22%20fill%3D%22%23bae6fd%22%2F%3E%3C%2Fsvg%3E';
 const DEMO_SVG_ICON = 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2210%22%20fill%3D%22%23101824%22%2F%3E%3Crect%20x%3D%2214%22%20y%3D%2222%22%20width%3D%2236%22%20height%3D%2224%22%20rx%3D%224%22%20fill%3D%22%232c3746%22%20stroke%3D%22%23f59e0b%22%20stroke-width%3D%222.5%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%2222%22%20width%3D%226%22%20height%3D%2224%22%20fill%3D%22%23f59e0b%22%2F%3E%3Crect%20x%3D%2238%22%20y%3D%2222%22%20width%3D%226%22%20height%3D%2224%22%20fill%3D%22%23f59e0b%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2234%22%20r%3D%224.5%22%20fill%3D%22%23ff3b20%22%2F%3E%3Cpath%20d%3D%22M32%2010%20L36%2018%20L28%2018%20Z%22%20fill%3D%22%23f59e0b%22%2F%3E%3Cpath%20d%3D%22M22%2014%20L26%2020%20M42%2014%20L38%2020%22%20stroke%3D%22%23fbbf24%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E';
 const KIT_ICON = {
   power: () => 'C1_power_plant', refinery: () => 'C2_refinery', barracks: () => 'C3_barracks', factory: () => 'C4_war_factory', vault: () => 'C5_vault',
@@ -115,7 +117,7 @@ export class UI {
   }
   makeButtons() {
     this.btns = {};
-    const R = this.g.raceOf(this.g.me); this.unitTypes = ['rifle', 'rocket', 'demolition', 'tank', 'harvester', ...R.units]; this.bldTypes = ['power', 'refinery', 'barracks', 'factory', 'vault', 'turret', 'aaturret', 'wall', 'gate'];
+    const R = this.g.raceOf(this.g.me); this.unitTypes = ['rifle', 'rocket', 'demolition', 'tank', 'harvester', ...R.units]; this.bldTypes = ['power', 'refinery', 'biofarm', 'barracks', 'factory', 'vault', 'turret', 'aaturret', 'wall', 'gate'];
     const mk = (parent, type, def, onClick, onRight) => {
       const b = document.createElement('div'); b.className = 'btn pbtn order';
       const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = type === 'demolition' ? DEMO_SVG_ICON : (ki ? `assets/ui/icons/${ki}.png` : this.portraits[type]);
@@ -174,7 +176,7 @@ export class UI {
     }
     // age HUD: current age, next landmark button, construction progress
     const age = tm.age || 0, next = LANDMARKS[age], lm = next && g.entities.find(e => !e.dead && e.team === me && e.type === next);
-    $('ageName').textContent = AGES[age].name;
+    $('ageName').textContent = g.isSpaceMode ? 'ORBITAL SECTOR' : AGES[age].name;
     if (age !== this._lastAge) {
       this._lastAge = age;
       const hud = $('hud'); if (hud) hud.dataset.age = String(age);
@@ -200,7 +202,7 @@ export class UI {
     for (const b of g.entities) { if (b.dead || b.team !== me || !b.isBuilding) continue; const was = this.hpSeen.get(b); this.hpSeen.set(b, b.hp);
       if (was !== undefined && b.hp < was - 0.5 && g.time - this.atkT > 20 && !b.constructing) { this.atkT = g.time; this.alert('Base under attack', 'bad', b.pos); } }
     const sel = [...g.selected].filter(e => !e.dead), sp = $('selPanel');
-    const portrait = e => { if (e.type === 'demolition') return DEMO_SVG_ICON; const ki = KIT_ICON[e.type] && KIT_ICON[e.type](KIT[(g.slots[e.team] && g.slots[e.team].race)] || this.kit); return ki ? `assets/ui/portraits/${ki}.png` : (e.team === g.me ? this.portraits[e.type] : null); };
+    const portrait = e => { if (g.isSpaceMode && !e.isBuilding) return STARSHIP_SVG_ICON; if (e.type === 'demolition') return DEMO_SVG_ICON; if (e.type === 'biofarm') return BIOFARM_SVG_ICON; const ki = KIT_ICON[e.type] && KIT_ICON[e.type](KIT[(g.slots[e.team] && g.slots[e.team].race)] || this.kit); return ki ? `assets/ui/portraits/${ki}.png` : (e.team === g.me ? this.portraits[e.type] : null); };
     const unitCmdsHTML = () => `<div class="sel-cmds" aria-label="Unit commands"><div class="sel-cmds-hdr">Orders</div><button type="button" class="sel-cmd-btn${g.amove ? ' is-active' : ''}" data-cmd="amove" title="Attack-Move (A)"><span class="cmd-k">A</span><span>Attack-Move</span></button><button type="button" class="sel-cmd-btn" data-cmd="stop" title="Stop (S)"><span class="cmd-k">S</span><span>Stop</span></button><button type="button" class="sel-cmd-btn" data-cmd="guard" title="Guard / Hold Position (H)"><span class="cmd-k">H</span><span>Guard</span></button></div>`;
     const bldCmdsHTML = e => {
       const damaged = !e.constructing && e.hp < e.maxHp - 0.5;
@@ -219,7 +221,9 @@ export class UI {
       else { if (e.shieldMax) stats.push(S('Shield', `${Math.ceil(e.shield)}/${e.shieldMax}`)); if (d.dmg) stats.push(S('DMG', Math.round(d.dmg)), S('RNG', d.range)); stats.push(S('SPD', d.speed.toFixed(1))); if (d.cost > 0) stats.push(S('$', d.cost)); }
       const meta = e.isBuilding ? (e.constructing ? `Building ${Math.floor(e.progress * 100)}%` : 'Operational') : `Mood: ${e.mood} · agg ${e.traits.aggression.toFixed(2)} / cau ${e.traits.caution.toFixed(2)} / greed ${e.traits.greed.toFixed(2)}` + (e.type === 'harvester' ? ` · Cargo ${Math.floor(e.cargo)}/${e.def.cap}` : '');
       const cmds = e.team === me ? (e.isBuilding ? bldCmdsHTML(e) : (e.type !== 'harvester' ? unitCmdsHTML() : '')) : '';
-      html = `<div class="selcard"><div class="pf">${pimg}</div><div class="selmain"><h2 style="color:${e.team === g.me ? 'var(--text)' : TEAM_CSS[e.team]}">${d.name}</h2><div class="role">${bio.role || ''}</div><div class="hpbar"><i style="width:${hpF * 100}%;background:${hpF > 0.6 ? 'var(--good)' : hpF > 0.3 ? 'var(--warn)' : 'var(--bad)'}"></i></div>${e.shieldMax ? `<div class="hpbar sh"><i style="width:${(e.shield || 0) / e.shieldMax * 100}%"></i></div>` : ''}<div class="stats">${stats.join('')}</div><div class="selmeta">${meta}</div><div class="flavor">${bio.text || ''}</div></div>${cmds}</div>`;
+      const dispName = (g.isSpaceMode && !e.isBuilding) ? (e.type === 'tank' ? 'Assault Corvette' : 'Starfighter') : d.name;
+      const dispRole = (g.isSpaceMode && !e.isBuilding) ? (e.type === 'tank' ? 'CORVETTE' : 'ORBITAL INTERCEPTOR') : (bio.role || '') + (e.evoTier > 1 ? ` · TIER ${e.evoTier} EVOLVED` : '');
+      html = `<div class="selcard"><div class="pf">${pimg}</div><div class="selmain"><h2 style="color:${e.team === g.me ? 'var(--text)' : TEAM_CSS[e.team]}">${dispName}</h2><div class="role">${dispRole}</div><div class="hpbar"><i style="width:${hpF * 100}%;background:${hpF > 0.6 ? 'var(--good)' : hpF > 0.3 ? 'var(--warn)' : 'var(--bad)'}"></i></div>${e.shieldMax ? `<div class="hpbar sh"><i style="width:${(e.shield || 0) / e.shieldMax * 100}%"></i></div>` : ''}<div class="stats">${stats.join('')}</div><div class="selmeta">${meta}</div><div class="flavor">${bio.text || ''}</div></div>${cmds}</div>`;
     } else if (sel.length > 1) {
       const c = {}; sel.forEach(e => { const k = e.type; (c[k] = c[k] || { n: 0, e }).n++; });
       const hasMyCombat = sel.some(e => e.team === me && !e.isBuilding && e.type !== 'harvester');

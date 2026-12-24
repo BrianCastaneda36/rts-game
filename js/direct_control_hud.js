@@ -163,7 +163,7 @@
       '<div class="sf-dc-alert" hidden><span class="sf-dc-alert-ico"></span><span class="sf-dc-alert-t"></span></div>' +
       '<div class="sf-dc-flight sf-dc-space-only">' +
         '<div><span class="sf-dc-lbl">SPD</span><b class="sf-dc-spd">0</b></div>' +
-        '<div><span class="sf-dc-lbl">ALT</span><b class="sf-dc-alt">0</b></div>' +
+        '<div><span class="sf-dc-lbl">VEC</span><b class="sf-dc-alt">0</b></div>' +
         '<div><span class="sf-dc-lbl">TGT</span><b class="sf-dc-tgt">—</b></div>' +
       '</div>' +
 

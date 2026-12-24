@@ -62,9 +62,9 @@ html.sf-boot #sfBootStatus{display:block}
 #sfUpdating{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#6a6b7b;color:#e9f2f8;font:700 22px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;text-align:center}
 #sfUpdating[hidden]{display:none!important}
 </style>
-<meta name="sf-build" content="starfall-v46">
+<meta name="sf-build" content="starfall-v47">
 <script>
-window.__SF_BUILD = 'starfall-v46';
+window.__SF_BUILD = 'starfall-v47';
 window.__sfDismissBoot = function () {
   try {
     if (window.__sfHoldBoot) return;
@@ -96,7 +96,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
 <script>
 // Stylesheets and hud-motion must not block first paint (upgrade or cold). media=print + onload is the non-blocking pattern.
 (function () {
-  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css', 'css/pause-menu.css', 'css/end-screen.css', 'css/starfall_overlay.css', 'css/starfall_aaa_ui.css', 'css/combat-hud.css', 'css/direct_control_hud.css'];
+  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css', 'css/pause-menu.css', 'css/end-screen.css', 'css/starfall_overlay.css', 'css/starfall_aaa_ui.css', 'css/combat-hud.css', 'css/direct_control_hud.css', 'css/sandbox-overlays.css', 'css/sandbox-ui.css'];
   for (var i = 0; i < hrefs.length; i++) {
     document.write('<link rel="stylesheet" href="' + hrefs[i] + '" media="print" onload="this.media=\'all\'">');
   }
@@ -106,6 +106,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
   document.write('<script src="js/combat-hud.js" defer><\/script>');
   document.write('<script src="js/direct_control_hud.js" defer><\/script>');
   document.write('<script src="js/demolition-vfx.js" defer><\/script>');
+  document.write('<script src="js/sandbox-overlays.js" defer><\/script>');
 })();
 </script>
 <script>

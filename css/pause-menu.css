@@ -111,12 +111,12 @@
 .sf-pause.sf-armed{visibility:hidden;pointer-events:none;transition:visibility 0s linear var(--sf-t-in)}
 .sf-pause.sf-armed.is-open{visibility:visible;pointer-events:auto;transition-delay:0s}
 .sf-pause.sf-closing{display:grid!important}
-.sf-pause.sf-armed::before{opacity:0;transition:opacity 180ms var(--sf-ease-in)}
+.sf-pause.sf-armed::before{opacity:1}
 .sf-pause.sf-armed.is-open::before{opacity:1;transition:opacity 240ms var(--sf-ease-out)}
-.sf-armed .sf-panel{opacity:0;transform:translateY(calc(12*var(--sf-u))) scale(.97);transition:opacity var(--sf-t-out) var(--sf-ease-in),transform var(--sf-t-out) var(--sf-ease-in)}
-.sf-armed.is-open .sf-panel{opacity:1;transform:none;transition:opacity var(--sf-t-in) var(--sf-ease-out) 30ms,transform var(--sf-t-in) var(--sf-ease-out) 30ms}
+.sf-armed .sf-panel{opacity:1;transform:translateY(calc(8*var(--sf-u))) scale(.98);transition:transform var(--sf-t-out) var(--sf-ease-in)}
+.sf-armed.is-open .sf-panel{opacity:1;transform:none;transition:transform var(--sf-t-in) var(--sf-ease-out)}
 /* children stagger in 40ms apart (max 8): `translate` for entrance, `transform` stays free for hover/press */
-.sf-armed .sf-panel>*,.sf-armed .sf-menu>*{--i:0;opacity:0;translate:calc(-12*var(--sf-u)) 0;transition:opacity 120ms var(--sf-ease-in),translate 120ms var(--sf-ease-in),transform var(--sf-t-micro) var(--sf-ease-out),filter var(--sf-t-micro) var(--sf-ease-out),--sf-bd var(--sf-t-micro) var(--sf-ease-out),color var(--sf-t-micro) var(--sf-ease-out)}
+.sf-armed .sf-panel>*,.sf-armed .sf-menu>*{--i:0;opacity:1;translate:0 0;transition:transform var(--sf-t-micro) var(--sf-ease-out),filter var(--sf-t-micro) var(--sf-ease-out),--sf-bd var(--sf-t-micro) var(--sf-ease-out),color var(--sf-t-micro) var(--sf-ease-out)}
 .sf-armed .sf-panel>.sf-menu{opacity:1;translate:none}
 .sf-armed.is-open .sf-panel>*:not(.sf-menu),.sf-armed.is-open .sf-menu>*{opacity:1;translate:none;
   transition:opacity 320ms var(--sf-ease-out) calc(70ms + var(--i)*var(--sf-stagger)),translate 320ms var(--sf-ease-out) calc(70ms + var(--i)*var(--sf-stagger)),transform var(--sf-t-micro) var(--sf-ease-out),filter var(--sf-t-micro) var(--sf-ease-out),--sf-bd var(--sf-t-micro) var(--sf-ease-out),color var(--sf-t-micro) var(--sf-ease-out)}
