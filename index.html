@@ -62,9 +62,9 @@ html.sf-boot #sfBootStatus{display:block}
 #sfUpdating{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#6a6b7b;color:#e9f2f8;font:700 22px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;text-align:center}
 #sfUpdating[hidden]{display:none!important}
 </style>
-<meta name="sf-build" content="starfall-v44">
+<meta name="sf-build" content="starfall-v45">
 <script>
-window.__SF_BUILD = 'starfall-v44';
+window.__SF_BUILD = 'starfall-v45';
 window.__sfDismissBoot = function () {
   try {
     if (window.__sfHoldBoot) return;
@@ -96,12 +96,15 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
 <script>
 // Stylesheets and hud-motion must not block first paint (upgrade or cold). media=print + onload is the non-blocking pattern.
 (function () {
-  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css', 'css/pause-menu.css', 'css/end-screen.css', 'css/starfall_overlay.css', 'css/starfall_aaa_ui.css'];
+  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css', 'css/pause-menu.css', 'css/end-screen.css', 'css/starfall_overlay.css', 'css/starfall_aaa_ui.css', 'css/combat-hud.css', 'css/direct_control_hud.css'];
   for (var i = 0; i < hrefs.length; i++) {
     document.write('<link rel="stylesheet" href="' + hrefs[i] + '" media="print" onload="this.media=\'all\'">');
   }
   document.write('<script src="js/hud-motion.js" defer><\/script>');
   document.write('<script src="js/pause-menu.js" defer><\/script>');
+  document.write('<script src="js/camera-feel.js" defer><\/script>');
+  document.write('<script src="js/combat-hud.js" defer><\/script>');
+  document.write('<script src="js/direct_control_hud.js" defer><\/script>');
 })();
 </script>
 <script>
@@ -198,6 +201,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
     <div id="resWrap" data-hm-boot data-hm-from="right">
       <div id="res" class="kp kp-bar hm-frame"><span class="cr" title="Credits">$ <b id="credits">0</b><i id="crDelta"></i></span><span class="pw" title="Power: surplus (produced/used)"><svg class="sf-ico sf-ico-pw" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M9.3 1L3.5 9h4.1l-1 6L12.5 7H8.4z"/></svg> <b id="power">0</b></span></div>
       <div id="hudUtils" class="hud-utils">
+        <button type="button" id="hudViewBtn" class="hud-util-btn hud-view-btn" title="Switch View: Aerial / 3rd-Person / 1st-Person (V)" aria-label="Switch Camera View" aria-pressed="false"><svg class="sf-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2" fill="currentColor"/><path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M10 1.8v2.4M10 15.8v2.4M1.8 10h2.4M15.8 10h2.4"/></svg><span class="hud-view-lbl">RTS</span><span class="hud-util-key">V</span></button>
         <button type="button" id="hudMuteBtn" class="hud-util-btn" title="Mute / Unmute Audio" aria-label="Toggle Mute" aria-pressed="false"><svg class="sf-ico ico-unmuted" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M3 7.5h3.5L11 3.5v13l-4.5-4H3z"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M14 7.2a4.2 4.2 0 010 5.6M16.4 4.8a7.4 7.4 0 010 10.4"/></svg><svg class="sf-ico ico-muted" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M3 7.5h3.5L11 3.5v13l-4.5-4H3z"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M14 7.5l4 5m0-5l-4 5"/></svg></button>
         <button type="button" id="hudPauseBtn" class="hud-util-btn" title="Pause Menu (Esc)" aria-label="Pause Menu"><svg class="sf-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="4" width="3.8" height="12" rx="1" fill="currentColor"/><rect x="11.7" y="4" width="3.8" height="12" rx="1" fill="currentColor"/></svg><span class="hud-util-key">ESC</span></button>
       </div>
@@ -280,6 +284,10 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
         <span class="sf-diff__lbl" aria-hidden="true">AI Difficulty</span>
         <div class="sf-diff__seg"><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-diff="easy">Easy</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="true" data-diff="normal">Normal</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-diff="hard">Hard</button></div>
       </div>
+    </div>
+    <div class="sf-diff sf-arena-pick" id="sfArena" role="radiogroup" aria-label="Battle Arena">
+      <span class="sf-diff__lbl" aria-hidden="true">Arena</span>
+      <div class="sf-diff__seg"><button type="button" class="sf-diff__opt is-active" role="radio" aria-checked="true" data-arena="ground">Ground Battle</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-arena="space">Orbital Space</button></div>
     </div>
     <p class="sf-diff__hint" id="sfDiffHint"></p>
     <button class="big sf-hero-cta" id="btnSP"><svg class="sf-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 2.5v11l9.5-5.5z"/></svg><span>Single Player</span></button>

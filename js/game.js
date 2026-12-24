@@ -22,6 +22,8 @@ import { loadLayers, makeSplatMaterial, PlacementGrid } from './splat.js';
 import { makePipeline, defaultTier, FpsMeter, TIERS } from './post.js';
 import { audio } from './audio.js';
 import { initPause } from './pause.js';
+import { DirectControl } from './direct-control.js';
+import { SpaceArena } from './space-mode.js';
 
 let NEXT_ID = 1;
 // v38: swallowed render / GPU errors are kept here (window.__errs) instead of vanishing
@@ -133,11 +135,14 @@ export class Game {
     this.pipe = null; this.pipePending = true; this._probeAt = 12; this._drawn = 0;
     makePipeline(THREE, renderer, scene, this.camera, sun).then(p => { this.pipe = p; this.reprobe('post pipeline attached'); }).catch(e => { sfErr('post', e); console.error('[post]', e); this.pipe = null; })
       .finally(() => { this.pipePending = false; this.setQuality(this.quality, true); });
+    this.isSpaceMode = opts.arena === 'space' || /[?&]arena=space\b/.test(location.search);
+    const _preTerrain = new Set(scene.children);
     this.terrain = new Terrain(scene); this.anims = new AnimSystem(this);
+    if (this.isSpaceMode) { for (const ch of scene.children) if (!_preTerrain.has(ch)) ch.visible = false; }
     this.pgrid = new PlacementGrid(scene, heightAt); this.terrain.bakedMat = this.terrain.mesh.material; // 6c: splat terrain swaps in once its layers load
-    this.later(() => loadLayers().then(tx => { this.terrain.splatMat = makeSplatMaterial(renderer, this.terrain.bakedMat, tx); this.applyTerrainTier(); }).catch(e => console.warn('[terrain] splat layers unavailable, baked albedo kept', e.message))); // deferred: baked albedo first
+    if (!(opts.arena === 'space' || /[?&]arena=space\b/.test(location.search))) this.later(() => loadLayers().then(tx => { this.terrain.splatMat = makeSplatMaterial(renderer, this.terrain.bakedMat, tx); this.applyTerrainTier(); }).catch(e => console.warn('[terrain] splat layers unavailable, baked albedo kept', e.message))); // deferred: baked albedo first
     this.nav = new Nav(); // navigation grid (after the terrain, which may add craters)
-    BASES.slice(0, this.slots.length).forEach(b => { // L1 Planetfall drop beacon: decor behind each start (toward the map corner)
+    if (!(opts.arena === 'space' || /[?&]arena=space\b/.test(location.search))) BASES.slice(0, this.slots.length).forEach(b => { // L1 Planetfall drop beacon: decor behind each start (toward the map corner)
       const m = decorMesh('lm_planetfall'); if (!m) return; const x = b.x + Math.sign(b.x) * 10, z = b.z + Math.sign(b.z) * 10;
       m.position.set(x, heightAt(x, z) - 0.1, z); m.rotation.y = Math.atan2(b.x, b.z); m.scale.setScalar(0.8); this.scene.add(m);
     });
@@ -146,7 +151,8 @@ export class Game {
     this.time = 0; this.selected = new Set(); this.placing = null; this.ghost = null; this.over = false;
     this.groups = {}; this.amove = false; this.keys = {}; this.mouse = { x: 0, y: 0, inside: false }; this.drag = null;
     this.raycaster = new THREE.Raycaster(); this.last = performance.now(); this.winT = 0;
-    if (this.isClient) this.initOre(opts.oreInit || []); else { this.spawnOre(); this.setupBases(); }
+    if (this.isClient) this.initOre(opts.oreInit || []); else { if (!this.isSpaceMode) this.spawnOre(); else this.oreFields = []; this.setupBases(); }
+    if (this.isSpaceMode) { this.spaceArena = new SpaceArena(this); this.spaceArena.convertEntitiesToSpace(); }
     audio.startGameMusic();
     audio.startAmbient(BASES.slice(0, this.slots.length).map(b => ({ x: b.x, z: b.z })));
     this.commanders = {};
@@ -155,10 +161,10 @@ export class Game {
     this.disasters = new Disasters(this, opts.disasters !== false);
     this.matchPoints = 0; this.kills = 0; this.unitsBuilt = 0; this.buildingsBuilt = 0;
     this.fog = new Fog(this); // 6f fog of war (local player; computed per client)
-    this.fordArt = new FordArt(this);
+    this.fordArt = this.isSpaceMode ? { update() {}, setQuality() {} } : new FordArt(this);
     import('./glb.js').then(({ onGLBModel }) => onGLBModel(k => { if (/^(turret|aa|wall|gate)_/.test(k)) this.swapDefenseModels([k]); else if (!k.startsWith('lm_')) this.swapUnitModels(); })); // models that stream in after the match started
     this.ui = new UI(this);
-    this.bindInput(); this.pause = initPause(this);
+    this.bindInput(); this.pause = initPause(this); this.dc = new DirectControl(this);
     window.addEventListener('resize', () => this.resize()); this.resize();
   }
 
@@ -502,6 +508,7 @@ export class Game {
     u.mesh.rotation.y = cur + diff * Math.min(1, dt * 8);
   }
   updateUnit(u, dt) {
+    if (u.dcControlled) return;
     if (u.type === 'harvester') return this.updateHarvester(u, dt);
     const d = u.def; u.cd -= dt;
     if (u.target && (u.target.dead || (u.target.def.fly && !(d.air > 0)))) u.target = null;
@@ -643,7 +650,7 @@ export class Game {
     if (t.isBuilding) amt *= this.mods[t.team].bldArmor;
     if (this.net) this.netEvents.push(['h', t.id, Math.round(amt)]);
     if (t.shield > 0) { const s = Math.min(t.shield, amt); t.shield -= s; audio.play('shield_hit', t.pos); this.teams[team].dealt += s; amt -= s; t.lastHit = this.time; if (amt <= 0) { this.fx.hitFlash(t.mesh); return; } } // Orb Glider shield soaks first
-    t.hp -= amt; this.teams[team].dealt += amt;
+    t.hp -= amt; this.teams[team].dealt += amt; if (this.dc) this.dc.onUnitDamaged(t, amt, attacker);
     if (t.def.seg) audio.play('wall_' + ((this.slots[t.team] && this.slots[t.team].race) || 'Nordic'), t.pos);
     if (attacker && this.raceOf(team).raid && team !== t.team && (t.type === 'refinery' || t.type === 'harvester')) this.raid(team, t, amt, attacker);
     this.fx.hitFlash(t.mesh); if (this.showDmg) { this.dmgNums.push({ x: t.pos.x + (Math.random() - .5), y: t.pos.y + (t.isBuilding ? 4 : 2), z: t.pos.z + (Math.random() - .5), amt: Math.round(amt), t: 0, big: amt >= 30 }); if (this.dmgNums.length > 60) this.dmgNums.shift(); } this.teams[t.team].taken += amt; t.lastHit = this.time;
@@ -781,6 +788,8 @@ export class Game {
     if (this.net && this.authority) this.net.tick(dt);
     if (!paused) this.updateRaces(dt);
     this.wonderFx();
+    if (this.spaceArena && !paused) this.spaceArena.update(dt);
+    if (this.dc) this.dc.update(paused ? 0 : dt);
     this.updateCamera(dt); this.updateGhost(); this.updateVisuals(this.userPaused && paused ? 0 : dt); this.anims.update(paused ? 0 : dt * reps);
     // v38: drawFrame() never lets a stuck warm-up / post pipeline / throwing draw keep the 3D view blank, and checks that frames really reach the canvas
     if (this.userPaused && paused && this._pauseDrawn) { /* pause menu: the frozen frame stays on screen, no redraw (keeps the menu responsive) */ }
@@ -1152,6 +1161,7 @@ export class Game {
 
   // ---------- camera & input ----------
   updateCamera(dt) {
+    if (this.dc && this.dc.active) return;
     let px = 0, pz = 0; const k = this.keys, m = this.mouse;
     if (k.KeyA || k.ArrowLeft) px--; if (k.KeyD || k.ArrowRight) px++; if (k.KeyW || k.ArrowUp) pz--; if (k.KeyS || k.ArrowDown) pz++;
     if (m.inside && !this.drag) { if (m.x < 10) px--; if (m.x > innerWidth - 10) px++; if (m.y < 10) pz--; if (m.y > innerHeight - 10) pz++; }
@@ -1181,6 +1191,7 @@ export class Game {
   setSel(list, add) {
     if (!add) { for (const e of this.selected) e.mesh.userData.ring.visible = false; this.selected.clear(); }
     for (const e of list) { this.selected.add(e); const r = e.mesh.userData.ring; if (!r.visible) { r.visible = true; r.userData.snapT = performance.now(); r.userData.base ??= r.scale.x; if (!r.userData.ownMat) { r.material = r.material.clone(); r.material.transparent = true; r.userData.ownMat = true; r.userData.phase = Math.random() * Math.PI * 2; } } } // ring snap 1.25 -> 1.0 in 180 ms (kit selectRing curve)
+    const sp = document.getElementById('selPanel'); if (sp) sp.classList.toggle('is-hidden', this.selected.size === 0);
     if (list.length) audio.play('select');
   }
   startPlacing(type) {

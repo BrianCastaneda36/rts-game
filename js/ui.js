@@ -225,8 +225,9 @@ export class UI {
       html = `<div class="selcard selcard-multi"><div class="selmain"><h2>${sel.length} selected</h2><div class="multi">` + Object.values(c).map(({ n, e }) => { const src = portrait(e); return `<div class="mu" title="${e.def.name}">${src ? sfPT(src) : ''}<b>${n}</b></div>`; }).join('') + `</div></div>${hasMyCombat ? unitCmdsHTML() : ''}</div>`;
     }
     const key = sel.map(e => e.id).join(',');
+    if (sp) { sp.classList.toggle('is-hidden', !sel.length); if (sel.length) { sp.style.opacity = ''; sp.style.visibility = ''; } }
     if (key !== this.selKey) { // selection change: card sound + slide up 12px / fade (hud-motion)
-      if (sel.length) { audio.play('card'); sp.classList.remove('is-hidden'); const K = HMK(); if (K) K.slideUpCommandCard(sp, { buttons: '.mu', cols: 8 }); } else sp.classList.add('is-hidden');
+      if (sel.length) { audio.play('card'); const K = HMK(); if (K) K.slideUpCommandCard(sp, { buttons: '.mu', cols: 8 }); }
       this.selKey = key;
       window.dispatchEvent(new CustomEvent('sf:selection-changed', { detail: { count: sel.length, ids: sel.map(e => e.id), types: [...new Set(sel.map(e => e.type))] } }));
     }

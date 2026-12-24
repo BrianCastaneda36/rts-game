@@ -3,7 +3,8 @@ import { profile, UPGRADES } from './profile.js';
 import { Net } from './net.js';
 import { RACES, randomRace } from './races.js';
 const $ = id => document.getElementById(id);
-export const DIFF_KEY = 'starfall-difficulty-v1'; // AI difficulty (easy / normal / hard); a new key, the irondom* keys are untouched
+export const DIFF_KEY = 'starfall-difficulty-v1';
+export const ARENA_KEY = 'starfall-arena-v1'; // AI difficulty (easy / normal / hard); a new key, the irondom* keys are untouched
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class Menu {
@@ -27,13 +28,32 @@ export class Menu {
     // reload into a freshly installed build now, or the click is lost
     const starting = () => { window.__sfStarting = true; };
     const stashAutostart = kind => { // set this first, before anything else: whichever reload wins can resume the match
-      const opts = { race: ($('raceSel') || {}).value, aiCount: ($('aiCount') || {}).value, disasters: !!($('disastersOn') || {}).checked, name: ($('playerName') || {}).value };
+      const opts = { race: ($('raceSel') || {}).value, aiCount: ($('aiCount') || {}).value, disasters: !!($('disastersOn') || {}).checked, name: ($('playerName') || {}).value, arena: this.arena || 'ground' };
       sessionStorage.setItem('sf_autostart', kind || 'sp'); sessionStorage.setItem('sf_autoopts', JSON.stringify(opts));
       window.__sfStarting = true; // from the click on: no 3D menu scene build / daily popup, whichever reload wins
       window.__sfIgnoreSkipUntil = performance.now() + 800; // the click (and its pointerup / keyup) must never skip a cutscene
     };
     const go = async (kind, fn) => { stashAutostart(kind); try { if (window.__sfEnsureFresh && await window.__sfEnsureFresh(kind)) return; } catch (e) { console.warn('[sw] freshness check failed; starting on this build', e); } starting(); fn(); };
     $('btnSP').onclick = () => { go('sp', () => this.single()); };
+    { // v45: Arena selector (Ground Battle vs Orbital Space Skirmish)
+      this.arena = /[?&]arena=space\b/.test(location.search) ? 'space' : (localStorage.getItem(ARENA_KEY) === 'space' ? 'space' : 'ground');
+      const ar = $('sfArena');
+      if (ar) {
+        const setArena = v => {
+          this.arena = v === 'space' ? 'space' : 'ground';
+          try { localStorage.setItem(ARENA_KEY, this.arena); } catch (e) {}
+          for (const b of ar.querySelectorAll('.sf-diff__opt')) {
+            const on = b.dataset.arena === this.arena;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-checked', on ? 'true' : 'false');
+          }
+        };
+        ar.onclick = e => { const b = e.target.closest('.sf-diff__opt'); if (b && b.dataset.arena) setArena(b.dataset.arena); };
+        setArena(this.arena);
+      }
+      const spBtn = $('btnSpaceSP');
+      if (spBtn) spBtn.onclick = () => { this.arena = 'space'; try { localStorage.setItem(ARENA_KEY, 'space'); } catch (e) {} go('sp', () => this.single('space')); };
+    }
     { // AI difficulty picker (Easy / Normal / Hard), remembered under its own key
       const HINT = { easy: 'Easy: slower build-up, a small first raid after ~6:00, no landmark discount.', normal: 'Normal: the full AI, first raid no earlier than ~4:00.', hard: 'Hard: the full AI, early raids from the first minutes.' };
       const set = v => { if (!HINT[v]) v = 'normal'; this.difficulty = v; try { localStorage.setItem(DIFF_KEY, v); } catch (e) {} for (const b of document.querySelectorAll('#sfDiff .sf-diff__opt')) { const on = b.dataset.diff === v; b.setAttribute('aria-checked', on); b.classList.toggle('is-selected', on); b.tabIndex = on ? 0 : -1; } const h = $('sfDiffHint'); if (h) h.textContent = HINT[v]; };
@@ -96,7 +116,7 @@ export class Menu {
   }
   msg(t, err) { const m = $('menuMsg'); m.textContent = t; m.style.color = err ? '#f77' : '#9fd'; }
   hideMenu() { clearTimeout(this.dailyT); this.dailyT = null; $('menu').classList.add('hidden'); this.closeModal(); } // a match is starting: the pending daily popup must not reopen over it
-  async single() {
+  async single(arenaOverride) {
     const n = +$('aiCount').value, race = RACES[$('raceSel').value] ? $('raceSel').value : randomRace();
     const slots = [{ team: 0, human: true, name: profile.data.name, ups: profile.data.upgrades, race }];
     for (let i = 1; i <= n; i++) slots.push({ team: i, human: false, name: 'AI ' + i, race: randomRace() });
