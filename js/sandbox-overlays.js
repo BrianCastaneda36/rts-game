@@ -190,7 +190,7 @@
     q['.su-close'].addEventListener('click', function () { self.closeSummary(); });
     this._keys = function (e) { self._onKey(e); };
     this._keysUp = function (e) { if ((e.key === 'Enter' || e.key === ' ') && self.holding && self.keyHold) { self.keyHold = false; self.releaseHold(); } };
-    root.addEventListener('keydown', this._keys);
+    root.addEventListener('keydown', this._keys, true); // capture: runs before the game's bubble-phase Esc -> pause handler
     root.addEventListener('keyup', this._keysUp);
     this.hold = { p: 0, raf: 0 };
     this.extract = null;
@@ -203,7 +203,10 @@
 
   SandboxOverlays.prototype._onKey = function (e) {
     if (e.key === 'Escape') {
-      if (this.q['.sb-fringe'].classList.contains('is-on') && !this.locking) { this.cancelFringe('escape'); e.preventDefault(); }
+      if (this.q['.sb-fringe'].classList.contains('is-on') && !this.locking) {
+        this.cancelFringe('escape'); e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        return; // v47.1: Esc cancels the Fringe modal only; #sfPause must not open behind it
+      }
       else if (this.q['.sb-sum'].classList.contains('is-on')) { this.closeSummary(); }
       return;
     }

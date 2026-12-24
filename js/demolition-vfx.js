@@ -205,6 +205,29 @@
     '}'
   ].join('\n');
 
+
+  /* v47.1: WebGPURenderer (incl. its WebGL2 backend, ?gpuwebgl=1) rejects raw THREE.ShaderMaterial
+     ("NodeMaterial: Material \"ShaderMaterial\" is not compatible"). On that renderer the demolition VFX
+     uses built-in materials (PointsMaterial / MeshBasicMaterial) instead; standard WebGLRenderer keeps the GLSL. */
+  function usesWebGPURenderer(opts) {
+    opts = opts || {};
+    var cands = [opts.renderer, typeof window !== 'undefined' && window.__SF_RENDERER,
+      typeof window !== 'undefined' && window.game && window.game.renderer];
+    for (var i = 0; i < cands.length; i++) if (cands[i] && cands[i].isWebGPURenderer) return true;
+    if (typeof window !== 'undefined' && window.__THREE_BUILD === 'webgpu') return true;
+    try { if (typeof location !== 'undefined' && /[?&](gpuwebgl|webgpu)=1/.test(location.search)) return true; } catch (e) {}
+    return false;
+  }
+  var BASIC = false; // set per DemolitionVFX instance construction (pools are built inside the constructor)
+  function vec3Like() { return { x: 0, y: 0, z: 0, set: function (x, y, z) { this.x = x; this.y = y; this.z = z; return this; },
+    copy: function (v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }, normalize: function () { return this; } }; }
+  /* uniform-shaped stand-ins so the per-frame uniform writes keep working unchanged on fallback materials */
+  function bbUniforms(map) {
+    return { uMap: { value: map }, uDepth: { value: null }, uRes: { value: { set: function () {} } },
+      uNear: { value: 0.1 }, uFar: { value: 1000 }, uSoftDist: { value: 2.5 }, uHasDepth: { value: 0 },
+      uLit: { value: 0 }, uSunDir: { value: vec3Like() }, uLightPos: { value: vec3Like() }, uLightInt: { value: 0 } };
+  }
+
   function BillboardPool(THREE, count, map, additive, lit) {
     var base = new THREE.PlaneGeometry(1, 1);
     var geo = new THREE.InstancedBufferGeometry();
@@ -218,6 +241,7 @@
     geo.setAttribute('iColor', new THREE.InstancedBufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
     geo.instanceCount = count;
     this.geo = geo;
+    if (BASIC) { this._basicInit(THREE, count, map, additive); return; }
     this.mat = new THREE.ShaderMaterial({
       uniforms: { uMap: { value: map }, uDepth: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
         uNear: { value: 0.1 }, uFar: { value: 1000 }, uSoftDist: { value: 2.5 }, uHasDepth: { value: 0 },
@@ -247,10 +271,55 @@
     this.kind = new Float32Array(count);   // fire: delay-free phase marker / smoke: tint blend
     this.cursor = 0;
   }
+  /* WebGPU fallback: one THREE.Points cloud with PointsMaterial; dead/invisible particles are parked far below the map. */
+  function basicPointsInit(pool, THREE, count, map, additive) {
+    pool.basic = true;
+    var g = new THREE.BufferGeometry();
+    var pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+    for (var i = 0; i < count; i++) pos[i * 3 + 1] = -9999;
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
+    pool.pts = g;
+    pool.mat = new THREE.PointsMaterial({ map: map, size: additive ? 1.6 : 3.2, sizeAttenuation: true, vertexColors: true,
+      transparent: true, depthWrite: false, depthTest: true, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+    pool.mat.uniforms = bbUniforms(map);
+    pool.mesh = new THREE.Points(g, pool.mat);
+    pool.mesh.frustumCulled = false;
+    pool.mesh.renderOrder = additive ? 12 : 11;
+  }
+  function basicPointsFlush(pool) {
+    var pos = pool.pts.attributes.position.array, col = pool.pts.attributes.color.array;
+    for (var i = 0; i < pool.count; i++) {
+      var i3 = i * 3, i4 = i * 4;
+      if (pool.data[i4 + 2] > 0.003 && pool.col[i4 + 3] > 0.003) {
+        pos[i3] = pool.pos[i3]; pos[i3 + 1] = pool.pos[i3 + 1]; pos[i3 + 2] = pool.pos[i3 + 2];
+      } else { pos[i3] = 0; pos[i3 + 1] = -9999; pos[i3 + 2] = 0; }
+      col[i3] = pool.col[i4]; col[i3 + 1] = pool.col[i4 + 1]; col[i3 + 2] = pool.col[i4 + 2];
+    }
+    pool.pts.attributes.position.needsUpdate = true;
+    pool.pts.attributes.color.needsUpdate = true;
+  }
+  BillboardPool.prototype._basicInit = function (THREE, count, map, additive) {
+    basicPointsInit(this, THREE, count, map, additive);
+    this.vel = new Float32Array(count * 3);
+    this.life = new Float32Array(count);
+    this.maxLife = new Float32Array(count);
+    this.size0 = new Float32Array(count);
+    this.size1 = new Float32Array(count);
+    this.rot = new Float32Array(count);
+    this.spin = new Float32Array(count);
+    this.alpha0 = new Float32Array(count);
+    this.drag = new Float32Array(count);
+    this.grav = new Float32Array(count);
+    this.kind = new Float32Array(count);
+    this.cursor = 0;
+  };
+
   BillboardPool.prototype.spawn = function () {
     var i = this.cursor; this.cursor = (this.cursor + 1) % this.count; return i;
   };
   BillboardPool.prototype.flush = function () {
+    if (this.basic) { basicPointsFlush(this); return; }
     this.geo.attributes.iPos.needsUpdate = true;
     this.geo.attributes.iData.needsUpdate = true;
     this.geo.attributes.iColor.needsUpdate = true;
@@ -305,6 +374,7 @@
     geo.setAttribute('iColor', new THREE.InstancedBufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
     geo.instanceCount = count;
     this.geo = geo;
+    if (BASIC) { this._basicInit(THREE, count, map, true); return; }
     this.mat = new THREE.ShaderMaterial({
       uniforms: { uMap: { value: map }, uDt: { value: 1 / 60 } },
       vertexShader: SP_VERT, fragmentShader: SP_FRAG,
@@ -319,7 +389,18 @@
     this.cursor = 0;
   }
   StreakPool.prototype.spawn = BillboardPool.prototype.spawn;
+  StreakPool.prototype._basicInit = function (THREE, count, map) {
+    basicPointsInit(this, THREE, count, map, true);
+    this.mat.uniforms.uDt = { value: 1 / 60 };
+    this.mat.size = 0.7;
+    this.life = new Float32Array(count);
+    this.maxLife = new Float32Array(count);
+    this.size0 = new Float32Array(count);
+    this.stretch = new Float32Array(count);
+    this.cursor = 0;
+  };
   StreakPool.prototype.flush = function () {
+    if (this.basic) { basicPointsFlush(this); return; }
     this.geo.attributes.iPos.needsUpdate = true;
     this.geo.attributes.iVel.needsUpdate = true;
     this.geo.attributes.iData.needsUpdate = true;
@@ -330,6 +411,7 @@
   function DemolitionVFX(opts) {
     opts = opts || {};
     var THREE = this.THREE = opts.THREE || (typeof window !== 'undefined' && window.THREE);
+    this.basicMaterials = BASIC = usesWebGPURenderer(opts); // v47.1: WebGPURenderer-safe fallback materials
     if (!THREE) throw new Error('SFDemolitionVFX: pass opts.THREE');
     this.scene = opts.scene;
     this.camera = opts.camera || null;
@@ -432,7 +514,13 @@
     var THREE = this.THREE; this.rings = [];
     var geo = new THREE.RingGeometry(0.86, 1.0, 128, 1);
     for (var i = 0; i < n * 2; i++) {
-      var mat = new THREE.ShaderMaterial({
+      var mat;
+      if (this.basicMaterials) {
+        mat = new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffa050 : 0xffd9a0, transparent: true, opacity: 0, depthWrite: false,
+          blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false });
+        mat.uniforms = { uT: { value: 0 }, uColor: { value: mat.color }, uHot: { value: i % 2 ? 0 : 1 },
+          uAlpha: { get value() { return mat.opacity; }, set value(v) { mat.opacity = v; } } };
+      } else mat = new THREE.ShaderMaterial({
         uniforms: { uT: { value: 0 }, uColor: { value: new THREE.Color(i % 2 ? 0xffa050 : 0xffd9a0) }, uAlpha: { value: 0 }, uHot: { value: i % 2 ? 0 : 1 } },
         vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
         fragmentShader: [
@@ -458,7 +546,12 @@
     this.domes = [];
     var dg = new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2);
     for (var k = 0; k < n; k++) {
-      var dm = new THREE.ShaderMaterial({
+      var dm;
+      if (this.basicMaterials) {
+        dm = new THREE.MeshBasicMaterial({ color: 0xffebd0, transparent: true, opacity: 0, depthWrite: false,
+          blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false });
+        dm.uniforms = { uAlpha: { get value() { return dm.opacity; }, set value(v) { dm.opacity = v; } } };
+      } else dm = new THREE.ShaderMaterial({
         uniforms: { uAlpha: { value: 0 } },
         vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
         fragmentShader: 'uniform float uAlpha; varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2); gl_FragColor = vec4(vec3(1.0, 0.92, 0.78) * (0.8 + f), f * uAlpha); }',
@@ -510,7 +603,13 @@
     var THREE = this.THREE; this.scorches = [];
     var geo = new THREE.PlaneGeometry(1, 1);
     for (var i = 0; i < n; i++) {
-      var mat = new THREE.ShaderMaterial({
+      var mat;
+      if (this.basicMaterials) {
+        mat = new THREE.MeshBasicMaterial({ map: this.tex.smoke[2] || this.tex.disc, color: 0x141210, transparent: true, opacity: 0,
+          depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+        mat.uniforms = { uT: { value: 0 }, uSeed: { value: 0 },
+          uOpacity: { get value() { return mat.opacity; }, set value(v) { mat.opacity = v; } } };
+      } else mat = new THREE.ShaderMaterial({
         uniforms: { uT: { value: 0 }, uOpacity: { value: 0 }, uSeed: { value: 0 } },
         vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
         fragmentShader: SCORCH_FRAG,

@@ -9,7 +9,7 @@
     "restitution": 0.18,
     "friction": 0.78,
     "blast_falloff_radius": 6.5,
-    "rubble_sleep_after_sec": 15.0,
+    "rubble_sleep_after_sec": 7.0,
     "rubble_sink_duration_sec": 2.0,
     "max_active_chunks_global": 64
   },
