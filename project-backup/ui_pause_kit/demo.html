@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Starfall overlay kit demo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Rajdhani;src:url(demo_assets/fonts/Rajdhani-SemiBold.woff2) format('woff2');font-weight:600}
+@font-face{font-family:Rajdhani;src:url(demo_assets/fonts/Rajdhani-Bold.woff2) format('woff2');font-weight:700 800}
+@font-face{font-family:Orbitron;src:url(demo_assets/fonts/Orbitron-VariableFont_wght.woff2) format('woff2');font-weight:400 900}
+</style>
+<link rel="stylesheet" href="starfall_overlay.css">
+<style>
+/* demo-only layout; none of this is part of the kit */
+html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:Rajdhani,sans-serif;color:#e9f2f8}
+.bg{position:fixed;inset:0;background:#000 center/cover no-repeat}
+.stage{position:fixed;inset:0;display:grid;grid-template-columns:1fr 1fr;gap:0}
+.half{position:relative;background:center/cover no-repeat;overflow:hidden}
+.cap{position:absolute;left:14px;top:10px;font:700 13px Rajdhani;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:#000c;padding:3px 8px;border-radius:2px;z-index:2}
+.standin{position:absolute;left:50%;top:76px;transform:translateX(-50%);width:min(520px,86%);padding:22px 24px 20px;background:var(--sf-plate);border:1px solid var(--sf-line);box-shadow:inset 0 0 0 1px var(--sf-stroke),0 10px 40px #000a;border-radius:4px}
+.standin h2{margin:0 0 14px;font:800 20px Orbitron;letter-spacing:.1em;color:var(--sf-acc)}
+.state{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:10px;margin:10px 0}
+.state>span{font:700 12px Rajdhani;letter-spacing:.1em;text-transform:uppercase;color:#aebdcb}
+.demo-hover{border-color:var(--sf-acc)!important;filter:brightness(1.12)}
+.demo-focus{outline:3px solid var(--sf-focus);outline-offset:2px;z-index:1}
+.tg{position:absolute;left:50%;transform:translateX(-50%);width:min(460px,90%);display:flex;flex-direction:column;gap:6px}
+.tg .sf-toast{opacity:1;transform:none;visibility:visible}
+.white{position:absolute;left:0;right:0;bottom:0;height:34%;background:#fff}
+.white .cap{background:#000;color:#fff}
+body[data-mode=hud] .stage{display:none}
+body[data-mode=hud] .bg{background-image:var(--hudbg)}
+.sf-toasts .sf-toast{opacity:1;transform:none;visibility:visible}
+</style></head>
+<body>
+<div class="bg"></div>
+<div class="stage" id="stage">
+ <div class="half" style="background-image:url(demo_assets/bg_ingame.jpg)"><div class="cap">over in-game scene (combat)</div>
+  <div class="standin"><h2>DIFFICULTY</h2><div id="pickerHost"></div>
+   <div class="state"><span>hover</span><div id="h"></div></div>
+   <div class="state"><span>focus-visible</span><div id="f"></div></div>
+   <div class="state"><span>disabled</span><div id="d"></div></div>
+   <div style="margin:4px 0 0;font:600 12px Rajdhani;color:#aebdcb;letter-spacing:.08em">STAND-IN PANEL: the real pause panel is Motion Designer's</div>
+  </div>
+ </div>
+ <div class="half" style="background-image:url(demo_assets/bg_menu.jpg)"><div class="cap">toasts over menu scene + worst-case white</div>
+  <div class="tg" style="top:60px" id="t1"></div>
+  <div class="white"><div class="cap" style="top:8px">brightest-pixel check: plain white behind</div><div class="tg" style="top:46px" id="t2"></div></div>
+ </div>
+</div>
+<div class="sf-toasts" id="liveToasts" hidden></div>
+<script>
+const q=new URLSearchParams(location.search),race=q.get('race')||'avian',mode=q.get('mode')||'sheet';
+document.documentElement.dataset.race=race;document.body.dataset.mode=mode;
+const seg=(sel,cls={})=>`<div class="sf-diff" role="radiogroup" aria-label="AI difficulty"><span class="sf-diff__lbl">AI difficulty</span><div class="sf-diff__seg">`+
+ ['Easy','Normal','Hard'].map((n,i)=>`<button type="button" class="sf-diff__opt ${cls[i]||''}" role="radio" aria-checked="${i==sel}" data-diff="${n.toLowerCase()}" ${cls.dis?'disabled':''}>${n}</button>`).join('')+`</div><p class="sf-diff__hint">Normal: today's AI with a later first raid.</p></div>`;
+const toast=(v,t,open=true)=>`<div class="sf-toast sf-toast--${v}${open?' is-open':''}" role="${v=='error'?'alert':'status'}"><span class="sf-toast__ic" aria-hidden="true"></span><span class="sf-toast__msg">${t}</span></div>`;
+const T=toast('error','Not enough credits: need <b>$700</b>')+toast('error','Can’t build here: <b>blocked by terrain</b>')+toast('info','Harvester queued at <b>HQ</b>');
+if(mode==='sheet'){
+ pickerHost.innerHTML=seg(1);h.innerHTML=seg(2,{1:'demo-hover'}).replace(/<span class="sf-diff__lbl">.*?<\/span>/,'').replace(/<p.*?<\/p>/,'');
+ f.innerHTML=seg(0,{0:'demo-focus'}).replace(/<span class="sf-diff__lbl">.*?<\/span>/,'').replace(/<p.*?<\/p>/,'');
+ d.innerHTML=seg(1,{dis:1}).replace(/<span class="sf-diff__lbl">.*?<\/span>/,'').replace(/<p.*?<\/p>/,'');
+ t1.innerHTML=T;t2.innerHTML=toast('error','Not enough credits: need <b>$700</b>')+toast('info','Harvester queued at <b>HQ</b>');
+}else{
+ // HUD scale mode: real HUD screenshot behind, kit toasts + a picker at real positions/scale
+ document.querySelector('.bg').style.backgroundImage=`url(${q.get('bg')})`;document.querySelector('.bg').style.backgroundSize='100% 100%';
+ liveToasts.hidden=false;liveToasts.innerHTML=T;
+ const w=document.createElement('div');w.className='standin';w.style.cssText='position:fixed;left:50%;top:calc(300*var(--u));transform:translateX(-50%);width:calc(420*var(--u));padding:calc(16*var(--u)) calc(20*var(--u))';
+ w.innerHTML=`<h2 style="font-size:calc(20*var(--u))">DIFFICULTY</h2>`+seg(1);document.body.appendChild(w);
+}
+</script></body></html>

@@ -1,0 +1,1133 @@
+{
+  "root": "/workspace/scratch_ui_aaa",
+  "sizes": [
+    {
+      "size": "1920x1080",
+      "menus": {
+        "avian": {
+          "clipped": true,
+          "cardRect": {
+            "x": 1303,
+            "y": 32,
+            "w": 486,
+            "h": 3151.8,
+            "bottom": 3183.8,
+            "vh": 1080
+          },
+          "pairs": {
+            "picker_sel": [
+              "rgb(26, 20, 6)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_unsel": [
+              "rgb(207, 224, 255)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_lbl": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "picker_hint": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "cta_sp": [
+              "rgb(255, 255, 255)",
+              "rgba(0, 0, 0, 0)"
+            ]
+          }
+        },
+        "reptilian": {
+          "clipped": true,
+          "cardRect": {
+            "x": 1303,
+            "y": 32,
+            "w": 486,
+            "h": 3132.9,
+            "bottom": 3164.9,
+            "vh": 1080
+          },
+          "pairs": {
+            "picker_sel": [
+              "rgb(26, 20, 6)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_unsel": [
+              "rgb(207, 224, 255)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_lbl": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "picker_hint": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "cta_sp": [
+              "rgb(255, 255, 255)",
+              "rgba(0, 0, 0, 0)"
+            ]
+          }
+        },
+        "nordic": {
+          "clipped": true,
+          "cardRect": {
+            "x": 1303,
+            "y": 32,
+            "w": 486,
+            "h": 3170.7,
+            "bottom": 3202.7,
+            "vh": 1080
+          },
+          "pairs": {
+            "picker_sel": [
+              "rgb(26, 20, 6)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_unsel": [
+              "rgb(207, 224, 255)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_lbl": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "picker_hint": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "cta_sp": [
+              "rgb(255, 255, 255)",
+              "rgba(0, 0, 0, 0)"
+            ]
+          }
+        },
+        "mantis": {
+          "clipped": true,
+          "cardRect": {
+            "x": 1303,
+            "y": 32,
+            "w": 486,
+            "h": 3151.8,
+            "bottom": 3183.8,
+            "vh": 1080
+          },
+          "pairs": {
+            "picker_sel": [
+              "rgb(26, 20, 6)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_unsel": [
+              "rgb(207, 224, 255)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_lbl": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "picker_hint": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "cta_sp": [
+              "rgb(255, 255, 255)",
+              "rgba(0, 0, 0, 0)"
+            ]
+          }
+        }
+      },
+      "huds": {
+        "avian": {
+          "vw": 1920,
+          "vh": 1080,
+          "btnCount": 15,
+          "btnSize": [
+            64,
+            64
+          ],
+          "blankIcons": [],
+          "truncCount": 0,
+          "trunc": [],
+          "overflow": [],
+          "overlaps": [],
+          "rects": {
+            "topbar": {
+              "x": 10,
+              "y": 8,
+              "w": 1900,
+              "h": 0
+            },
+            "mmPanel": {
+              "x": 10,
+              "y": 839,
+              "w": 216,
+              "h": 231
+            },
+            "selPanel": {
+              "x": 226,
+              "y": 834,
+              "w": 660,
+              "h": 236
+            },
+            "sidebar": {
+              "x": 1472,
+              "y": 696,
+              "w": 438,
+              "h": 374
+            }
+          },
+          "pairs": {
+            "res_credits": [
+              "rgb(255, 246, 204)",
+              "rgb(6, 14, 25)"
+            ],
+            "res_power": [
+              "rgb(94, 240, 140)",
+              "rgb(6, 14, 25)"
+            ],
+            "age_name": [
+              "rgb(126, 216, 255)",
+              "rgb(6, 14, 25)"
+            ],
+            "clock": [
+              "rgb(233, 242, 248)",
+              "rgb(6, 14, 25)"
+            ],
+            "race_name": [
+              "rgb(238, 248, 255)",
+              "rgb(6, 14, 25)"
+            ],
+            "sidebar_hdr": [
+              "rgb(126, 216, 255)",
+              "rgb(6, 14, 25)"
+            ],
+            "btn_enabled_name": [
+              "rgb(238, 248, 255)",
+              "rgb(7, 11, 16)"
+            ],
+            "btn_enabled_cost": [
+              "rgb(255, 207, 63)",
+              "rgba(0, 0, 0, 0.72)"
+            ],
+            "btn_disabled_name": [
+              "rgb(238, 248, 255)",
+              "rgb(7, 11, 16)"
+            ],
+            "btn_disabled_cost": [
+              "rgb(255, 207, 63)",
+              "rgba(0, 0, 0, 0.72)"
+            ],
+            "sel_title": [
+              "rgb(238, 248, 255)",
+              "rgb(6, 14, 25)"
+            ],
+            "sel_role": [
+              "rgb(126, 216, 255)",
+              "rgb(6, 14, 25)"
+            ],
+            "sel_stats": [
+              "rgb(238, 248, 255)",
+              "rgb(6, 14, 25)"
+            ],
+            "sel_hotkeys": [
+              "rgb(182, 210, 230)",
+              "rgb(6, 14, 25)"
+            ],
+            "toast_err": [
+              "rgb(255, 215, 106)",
+              "rgba(40, 30, 8, 0.92)"
+            ]
+          },
+          "contrast": {
+            "res_credits": {
+              "fg": "rgb(255, 246, 204)",
+              "bg": "rgb(6, 14, 25)",
+              "bg_alpha": 1.0,
+              "normal": 17.8,
+              "protan": 17.34,
+              "deutan": 17.99,
+              "worst_white": 17.8,
+              "ok_aaa": true
+            },
+            "res_power": {
+              "fg": "rgb(94, 240, 140)",
+              "bg": "rgb(6, 14, 25)",
+              "bg_alpha": 1.0,
+              "normal": 13.2,
+              "protan": 14.12,
+              "deutan": 12.54,
+              "worst_white": 13.2,
+              "ok_aaa": true
+            },
+            "age_name": {
+              "fg": "rgb(126, 216, 255)",
+              "bg": "rgb(6, 14, 25)",
+              "bg_alpha": 1.0,
+              "normal": 12.13,
+              "protan": 13.05,
+              "deutan": 11.51,
+              "worst_white": 12.13,
+              "ok_aaa": true
+            },
+            "clock": {
+              "fg": "rgb(233, 242, 248)",
+              "bg": "rgb(6, 14, 25)",
+              "bg_alpha": 1.0,
+              "normal": 17.08,
+              "protan": 17.11,
+              "deutan": 17.05,
+              "worst_white": 17.08,
+              "ok_aaa": true
+            },
+            "race_name": {
+              "fg": "rgb(238, 248, 255)",
+              "bg": "rgb(6, 14, 25)",
+              "bg_alpha": 1.0,
+              "normal": 17.98,
+              "protan": 18.03,
+              "deutan": 17.95,
+              "worst_white": 17.98,
+              "ok_aaa": true
+            },
+            "sidebar_hdr": {
+              "fg": "rgb(126, 216, 255)",
+              "bg": "rgb(6, 14, 25)",
+              "bg_alpha": 1.0,
+              "normal": 12.13,
+              "protan": 13.05,
+              "deutan": 11.51,
+              "worst_white": 12.13,
+              "ok_aaa": true
+            },
+            "btn_enabled_name": {
+              "fg": "rgb(238, 248, 255)",
+              "bg": "rgb(7, 11, 16)",
+              "bg_alpha": 1.0,
+              "normal": 18.33,
+              "protan": 18.45,
+              "deutan": 18.24,
+              "worst_white": 18.33,
+              "ok_aaa": true
+            },
+            "btn_enabled_cost": {
+              "fg": "rgb(255, 207, 63)",
+              "bg": "rgba(0, 0, 0, 0.72)",
+              "bg_alpha": 0.72,
+              "normal": 13.72,
+              "protan": 12.65,
+              "deutan": 14.38,
+              "worst_white": 6.26,
+              "ok_aaa": true
+            },
+            "btn_disabled_name": {
+              "fg": "rgb(238, 248, 255)",
+              "bg": "rgb(7, 11, 16)",
+              "bg_alpha": 1.0,
+              "normal": 18.33,
+              "protan": 18.45,
+              "deutan": 18.24,
+              "worst_white": 18.33,
+              "ok_aaa": true
+            },
+            "btn_disabled_cost": {
+              "fg": "rgb(255, 207, 63)",
+              "bg": "rgba(0, 0, 0, 0.72)",
+              "bg_alpha": 0.72,
+              "normal": 13.72,
+              "protan": 12.65,
+              "deutan": 14.38,
+              "worst_white": 6.26,
+              "ok_aaa": true
+            },
+            "sel_title": {
+              "fg": "rgb(238, 248, 255)",
+              "bg": "rgb(6, 14, 25)",
+              "bg_alpha": 1.0,
+              "normal": 17.98,
+              "protan": 18.03,
+              "deutan": 17.95,
+              "worst_white": 17.98,
+              "ok_aaa": true
+            },
+            "sel_role": {
+              "fg": "rgb(126, 216, 255)",
+              "bg": "rgb(6, 14, 25)",
+              "bg_alpha": 1.0,
+              "normal": 12.13,
+              "protan": 13.05,
+              "deutan": 11.51,
+              "worst_white": 12.13,
+              "ok_aaa": true
+            },
+            "sel_stats": {
+              "fg": "rgb(238, 248, 255)",
+              "bg": "rgb(6, 14, 25)",
+              "bg_alpha": 1.0,
+              "normal": 17.98,
+              "protan": 18.03,
+              "deutan": 17.95,
+              "worst_white": 17.98,
+              "ok_aaa": true
+            },
+            "sel_hotkeys": {
+              "fg": "rgb(182, 210, 230)",
+              "bg": "rgb(6, 14, 25)",
+              "bg_alpha": 1.0,
+              "normal": 12.31,
+              "protan": 12.62,
+              "deutan": 12.11,
+              "worst_white": 12.31,
+              "ok_aaa": true
+            }
+          }
+        },
+        "reptilian": {
+          "vw": 1920,
+          "vh": 1080,
+          "btnCount": 15,
+          "btnSize": [
+            63.7,
+            63.7
+          ],
+          "blankIcons": [],
+          "truncCount": 0,
+          "trunc": [],
+          "overflow": [],
+          "overlaps": [],
+          "rects": {
+            "topbar": {
+              "x": 10,
+              "y": 8,
+              "w": 1900,
+              "h": 0
+            },
+            "mmPanel": {
+              "x": 10,
+              "y": 837,
+              "w": 218,
+              "h": 233
+            },
+            "selPanel": {
+              "x": 226,
+              "y": 834,
+              "w": 660,
+              "h": 236
+            },
+            "sidebar": {
+              "x": 1472,
+              "y": 695.3,
+              "w": 438,
+              "h": 374.7
+            }
+          },
+          "pairs": {
+            "res_credits": [
+              "rgb(255, 246, 204)",
+              "rgb(9, 14, 7)"
+            ],
+            "res_power": [
+              "rgb(120, 247, 106)",
+              "rgb(9, 14, 7)"
+            ],
+            "age_name": [
+              "rgb(216, 255, 82)",
+              "rgb(9, 14, 7)"
+            ],
+            "clock": [
+              "rgb(233, 242, 248)",
+              "rgb(9, 14, 7)"
+            ],
+            "race_name": [
+              "rgb(242, 249, 232)",
+              "rgb(9, 14, 7)"
+            ],
+            "sidebar_hdr": [
+              "rgb(216, 255, 82)",
+              "rgb(9, 14, 7)"
+            ],
+            "btn_enabled_name": [
+              "rgb(242, 249, 232)",
+              "rgb(7, 11, 16)"
+            ],
+            "btn_enabled_cost": [
+              "rgb(255, 207, 63)",
+              "rgba(0, 0, 0, 0.72)"
+            ],
+            "btn_disabled_name": [
+              "rgb(242, 249, 232)",
+              "rgb(7, 11, 16)"
+            ],
+            "btn_disabled_cost": [
+              "rgb(255, 207, 63)",
+              "rgba(0, 0, 0, 0.72)"
+            ],
+            "sel_title": [
+              "rgb(242, 249, 232)",
+              "rgb(9, 14, 7)"
+            ],
+            "sel_role": [
+              "rgb(216, 255, 82)",
+              "rgb(9, 14, 7)"
+            ],
+            "sel_stats": [
+              "rgb(242, 249, 232)",
+              "rgb(9, 14, 7)"
+            ],
+            "sel_hotkeys": [
+              "rgb(189, 210, 166)",
+              "rgb(9, 14, 7)"
+            ],
+            "toast_err": [
+              "rgb(255, 215, 106)",
+              "rgba(40, 30, 8, 0.92)"
+            ]
+          },
+          "contrast": {
+            "res_credits": {
+              "fg": "rgb(255, 246, 204)",
+              "bg": "rgb(9, 14, 7)",
+              "bg_alpha": 1.0,
+              "normal": 17.92,
+              "protan": 17.56,
+              "deutan": 18.04,
+              "worst_white": 17.92,
+              "ok_aaa": true
+            },
+            "res_power": {
+              "fg": "rgb(120, 247, 106)",
+              "bg": "rgb(9, 14, 7)",
+              "bg_alpha": 1.0,
+              "normal": 14.21,
+              "protan": 15.09,
+              "deutan": 13.58,
+              "worst_white": 14.21,
+              "ok_aaa": true
+            },
+            "age_name": {
+              "fg": "rgb(216, 255, 82)",
+              "bg": "rgb(9, 14, 7)",
+              "bg_alpha": 1.0,
+              "normal": 17.03,
+              "protan": 16.49,
+              "deutan": 16.59,
+              "worst_white": 17.03,
+              "ok_aaa": true
+            },
+            "clock": {
+              "fg": "rgb(233, 242, 248)",
+              "bg": "rgb(9, 14, 7)",
+              "bg_alpha": 1.0,
+              "normal": 17.19,
+              "protan": 17.32,
+              "deutan": 17.11,
+              "worst_white": 17.19,
+              "ok_aaa": true
+            },
+            "race_name": {
+              "fg": "rgb(242, 249, 232)",
+              "bg": "rgb(9, 14, 7)",
+              "bg_alpha": 1.0,
+              "normal": 18.09,
+              "protan": 18.09,
+              "deutan": 18.08,
+              "worst_white": 18.09,
+              "ok_aaa": true
+            },
+            "sidebar_hdr": {
+              "fg": "rgb(216, 255, 82)",
+              "bg": "rgb(9, 14, 7)",
+              "bg_alpha": 1.0,
+              "normal": 17.03,
+              "protan": 16.49,
+              "deutan": 16.59,
+              "worst_white": 17.03,
+              "ok_aaa": true
+            },
+            "btn_enabled_name": {
+              "fg": "rgb(242, 249, 232)",
+              "bg": "rgb(7, 11, 16)",
+              "bg_alpha": 1.0,
+              "normal": 18.31,
+              "protan": 18.28,
+              "deutan": 18.32,
+              "worst_white": 18.31,
+              "ok_aaa": true
+            },
+            "btn_enabled_cost": {
+              "fg": "rgb(255, 207, 63)",
+              "bg": "rgba(0, 0, 0, 0.72)",
+              "bg_alpha": 0.72,
+              "normal": 13.72,
+              "protan": 12.65,
+              "deutan": 14.38,
+              "worst_white": 6.26,
+              "ok_aaa": true
+            },
+            "btn_disabled_name": {
+              "fg": "rgb(242, 249, 232)",
+              "bg": "rgb(7, 11, 16)",
+              "bg_alpha": 1.0,
+              "normal": 18.31,
+              "protan": 18.28,
+              "deutan": 18.32,
+              "worst_white": 18.31,
+              "ok_aaa": true
+            },
+            "btn_disabled_cost": {
+              "fg": "rgb(255, 207, 63)",
+              "bg": "rgba(0, 0, 0, 0.72)",
+              "bg_alpha": 0.72,
+              "normal": 13.72,
+              "protan": 12.65,
+              "deutan": 14.38,
+              "worst_white": 6.26,
+              "ok_aaa": true
+            },
+            "sel_title": {
+              "fg": "rgb(242, 249, 232)",
+              "bg": "rgb(9, 14, 7)",
+              "bg_alpha": 1.0,
+              "normal": 18.09,
+              "protan": 18.09,
+              "deutan": 18.08,
+              "worst_white": 18.09,
+              "ok_aaa": true
+            },
+            "sel_role": {
+              "fg": "rgb(216, 255, 82)",
+              "bg": "rgb(9, 14, 7)",
+              "bg_alpha": 1.0,
+              "normal": 17.03,
+              "protan": 16.49,
+              "deutan": 16.59,
+              "worst_white": 17.03,
+              "ok_aaa": true
+            },
+            "sel_stats": {
+              "fg": "rgb(242, 249, 232)",
+              "bg": "rgb(9, 14, 7)",
+              "bg_alpha": 1.0,
+              "normal": 18.09,
+              "protan": 18.09,
+              "deutan": 18.08,
+              "worst_white": 18.09,
+              "ok_aaa": true
+            },
+            "sel_hotkeys": {
+              "fg": "rgb(189, 210, 166)",
+              "bg": "rgb(9, 14, 7)",
+              "bg_alpha": 1.0,
+              "normal": 12.0,
+              "protan": 12.08,
+              "deutan": 11.94,
+              "worst_white": 12.0,
+              "ok_aaa": true
+            }
+          }
+        },
+        "nordic": {
+          "vw": 1920,
+          "vh": 1080,
+          "btnCount": 15,
+          "btnSize": [
+            64,
+            64
+          ],
+          "blankIcons": [],
+          "truncCount": 0,
+          "trunc": [],
+          "overflow": [],
+          "overlaps": [],
+          "rects": {
+            "topbar": {
+              "x": 10,
+              "y": 8,
+              "w": 1900,
+              "h": 0
+            },
+            "mmPanel": {
+              "x": 10,
+              "y": 839,
+              "w": 216,
+              "h": 231
+            },
+            "selPanel": {
+              "x": 226,
+              "y": 834,
+              "w": 660,
+              "h": 236
+            },
+            "sidebar": {
+              "x": 1472,
+              "y": 696,
+              "w": 438,
+              "h": 374
+            }
+          },
+          "pairs": {
+            "res_credits": [
+              "rgb(255, 246, 204)",
+              "rgb(12, 15, 20)"
+            ],
+            "res_power": [
+              "rgb(114, 235, 152)",
+              "rgb(12, 15, 20)"
+            ],
+            "age_name": [
+              "rgb(244, 236, 224)",
+              "rgb(12, 15, 20)"
+            ],
+            "clock": [
+              "rgb(233, 242, 248)",
+              "rgb(12, 15, 20)"
+            ],
+            "race_name": [
+              "rgb(247, 244, 238)",
+              "rgb(12, 15, 20)"
+            ],
+            "sidebar_hdr": [
+              "rgb(244, 236, 224)",
+              "rgb(12, 15, 20)"
+            ],
+            "btn_enabled_name": [
+              "rgb(247, 244, 238)",
+              "rgb(7, 11, 16)"
+            ],
+            "btn_enabled_cost": [
+              "rgb(255, 207, 63)",
+              "rgba(0, 0, 0, 0.72)"
+            ],
+            "btn_disabled_name": [
+              "rgb(247, 244, 238)",
+              "rgb(7, 11, 16)"
+            ],
+            "btn_disabled_cost": [
+              "rgb(255, 207, 63)",
+              "rgba(0, 0, 0, 0.72)"
+            ],
+            "sel_title": [
+              "rgb(247, 244, 238)",
+              "rgb(12, 15, 20)"
+            ],
+            "sel_role": [
+              "rgb(244, 236, 224)",
+              "rgb(12, 15, 20)"
+            ],
+            "sel_stats": [
+              "rgb(247, 244, 238)",
+              "rgb(12, 15, 20)"
+            ],
+            "sel_hotkeys": [
+              "rgb(200, 196, 188)",
+              "rgb(12, 15, 20)"
+            ],
+            "toast_err": [
+              "rgb(255, 215, 106)",
+              "rgba(40, 30, 8, 0.92)"
+            ]
+          },
+          "contrast": {
+            "res_credits": {
+              "fg": "rgb(255, 246, 204)",
+              "bg": "rgb(12, 15, 20)",
+              "bg_alpha": 1.0,
+              "normal": 17.65,
+              "protan": 17.27,
+              "deutan": 17.78,
+              "worst_white": 17.65,
+              "ok_aaa": true
+            },
+            "res_power": {
+              "fg": "rgb(114, 235, 152)",
+              "bg": "rgb(12, 15, 20)",
+              "bg_alpha": 1.0,
+              "normal": 12.84,
+              "protan": 13.7,
+              "deutan": 12.24,
+              "worst_white": 12.84,
+              "ok_aaa": true
+            },
+            "age_name": {
+              "fg": "rgb(244, 236, 224)",
+              "bg": "rgb(12, 15, 20)",
+              "bg_alpha": 1.0,
+              "normal": 16.38,
+              "protan": 16.16,
+              "deutan": 16.52,
+              "worst_white": 16.38,
+              "ok_aaa": true
+            },
+            "clock": {
+              "fg": "rgb(233, 242, 248)",
+              "bg": "rgb(12, 15, 20)",
+              "bg_alpha": 1.0,
+              "normal": 16.93,
+              "protan": 17.03,
+              "deutan": 16.86,
+              "worst_white": 16.93,
+              "ok_aaa": true
+            },
+            "race_name": {
+              "fg": "rgb(247, 244, 238)",
+              "bg": "rgb(12, 15, 20)",
+              "bg_alpha": 1.0,
+              "normal": 17.49,
+              "protan": 17.35,
+              "deutan": 17.57,
+              "worst_white": 17.49,
+              "ok_aaa": true
+            },
+            "sidebar_hdr": {
+              "fg": "rgb(244, 236, 224)",
+              "bg": "rgb(12, 15, 20)",
+              "bg_alpha": 1.0,
+              "normal": 16.38,
+              "protan": 16.16,
+              "deutan": 16.52,
+              "worst_white": 16.38,
+              "ok_aaa": true
+            },
+            "btn_enabled_name": {
+              "fg": "rgb(247, 244, 238)",
+              "bg": "rgb(7, 11, 16)",
+              "bg_alpha": 1.0,
+              "normal": 17.97,
+              "protan": 17.84,
+              "deutan": 18.06,
+              "worst_white": 17.97,
+              "ok_aaa": true
+            },
+            "btn_enabled_cost": {
+              "fg": "rgb(255, 207, 63)",
+              "bg": "rgba(0, 0, 0, 0.72)",
+              "bg_alpha": 0.72,
+              "normal": 13.72,
+              "protan": 12.65,
+              "deutan": 14.38,
+              "worst_white": 6.26,
+              "ok_aaa": true
+            },
+            "btn_disabled_name": {
+              "fg": "rgb(247, 244, 238)",
+              "bg": "rgb(7, 11, 16)",
+              "bg_alpha": 1.0,
+              "normal": 17.97,
+              "protan": 17.84,
+              "deutan": 18.06,
+              "worst_white": 17.97,
+              "ok_aaa": true
+            },
+            "btn_disabled_cost": {
+              "fg": "rgb(255, 207, 63)",
+              "bg": "rgba(0, 0, 0, 0.72)",
+              "bg_alpha": 0.72,
+              "normal": 13.72,
+              "protan": 12.65,
+              "deutan": 14.38,
+              "worst_white": 6.26,
+              "ok_aaa": true
+            },
+            "sel_title": {
+              "fg": "rgb(247, 244, 238)",
+              "bg": "rgb(12, 15, 20)",
+              "bg_alpha": 1.0,
+              "normal": 17.49,
+              "protan": 17.35,
+              "deutan": 17.57,
+              "worst_white": 17.49,
+              "ok_aaa": true
+            },
+            "sel_role": {
+              "fg": "rgb(244, 236, 224)",
+              "bg": "rgb(12, 15, 20)",
+              "bg_alpha": 1.0,
+              "normal": 16.38,
+              "protan": 16.16,
+              "deutan": 16.52,
+              "worst_white": 16.38,
+              "ok_aaa": true
+            },
+            "sel_stats": {
+              "fg": "rgb(247, 244, 238)",
+              "bg": "rgb(12, 15, 20)",
+              "bg_alpha": 1.0,
+              "normal": 17.49,
+              "protan": 17.35,
+              "deutan": 17.57,
+              "worst_white": 17.49,
+              "ok_aaa": true
+            },
+            "sel_hotkeys": {
+              "fg": "rgb(200, 196, 188)",
+              "bg": "rgb(12, 15, 20)",
+              "bg_alpha": 1.0,
+              "normal": 11.04,
+              "protan": 10.93,
+              "deutan": 11.11,
+              "worst_white": 11.04,
+              "ok_aaa": true
+            }
+          }
+        },
+        "mantis": {
+          "vw": 1920,
+          "vh": 1080,
+          "btnCount": 16,
+          "btnSize": [
+            64,
+            64
+          ],
+          "blankIcons": [],
+          "truncCount": 6,
+          "trunc": [
+            "Barracks",
+            "Claw-Spine Launcher",
+            "Rifleman",
+            "Rocketeer",
+            "Harvester",
+            "Swarmling"
+          ],
+          "overflow": [],
+          "overlaps": [],
+          "rects": {
+            "topbar": {
+              "x": 10,
+              "y": 8,
+              "w": 1900,
+              "h": 0
+            },
+            "mmPanel": {
+              "x": 10,
+              "y": 839,
+              "w": 216,
+              "h": 231
+            },
+            "selPanel": {
+              "x": 226,
+              "y": 834,
+              "w": 660,
+              "h": 236
+            },
+            "sidebar": {
+              "x": 1472,
+              "y": 696,
+              "w": 438,
+              "h": 374
+            }
+          },
+          "pairs": {
+            "res_credits": [
+              "rgb(255, 246, 204)",
+              "rgb(18, 11, 6)"
+            ],
+            "res_power": [
+              "rgb(120, 240, 152)",
+              "rgb(18, 11, 6)"
+            ],
+            "age_name": [
+              "rgb(255, 192, 128)",
+              "rgb(18, 11, 6)"
+            ],
+            "clock": [
+              "rgb(233, 242, 248)",
+              "rgb(18, 11, 6)"
+            ],
+            "race_name": [
+              "rgb(255, 243, 228)",
+              "rgb(18, 11, 6)"
+            ],
+            "sidebar_hdr": [
+              "rgb(255, 192, 128)",
+              "rgb(18, 11, 6)"
+            ],
+            "btn_enabled_name": [
+              "rgb(255, 154, 60)",
+              "rgba(0, 0, 0, 0.95)"
+            ],
+            "btn_enabled_cost": [
+              "rgb(255, 154, 60)",
+              "rgba(0, 0, 0, 0.95)"
+            ],
+            "btn_disabled_name": [
+              "rgb(255, 200, 144)",
+              "rgba(0, 0, 0, 0.95)"
+            ],
+            "btn_disabled_cost": [
+              "rgb(255, 200, 144)",
+              "rgba(0, 0, 0, 0.95)"
+            ],
+            "sel_title": [
+              "rgb(255, 243, 228)",
+              "rgb(18, 11, 6)"
+            ],
+            "sel_role": [
+              "rgb(255, 192, 128)",
+              "rgb(18, 11, 6)"
+            ],
+            "sel_stats": [
+              "rgb(255, 243, 228)",
+              "rgb(18, 11, 6)"
+            ],
+            "sel_hotkeys": [
+              "rgb(230, 198, 166)",
+              "rgb(18, 11, 6)"
+            ],
+            "toast_err": [
+              "rgb(255, 215, 106)",
+              "rgba(40, 30, 8, 0.92)"
+            ]
+          },
+          "contrast": {
+            "res_credits": {
+              "fg": "rgb(255, 246, 204)",
+              "bg": "rgb(18, 11, 6)",
+              "bg_alpha": 1.0,
+              "normal": 17.94,
+              "protan": 17.71,
+              "deutan": 17.98,
+              "worst_white": 17.94,
+              "ok_aaa": true
+            },
+            "res_power": {
+              "fg": "rgb(120, 240, 152)",
+              "bg": "rgb(18, 11, 6)",
+              "bg_alpha": 1.0,
+              "normal": 13.67,
+              "protan": 14.69,
+              "deutan": 12.97,
+              "worst_white": 13.67,
+              "ok_aaa": true
+            },
+            "age_name": {
+              "fg": "rgb(255, 192, 128)",
+              "bg": "rgb(18, 11, 6)",
+              "bg_alpha": 1.0,
+              "normal": 12.18,
+              "protan": 11.19,
+              "deutan": 12.8,
+              "worst_white": 12.18,
+              "ok_aaa": true
+            },
+            "clock": {
+              "fg": "rgb(233, 242, 248)",
+              "bg": "rgb(18, 11, 6)",
+              "bg_alpha": 1.0,
+              "normal": 17.21,
+              "protan": 17.47,
+              "deutan": 17.04,
+              "worst_white": 17.21,
+              "ok_aaa": true
+            },
+            "race_name": {
+              "fg": "rgb(255, 243, 228)",
+              "bg": "rgb(18, 11, 6)",
+              "bg_alpha": 1.0,
+              "normal": 17.83,
+              "protan": 17.68,
+              "deutan": 17.93,
+              "worst_white": 17.83,
+              "ok_aaa": true
+            },
+            "sidebar_hdr": {
+              "fg": "rgb(255, 192, 128)",
+              "bg": "rgb(18, 11, 6)",
+              "bg_alpha": 1.0,
+              "normal": 12.18,
+              "protan": 11.19,
+              "deutan": 12.8,
+              "worst_white": 12.18,
+              "ok_aaa": true
+            },
+            "btn_enabled_name": {
+              "fg": "rgb(255, 154, 60)",
+              "bg": "rgba(0, 0, 0, 0.95)",
+              "bg_alpha": 0.95,
+              "normal": 9.87,
+              "protan": 8.37,
+              "deutan": 10.84,
+              "worst_white": 9.21,
+              "ok_aaa": true
+            },
+            "btn_enabled_cost": {
+              "fg": "rgb(255, 154, 60)",
+              "bg": "rgba(0, 0, 0, 0.95)",
+              "bg_alpha": 0.95,
+              "normal": 9.87,
+              "protan": 8.37,
+              "deutan": 10.84,
+              "worst_white": 9.21,
+              "ok_aaa": true
+            },
+            "btn_disabled_name": {
+              "fg": "rgb(255, 200, 144)",
+              "bg": "rgba(0, 0, 0, 0.95)",
+              "bg_alpha": 0.95,
+              "normal": 13.82,
+              "protan": 12.81,
+              "deutan": 14.47,
+              "worst_white": 12.9,
+              "ok_aaa": true
+            },
+            "btn_disabled_cost": {
+              "fg": "rgb(255, 200, 144)",
+              "bg": "rgba(0, 0, 0, 0.95)",
+              "bg_alpha": 0.95,
+              "normal": 13.82,
+              "protan": 12.81,
+              "deutan": 14.47,
+              "worst_white": 12.9,
+              "ok_aaa": true
+            },
+            "sel_title": {
+              "fg": "rgb(255, 243, 228)",
+              "bg": "rgb(18, 11, 6)",
+              "bg_alpha": 1.0,
+              "normal": 17.83,
+              "protan": 17.68,
+              "deutan": 17.93,
+              "worst_white": 17.83,
+              "ok_aaa": true
+            },
+            "sel_role": {
+              "fg": "rgb(255, 192, 128)",
+              "bg": "rgb(18, 11, 6)",
+              "bg_alpha": 1.0,
+              "normal": 12.18,
+              "protan": 11.19,
+              "deutan": 12.8,
+              "worst_white": 12.18,
+              "ok_aaa": true
+            },
+            "sel_stats": {
+              "fg": "rgb(255, 243, 228)",
+              "bg": "rgb(18, 11, 6)",
+              "bg_alpha": 1.0,
+              "normal": 17.83,
+              "protan": 17.68,
+              "deutan": 17.93,
+              "worst_white": 17.83,
+              "ok_aaa": true
+            },
+            "sel_hotkeys": {
+              "fg": "rgb(230, 198, 166)",
+              "bg": "rgb(18, 11, 6)",
+              "bg_alpha": 1.0,
+              "normal": 12.07,
+              "protan": 11.62,
+              "deutan": 12.36,
+              "worst_white": 12.07,
+              "ok_aaa": true
+            }
+          }
+        }
+      },
+      "console_errors": [],
+      "failed_reqs": [],
+      "ready": true
+    }
+  ],
+  "errors": [],
+  "failed_requests": [],
+  "contrast_failures": []
+}

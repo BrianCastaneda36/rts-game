@@ -1,0 +1,152 @@
+{
+  "root": "/workspace/scratch_ui_aaa",
+  "sizes": [
+    {
+      "size": "1920x1080",
+      "menus": {
+        "avian": {
+          "clipped": false,
+          "cardRect": {
+            "x": 1303,
+            "y": 188.1,
+            "w": 486,
+            "h": 703.8,
+            "bottom": 891.9,
+            "vh": 1080
+          },
+          "pairs": {
+            "picker_sel": [
+              "rgb(26, 20, 6)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_unsel": [
+              "rgb(207, 224, 255)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_lbl": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "picker_hint": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "cta_sp": [
+              "rgb(255, 255, 255)",
+              "rgba(0, 0, 0, 0)"
+            ]
+          }
+        },
+        "reptilian": {
+          "clipped": false,
+          "cardRect": {
+            "x": 1303,
+            "y": 197.5,
+            "w": 486,
+            "h": 684.9,
+            "bottom": 882.5,
+            "vh": 1080
+          },
+          "pairs": {
+            "picker_sel": [
+              "rgb(26, 20, 6)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_unsel": [
+              "rgb(207, 224, 255)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_lbl": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "picker_hint": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "cta_sp": [
+              "rgb(255, 255, 255)",
+              "rgba(0, 0, 0, 0)"
+            ]
+          }
+        },
+        "nordic": {
+          "clipped": false,
+          "cardRect": {
+            "x": 1303,
+            "y": 178.6,
+            "w": 486,
+            "h": 722.7,
+            "bottom": 901.4,
+            "vh": 1080
+          },
+          "pairs": {
+            "picker_sel": [
+              "rgb(26, 20, 6)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_unsel": [
+              "rgb(207, 224, 255)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_lbl": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "picker_hint": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "cta_sp": [
+              "rgb(255, 255, 255)",
+              "rgba(0, 0, 0, 0)"
+            ]
+          }
+        },
+        "mantis": {
+          "clipped": false,
+          "cardRect": {
+            "x": 1303,
+            "y": 188.1,
+            "w": 486,
+            "h": 703.8,
+            "bottom": 891.9,
+            "vh": 1080
+          },
+          "pairs": {
+            "picker_sel": [
+              "rgb(26, 20, 6)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_unsel": [
+              "rgb(207, 224, 255)",
+              "rgba(0, 0, 0, 0)"
+            ],
+            "picker_lbl": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "picker_hint": [
+              "rgb(223, 230, 238)",
+              "rgba(10, 14, 20, 0.82)"
+            ],
+            "cta_sp": [
+              "rgb(255, 255, 255)",
+              "rgba(0, 0, 0, 0)"
+            ]
+          }
+        }
+      },
+      "huds": {},
+      "console_errors": [
+        "Invalid or unexpected token",
+        "TIMEOUT waiting for match start"
+      ],
+      "failed_reqs": [],
+      "ready": false
+    }
+  ],
+  "errors": [],
+  "failed_requests": [],
+  "contrast_failures": []
+}

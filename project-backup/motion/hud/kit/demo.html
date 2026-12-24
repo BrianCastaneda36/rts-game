@@ -1,0 +1,22 @@
+<!doctype html><html data-race="avian"><head><meta charset="utf-8"><link rel="stylesheet" href="hud-motion.css">
+<style>body{background:#0b1118;color:var(--ink);font-family:var(--font-hud);font-weight:600;margin:40px}
+.card{display:inline-grid;grid-template-columns:repeat(5,60px);gap:6px;padding:16px;border:1px solid var(--acc);position:relative}
+.hm-btn{width:60px;height:60px;background:#132030;border:1px solid var(--acc);position:relative}
+#minimap{position:relative;width:200px;height:200px;background:#122;display:inline-block;margin-left:40px}
+.plate{width:120px;margin:20px 0}</style></head><body>
+<div id="hud"><div data-hm-boot data-hm-from="top" class="hm-frame" style="padding:10px;border:1px solid var(--acc);position:relative;overflow:hidden;width:300px">CREDITS <b id="cr">12,450</b><i class="hm-sheen"></i></div></div>
+<div class="card" id="cmd"></div><div id="minimap"></div>
+<div class="hm-plate plate" id="hp"><div class="hm-ghost"></div><div class="hm-fill" style="transform:scaleX(.9)"></div></div>
+<svg width="200" height="80"><ellipse id="ring" cx="100" cy="40" rx="80" ry="30" fill="none" stroke="var(--acc)" stroke-width="3"/></svg>
+<script src="hud-motion.js"></script>
+<script>
+const cmd=document.getElementById('cmd'); for(let i=0;i<15;i++){const b=document.createElement('button');b.className='hm-btn';cmd.appendChild(b);}
+const H=HudMotion;
+H.hudBoot(document.getElementById('hud'));
+setTimeout(()=>H.slideUpCommandCard(cmd),400);
+setTimeout(()=>H.countUp(document.getElementById('cr'),12450,12700),900);
+setTimeout(()=>H.pingMinimap(100,100,document.getElementById('minimap')),900);
+setTimeout(()=>H.ghostDrain(document.getElementById('hp'),.9,.55),900);
+setTimeout(()=>H.selectRing(document.getElementById('ring')),900);
+setTimeout(()=>H.ageBanner('INTERSTELLAR AGE','avian',{sub:'Orbital Spire unlocked'}),1000);
+</script></body></html>

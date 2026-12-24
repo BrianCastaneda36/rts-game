@@ -1,0 +1,18 @@
+diff --git a/index.html b/index.html
+index 64dcc34..0fe34b1 100644
+--- a/index.html
++++ b/index.html
+@@ -98,3 +98,3 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
+ (function () {
+-  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css'];
++  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css', 'css/starfall_overlay.css'];
+   for (var i = 0; i < hrefs.length; i++) {
+diff --git a/sw.js b/sw.js
+index c1706e4..8e12476 100644
+--- a/sw.js
++++ b/sw.js
+@@ -13,3 +13,3 @@ const CACHE = 'starfall-v39';
+ const ASSETS = 'irondom-assets-v1'; // bump when any assets/ file changes in place
+-const SHELL = ['./', './index.html', './style.css', './css/hud.css', './css/hud-motion.css', './css/menu.css', './manifest.json', './icons/starfall-32.png', './icons/starfall-192.png', './icons/starfall-512.png',
++const SHELL = ['./', './index.html', './style.css', './css/hud.css', './css/hud-motion.css', './css/menu.css', './css/starfall_overlay.css', './manifest.json', './icons/starfall-32.png', './icons/starfall-192.png', './icons/starfall-512.png',
+   './assets/fonts/Rajdhani-SemiBold.woff2', './assets/fonts/Rajdhani-Bold.woff2', './assets/fonts/Orbitron-VariableFont_wght.woff2', './assets/fonts/Exo2-VariableFont_wght.woff2', './assets/sfx/manifest.json',

@@ -1,0 +1,4 @@
+avian errs [{'t': 98296, 'kind': 'warm', 'msg': 'staged warm-up still running after 6 s; drawing anyway'}] console [] sig same True
+reptilian errs [{'t': 109788, 'kind': 'warm', 'msg': 'staged warm-up still running after 6 s; drawing anyway'}] console [] sig same True
+nordic errs [{'t': 144729, 'kind': 'warm', 'msg': 'staged warm-up still running after 6 s; drawing anyway'}] console [] sig same True
+mantis errs [] console [] sig same True

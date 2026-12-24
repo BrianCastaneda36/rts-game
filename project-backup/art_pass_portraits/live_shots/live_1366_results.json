@@ -1,0 +1,407 @@
+{
+ "mantis": {
+  "buttons": [
+   {
+    "t": "lm_colony",
+    "src": "http://127.0.0.1:8841/assets/ui/icons/L2_colony_dome_hub.png?v=ap1",
+    "ok": 128
+   },
+   {
+    "t": "lm_interstellar",
+    "src": "http://127.0.0.1:8841/assets/ui/icons/L3_interstellar_orbital_spire.png?v=ap1",
+    "ok": 128
+   },
+   {
+    "t": "lm_dominion",
+    "src": "http://127.0.0.1:8841/assets/ui/icons/L4_galactic_dominion_wonder_citadel.png?v=ap1",
+    "ok": 128
+   },
+   {
+    "t": "wonder",
+    "src": "http://127.0.0.1:8841/assets/ui/icons/L4_galactic_dominion_wonder_citadel.png?v=ap1",
+    "ok": 128
+   },
+   {
+    "t": "power",
+    "src": null,
+    "ok": 0
+   },
+   {
+    "t": "refinery",
+    "src": null,
+    "ok": 0
+   },
+   {
+    "t": "barracks",
+    "src": null,
+    "ok": 0
+   },
+   {
+    "t": "factory",
+    "src": null,
+    "ok": 0
+   },
+   {
+    "t": "vault",
+    "src": null,
+    "ok": 0
+   },
+   {
+    "t": "turret",
+    "src": "http://127.0.0.1:8841/assets/ui/icons/11_mantis_turret_v2.png?v=ap1",
+    "ok": 128
+   },
+   {
+    "t": "aaturret",
+    "src": "http://127.0.0.1:8841/assets/ui/icons/21_mantis_aa_turret.png?v=ap1",
+    "ok": 128
+   },
+   {
+    "t": "wall",
+    "src": "http://127.0.0.1:8841/assets/ui/icons/12_mantis_wall.png?v=ap1",
+    "ok": 128
+   },
+   {
+    "t": "gate",
+    "src": "http://127.0.0.1:8841/assets/ui/icons/11b_mantis_gate.png?v=ap1",
+    "ok": 128
+   },
+   {
+    "t": "rifle",
+    "src": null,
+    "ok": 0
+   },
+   {
+    "t": "rocket",
+    "src": null,
+    "ok": 0
+   },
+   {
+    "t": "tank",
+    "src": null,
+    "ok": 0
+   },
+   {
+    "t": "harvester",
+    "src": null,
+    "ok": 0
+   },
+   {
+    "t": "swarmling",
+    "src": "http://127.0.0.1:8841/assets/ui/icons/16_mantis_swarmling.png?v=ap1",
+    "ok": 128
+   },
+   {
+    "t": "queen",
+    "src": "http://127.0.0.1:8841/assets/ui/icons/17_mantis_hive_queen.png?v=ap1",
+    "ok": 128
+   }
+  ],
+  "me": 0,
+  "sel": {
+   "wall": {
+    "h2": "Chitin Wall",
+    "img": "http://127.0.0.1:8841/assets/ui/portraits/12_mantis_wall.png?v=ap1",
+    "enemy": false,
+    "mu": []
+   },
+   "gate": {
+    "h2": "Chitin Gate",
+    "img": "http://127.0.0.1:8841/assets/ui/portraits/11b_mantis_gate.png?v=ap1",
+    "enemy": false,
+    "mu": []
+   },
+   "aaturret": {
+    "h2": "Spine Array",
+    "img": "http://127.0.0.1:8841/assets/ui/portraits/21_mantis_aa_turret.png?v=ap1",
+    "enemy": false,
+    "mu": []
+   },
+   "turret": {
+    "h2": "Claw-Spine Launcher",
+    "img": "http://127.0.0.1:8841/assets/ui/portraits/11_mantis_turret_v2.png?v=ap1",
+    "enemy": false,
+    "mu": []
+   },
+   "swarmling": {
+    "h2": "Swarmling",
+    "img": "http://127.0.0.1:8841/assets/ui/portraits/16_mantis_swarmling.png?v=ap1",
+    "enemy": false,
+    "mu": []
+   },
+   "queen": {
+    "h2": "Hive Queen",
+    "img": "http://127.0.0.1:8841/assets/ui/portraits/17_mantis_hive_queen.png?v=ap1",
+    "enemy": false,
+    "mu": []
+   }
+  },
+  "multi": {
+   "h2": "6 selected",
+   "img": null,
+   "enemy": false,
+   "mu": [
+    "http://127.0.0.1:8841/assets/ui/portraits/12_mantis_wall.png?v=ap1",
+    "http://127.0.0.1:8841/assets/ui/portraits/11b_mantis_gate.png?v=ap1",
+    "http://127.0.0.1:8841/assets/ui/portraits/21_mantis_aa_turret.png?v=ap1",
+    "http://127.0.0.1:8841/assets/ui/portraits/11_mantis_turret_v2.png?v=ap1",
+    "http://127.0.0.1:8841/assets/ui/portraits/16_mantis_swarmling.png?v=ap1",
+    "http://127.0.0.1:8841/assets/ui/portraits/17_mantis_hive_queen.png?v=ap1"
+   ]
+  },
+  "enemy_spawn": {
+   "me": 0,
+   "out": [
+    [
+     "shifter",
+     21,
+     1
+    ],
+    [
+     "orb",
+     22,
+     1
+    ],
+    [
+     "berserker",
+     23,
+     1
+    ],
+    [
+     "swarmling",
+     24,
+     1
+    ],
+    [
+     "queen",
+     25,
+     1
+    ],
+    [
+     "wall",
+     26,
+     1
+    ],
+    [
+     "gate",
+     27,
+     1
+    ],
+    [
+     "aaturret",
+     28,
+     1
+    ]
+   ]
+  },
+  "enemy": {
+   "shifter": {
+    "h2": "6 selected",
+    "img": null,
+    "enemy": false,
+    "mu": [
+     "http://127.0.0.1:8841/assets/ui/portraits/12_mantis_wall.png?v=ap1",
+     "http://127.0.0.1:8841/assets/ui/portraits/11b_mantis_gate.png?v=ap1",
+     "http://127.0.0.1:8841/assets/ui/portraits/21_mantis_aa_turret.png?v=ap1",
+     "http://127.0.0.1:8841/assets/ui/portraits/11_mantis_turret_v2.png?v=ap1",
+     "http://127.0.0.1:8841/assets/ui/portraits/16_mantis_swarmling.png?v=ap1",
+     "http://127.0.0.1:8841/assets/ui/portraits/17_mantis_hive_queen.png?v=ap1"
+    ],
+    "disguised": null
+   },
+   "orb": {
+    "h2": "Orb Glider",
+    "img": null,
+    "enemy": true,
+    "mu": [],
+    "disguised": null
+   },
+   "berserker": {
+    "h2": "Berserker",
+    "img": null,
+    "enemy": true,
+    "mu": [],
+    "disguised": null
+   },
+   "swarmling": {
+    "h2": "Swarmling",
+    "img": null,
+    "enemy": true,
+    "mu": [],
+    "disguised": null
+   },
+   "queen": {
+    "h2": "Hive Queen",
+    "img": null,
+    "enemy": true,
+    "mu": [],
+    "disguised": null
+   },
+   "wall": {
+    "h2": "Chitin Wall",
+    "img": "http://127.0.0.1:8841/assets/ui/portraits/12_mantis_wall.png?v=ap1",
+    "enemy": false,
+    "mu": [],
+    "disguised": null
+   },
+   "gate": {
+    "h2": "Chitin Gate",
+    "img": "http://127.0.0.1:8841/assets/ui/portraits/11b_mantis_gate.png?v=ap1",
+    "enemy": false,
+    "mu": [],
+    "disguised": null
+   },
+   "aaturret": {
+    "h2": "Spine Array",
+    "img": "http://127.0.0.1:8841/assets/ui/portraits/21_mantis_aa_turret.png?v=ap1",
+    "enemy": false,
+    "mu": [],
+    "disguised": null
+   }
+  },
+  "errs": [],
+  "console": [],
+  "reqs": [
+   [
+    200,
+    "assets/ui/emblems/mantis_64.png"
+   ],
+   [
+    200,
+    "assets/ui/emblems/mantis_white_32.png"
+   ],
+   [
+    200,
+    "assets/ui/icons/11_mantis_turret_v2.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/icons/11b_mantis_gate.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/icons/12_mantis_wall.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/icons/16_mantis_swarmling.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/icons/17_mantis_hive_queen.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/icons/21_mantis_aa_turret.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/icons/L2_colony_dome_hub.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/icons/L3_interstellar_orbital_spire.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/icons/L4_galactic_dominion_wonder_citadel.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/button_disabled_border.svg"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/button_normal_border.svg"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/command_card_border.svg"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/command_card_fill.svg"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/minimap_frame_border.svg"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/minimap_frame_fill.svg"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/panel_border.svg"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/panel_fill.svg"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/portrait_frame_border.svg"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/resource_bar_border.svg"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/resource_bar_fill.svg"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/tooltip_border.svg"
+   ],
+   [
+    200,
+    "assets/ui/kit/mantis/tooltip_fill.svg"
+   ],
+   [
+    200,
+    "assets/ui/menu/card_avian.webp"
+   ],
+   [
+    200,
+    "assets/ui/menu/card_mantis.webp"
+   ],
+   [
+    200,
+    "assets/ui/menu/card_nordic.webp"
+   ],
+   [
+    200,
+    "assets/ui/menu/card_reptilian.webp"
+   ],
+   [
+    200,
+    "assets/ui/menu/menu_background.webp"
+   ],
+   [
+    200,
+    "assets/ui/portraits/11_mantis_turret_v2.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/portraits/11b_mantis_gate.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/portraits/12_mantis_wall.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/portraits/16_mantis_swarmling.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/portraits/17_mantis_hive_queen.png?v=ap1"
+   ],
+   [
+    200,
+    "assets/ui/portraits/21_mantis_aa_turret.png?v=ap1"
+   ]
+  ]
+ }
+}

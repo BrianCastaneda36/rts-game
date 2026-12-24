@@ -1,0 +1,41 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>HUD Motion Preview 01 — Blue Avian</title>
+<link rel="stylesheet" href="kit/hud-motion.css">
+<style>
+@font-face{font-family:Orbitron;src:url(fonts/Orbitron-VariableFont_wght.ttf);font-weight:400 900}
+@font-face{font-family:Rajdhani;src:url(fonts/Rajdhani-SemiBold.ttf);font-weight:600}
+@font-face{font-family:Rajdhani;src:url(fonts/Rajdhani-Bold.ttf);font-weight:700}
+@font-face{font-family:'Exo 2';src:url(fonts/Exo2-VariableFont_wght.ttf);font-weight:100 900}
+html,body{margin:0;background:#000;overflow:hidden}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:#04070b;
+  --acc:#2fb8ff;--ink:#E9F2F8;--dim:#9FB0BF;--hp:#63E38A;--sh:#7FC7FF;--warn:#FFCF3F;--danger:#FF4D5E;--enemy:#c6ff00}
+.L{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none}
+.a{position:absolute}
+.t{position:absolute;white-space:nowrap;line-height:1;text-shadow:1px 1px 0 rgba(0,0,0,.67)}
+.raj{font-family:Rajdhani;font-weight:600}.rajb{font-family:Rajdhani;font-weight:700}
+.orb{font-family:Orbitron;font-weight:700}.exo{font-family:'Exo 2';font-weight:500}.exob{font-family:'Exo 2';font-weight:700}
+.fr{position:absolute}
+.fr>.l{position:absolute;inset:0;box-sizing:border-box;border-style:solid;border-color:transparent}
+.fr>.glow{mix-blend-mode:plus-lighter}
+.fr>.sheen{overflow:hidden;border:0}
+.fr>.sheen>i{position:absolute;top:-20%;bottom:-20%;width:38%;left:-40%;
+  background:linear-gradient(100deg,transparent 0%,rgba(150,220,255,0) 30%,rgba(190,235,255,.55) 50%,rgba(150,220,255,0) 70%,transparent 100%);mix-blend-mode:plus-lighter}
+.add{mix-blend-mode:plus-lighter}
+.bar{position:absolute;overflow:hidden;background:rgba(255,255,255,.11)}
+.bar>.g,.bar>.f{position:absolute;inset:0;transform-origin:0 50%}
+.bar>.g{background:#fff}
+.bar>.tk{position:absolute;inset:0}
+.btn{position:absolute;width:70px;height:70px}
+.btn .st{position:absolute;inset:0}
+.btn .ic{position:absolute;left:5px;top:5px;width:60px;height:60px}
+.btn svg.ic{left:13px;top:13px;width:44px;height:44px}
+.btn .cd{position:absolute;inset:6px;border-radius:6px}
+.vign{background:radial-gradient(ellipse at 50% 46%,transparent 55%,rgba(0,0,0,.38) 100%)}
+#cursor{position:absolute;left:0;top:0;width:30px;height:30px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.7))}
+.spark{position:absolute;width:14px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,0),#e8fbff 60%,#fff);transform-origin:0 50%}
+</style></head>
+<body><div id="stage"></div>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/CustomEase.min.js"></script>
+<script src="scene.js"></script>
+</body></html>

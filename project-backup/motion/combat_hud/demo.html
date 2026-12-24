@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en" data-race="avian">
+<head>
+<meta charset="utf-8">
+<title>STARFALL — Direct Control Combat HUD (Phase 2 prototype)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="combat-hud.css">
+<style>
+  html,body{margin:0;height:100%;background:#05080c;overflow:hidden;font-family:'Rajdhani',sans-serif}
+  #stage{position:fixed;inset:-40px;will-change:transform}
+  #world{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #grade{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(0,0,0,.45) 100%)}
+  #panel{position:fixed;left:26px;top:50%;transform:translateY(-50%);z-index:60;width:196px;padding:10px 12px;
+    background:rgba(4,10,16,.78);border:1px solid rgba(234,243,250,.14);color:#cfdbe6;font:600 12px/1.5 'Rajdhani',sans-serif;letter-spacing:.08em}
+  #panel h3{margin:0 0 6px;font:700 11px/1 'Orbitron',sans-serif;letter-spacing:.22em;color:#2fb8ff}
+  #panel div b{display:inline-block;min-width:44px;color:#fff}
+  #panel .sep{height:1px;background:rgba(234,243,250,.12);margin:6px 0}
+  #traumaBar{height:4px;background:rgba(255,255,255,.12);margin-top:4px}
+  #traumaBar i{display:block;height:100%;background:#FF8A2A;transform-origin:left;transform:scaleX(0)}
+  body.shot #panel{display:none}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="world"></canvas></div>
+<div id="grade"></div>
+<aside id="panel">
+  <h3>DEMO CONTROLS</h3>
+  <div><b>Click</b> fire</div>
+  <div><b>RMB</b> hold ADS</div>
+  <div><b>Shift</b> sprint (move bloom)</div>
+  <div><b>H / K / X</b> hit / crit / kill</div>
+  <div><b>D</b> damage from random dir</div>
+  <div><b>S</b> suppression burst</div>
+  <div><b>3</b> arm C4 charge</div>
+  <div><b>B</b> detonate</div>
+  <div><b>R</b> reload</div>
+  <div><b>1–4</b> race accent</div>
+  <div><b>V</b> enter / exit Direct</div>
+  <div><b>M</b> ground / space mode</div>
+  <div><b>C</b> 1st / 3rd view</div>
+  <div class="sep"></div>
+  <div>TRAUMA <span id="traumaVal">0.00</span></div>
+  <div id="traumaBar"><i></i></div>
+</aside>
+
+<script src="camera-feel.js"></script>
+<script src="combat-hud.js"></script>
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var shot = params.get('shot');
+  if (shot) document.body.classList.add('shot');
+
+  var hud = SFCombatHUD.mount(document.body, { race: params.get('race') || 'avian' });
+  var CF = SFCameraFeel;
+  var shake = new CF.TraumaShake({ decay: 1.4, frequency: 20 });
+  var fov = new CF.FovRig({ hip: 70, ads: 48 });
+  var recoil = new CF.Recoil();
+
+  /* ---------- placeholder battlefield backdrop (stand-in for the Three.js scene) ---------- */
+  var cv = document.getElementById('world'), ctx = cv.getContext('2d');
+  var W, H, DPR = Math.min(2, window.devicePixelRatio || 1);
+  function resize() {
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize); resize();
+
+  var rng = (function (s) { return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })(42);
+  var stars = []; for (var i = 0; i < 160; i++) stars.push([rng(), rng() * 0.45, rng() * 1.4 + 0.3]);
+  var rubble = []; for (var j = 0; j < 90; j++) rubble.push([rng(), rng(), rng() * 0.9 + 0.2, rng()]);
+  var tracers = [], smoke = [], muzzle = 0, flashWorld = 0, t0 = performance.now();
+
+  function building(x, base, w, h, tone, lit) {
+    ctx.fillStyle = tone; ctx.fillRect(x, base - h, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(x, base - h, 3, h);
+    for (var yy = base - h + 10; yy < base - 12; yy += 16)
+      for (var xx = x + 8; xx < x + w - 8; xx += 14) {
+        var r = Math.sin(xx * 12.9898 + yy * 78.233) * 43758.5453; r -= Math.floor(r);
+        ctx.fillStyle = r > 0.72 ? lit : 'rgba(0,0,0,0.35)';
+        ctx.fillRect(xx, yy, 6, 8);
+      }
+  }
+
+  function drawSpace(time) {
+    var bg = ctx.createRadialGradient(W * 0.5, H * 0.5, 50, W * 0.5, H * 0.5, W * 0.75);
+    bg.addColorStop(0, '#0b1230'); bg.addColorStop(0.5, '#070a1c'); bg.addColorStop(1, '#02030a');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    // nebula
+    [[0.22, 0.35, '#5a2a8a', 380], [0.8, 0.7, '#1e4f7a', 420], [0.62, 0.18, '#7a2f4a', 300]].forEach(function (n) {
+      var g = ctx.createRadialGradient(W * n[0], H * n[1], 10, W * n[0], H * n[1], n[3]);
+      g.addColorStop(0, n[2] + 'aa'); g.addColorStop(1, n[2] + '00'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    });
+    stars.forEach(function (s, i) { var y = ((s[1] / 0.45) * 0.5 + (i % 2) * 0.5) * H; ctx.fillStyle = 'rgba(220,235,255,' + (0.3 + s[2] * 0.25) + ')'; ctx.fillRect(s[0] * W, y, s[2], s[2]); });
+    // planet
+    var px = W * 0.2, py = H * 0.78, pr = H * 0.42;
+    var pg = ctx.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.1, px, py, pr);
+    pg.addColorStop(0, '#6fa8d8'); pg.addColorStop(0.6, '#2b5a8a'); pg.addColorStop(1, '#0a1a30');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(px, py, pr, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(140,210,255,0.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py, pr, Math.PI * 1.1, Math.PI * 1.8); ctx.stroke();
+    // enemy capital ship silhouette
+    ctx.save(); ctx.translate(W * 0.66, H * 0.40); ctx.rotate(-0.12);
+    ctx.fillStyle = '#11151f'; ctx.beginPath(); ctx.moveTo(-150, 0); ctx.lineTo(-90, -22); ctx.lineTo(110, -16); ctx.lineTo(150, 0); ctx.lineTo(110, 16); ctx.lineTo(-90, 22); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#1b2230'; ctx.fillRect(-60, -40, 50, 24);
+    ctx.fillStyle = 'rgba(255,90,70,0.9)'; for (var e = 0; e < 6; e++) ctx.fillRect(-130 + e * 45, -2, 8, 3);
+    ctx.restore();
+    // enemy fighter
+    ctx.save(); ctx.translate(W * 0.50 + 86, H * 0.50 - 52); ctx.rotate(0.5); ctx.fillStyle = '#151a24';
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-10, -12); ctx.lineTo(-6, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,120,60,.9)'; ctx.fillRect(-12, -2, 4, 4); ctx.restore();
+    // player ship (chase cam) — lower centre
+    if (view !== 'first') {
+      ctx.save(); ctx.translate(W * 0.5, H * 0.80);
+      ctx.fillStyle = '#161d29';
+      ctx.beginPath(); ctx.moveTo(0, -120); ctx.lineTo(26, -40); ctx.lineTo(120, 30); ctx.lineTo(130, 60); ctx.lineTo(40, 50); ctx.lineTo(30, 80); ctx.lineTo(-30, 80); ctx.lineTo(-40, 50); ctx.lineTo(-130, 60); ctx.lineTo(-120, 30); ctx.lineTo(-26, -40); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,200,255,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -120); ctx.lineTo(-26, -40); ctx.lineTo(-120, 30); ctx.stroke();
+      ctx.fillStyle = '#2a6f9e'; ctx.beginPath(); ctx.ellipse(0, -50, 12, 26, 0, 0, 7); ctx.fill();
+      var eg = ctx.createRadialGradient(-22, 82, 2, -22, 82, 34); eg.addColorStop(0, 'rgba(190,235,255,.95)'); eg.addColorStop(1, 'rgba(60,150,255,0)');
+      ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(-22, 82, 34, 0, 7); ctx.fill();
+      var eg2 = ctx.createRadialGradient(22, 82, 2, 22, 82, 34); eg2.addColorStop(0, 'rgba(190,235,255,.95)'); eg2.addColorStop(1, 'rgba(60,150,255,0)');
+      ctx.fillStyle = eg2; ctx.beginPath(); ctx.arc(22, 82, 34, 0, 7); ctx.fill();
+      if (muzzle > 0) { ctx.fillStyle = 'rgba(120,255,200,' + muzzle + ')'; ctx.fillRect(112, 20, 4, 30); ctx.fillRect(-116, 20, 4, 30); }
+      ctx.restore();
+    } else {
+      // cockpit frame
+      ctx.fillStyle = '#0a0e14';
+      ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, H * 0.62); ctx.lineTo(W * 0.18, H * 0.86); ctx.lineTo(W * 0.82, H * 0.86); ctx.lineTo(W, H * 0.62); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,200,255,0.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, H * 0.62); ctx.lineTo(W * 0.18, H * 0.86); ctx.lineTo(W * 0.82, H * 0.86); ctx.lineTo(W, H * 0.62); ctx.stroke();
+    }
+    tracers.forEach(function (tr) {
+      ctx.strokeStyle = 'rgba(120,255,200,' + tr.life + ')'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(tr.x, tr.y); ctx.lineTo(tr.x + tr.dx * 60, tr.y + tr.dy * 60); ctx.stroke();
+    });
+  }
+
+  function draw(time) {
+    if (spaceMode) return drawSpace(time);
+    var horizon = H * 0.56;
+    // sky
+    var sky = ctx.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, '#070c18'); sky.addColorStop(0.55, '#1a2440'); sky.addColorStop(0.85, '#5a3f4e'); sky.addColorStop(1, '#c4704a');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, horizon + 2);
+    stars.forEach(function (s) { ctx.fillStyle = 'rgba(220,235,255,' + (0.25 + s[2] * 0.3) + ')'; ctx.fillRect(s[0] * W, s[1] * H, s[2], s[2]); });
+    // distant moon / planet
+    var pg = ctx.createRadialGradient(W * 0.78, H * 0.2, 10, W * 0.78, H * 0.2, 70);
+    pg.addColorStop(0, '#d9e6f2'); pg.addColorStop(0.8, '#7f93ad'); pg.addColorStop(1, 'rgba(80,100,130,0)');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(W * 0.78, H * 0.2, 70, 0, 7); ctx.fill();
+    // smoke columns on the horizon
+    for (var k = 0; k < 3; k++) {
+      var sx = W * (0.18 + k * 0.31), sway = Math.sin(time * 0.0004 + k) * 12;
+      for (var p = 0; p < 14; p++) {
+        var yy2 = horizon - p * 16, rr = 14 + p * 3.2;
+        ctx.fillStyle = 'rgba(30,26,28,' + (0.22 - p * 0.012) + ')';
+        ctx.beginPath(); ctx.arc(sx + sway * p / 6 + Math.sin(p * 1.7 + k) * 8, yy2, rr, 0, 7); ctx.fill();
+      }
+    }
+    // far skyline
+    building(W * 0.02, horizon + 4, 90, 120, '#1b1f2c', 'rgba(255,190,110,.55)');
+    building(W * 0.10, horizon + 4, 60, 170, '#171b27', 'rgba(255,190,110,.45)');
+    building(W * 0.60, horizon + 4, 120, 90, '#1c2030', 'rgba(255,170,90,.5)');
+    building(W * 0.84, horizon + 4, 80, 150, '#181c29', 'rgba(255,190,110,.45)');
+    building(W * 0.91, horizon + 4, 110, 100, '#1b1f2c', 'rgba(255,190,110,.5)');
+    // target structure (centre-right), damaged
+    var bx = W * 0.40, bw = W * 0.19, bh = H * 0.30;
+    building(bx, horizon + 10, bw, bh, '#23262f', 'rgba(255,200,120,.6)');
+    ctx.fillStyle = '#23262f';
+    ctx.beginPath(); ctx.moveTo(bx, horizon + 10 - bh); ctx.lineTo(bx + bw * 0.25, horizon - bh - 22); ctx.lineTo(bx + bw * 0.42, horizon - bh + 6);
+    ctx.lineTo(bx + bw * 0.7, horizon - bh - 14); ctx.lineTo(bx + bw, horizon + 10 - bh); ctx.closePath(); ctx.fill();
+    // fire glow in broken windows
+    var fg = ctx.createRadialGradient(bx + bw * 0.55, horizon - bh * 0.55, 4, bx + bw * 0.55, horizon - bh * 0.55, 90);
+    fg.addColorStop(0, 'rgba(255,150,60,' + (0.55 + 0.15 * Math.sin(time * 0.01)) + ')'); fg.addColorStop(1, 'rgba(255,90,20,0)');
+    ctx.fillStyle = fg; ctx.fillRect(bx, horizon - bh - 40, bw, bh + 40);
+    // planted charge glow on the pillar
+    if (hud.state.charge) {
+      var blink = (Math.sin(time * (hud.state.charge.left < 3 ? 0.03 : 0.012)) > 0) ? 1 : 0.15;
+      ctx.fillStyle = 'rgba(255,40,50,' + blink + ')'; ctx.beginPath(); ctx.arc(bx + bw * 0.18, horizon - 18, 4, 0, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,40,50,' + blink * 0.35 + ')'; ctx.beginPath(); ctx.arc(bx + bw * 0.18, horizon - 18, 14, 0, 7); ctx.fill();
+    }
+    // ground
+    var g = ctx.createLinearGradient(0, horizon, 0, H);
+    g.addColorStop(0, '#3a3030'); g.addColorStop(0.35, '#26211f'); g.addColorStop(1, '#0f0d0d');
+    ctx.fillStyle = g; ctx.fillRect(0, horizon, W, H - horizon);
+    // ground perspective lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.035)'; ctx.lineWidth = 1;
+    for (var l = -10; l <= 10; l++) { ctx.beginPath(); ctx.moveTo(W / 2 + l * 30, horizon); ctx.lineTo(W / 2 + l * 260, H); ctx.stroke(); }
+    for (var dpt = 1; dpt < 12; dpt++) { var gy = horizon + Math.pow(dpt / 12, 1.8) * (H - horizon); ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    // rubble
+    rubble.forEach(function (r) {
+      var ry = horizon + 20 + r[1] * (H - horizon - 20), sc = (ry - horizon) / (H - horizon);
+      ctx.fillStyle = 'rgba(' + (50 + r[3] * 30 | 0) + ',' + (45 + r[3] * 25 | 0) + ',' + (42 + r[3] * 20 | 0) + ',0.9)';
+      ctx.fillRect(r[0] * W, ry, 18 * r[2] * (0.4 + sc * 2), 8 * r[2] * (0.4 + sc * 2));
+    });
+    // sandbag / cover in mid ground
+    ctx.fillStyle = '#3b3630';
+    for (var sb = 0; sb < 6; sb++) { ctx.beginPath(); ctx.ellipse(W * 0.12 + sb * 34, horizon + 70 + (sb % 2) * 4, 20, 11, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#332e29';
+    for (var sb2 = 0; sb2 < 5; sb2++) { ctx.beginPath(); ctx.ellipse(W * 0.135 + sb2 * 34, horizon + 56, 20, 11, 0, 0, 7); ctx.fill(); }
+
+    // distant enemy silhouettes
+    ctx.fillStyle = 'rgba(10,8,10,0.9)';
+    [[0.50, 0.62, 1], [0.545, 0.635, 0.9], [0.70, 0.66, 1.2]].forEach(function (e) {
+      var ex = W * e[0], ey = H * e[1], s = 26 * e[2];
+      ctx.fillRect(ex - s * 0.16, ey - s, s * 0.32, s * 0.55);
+      ctx.beginPath(); ctx.arc(ex, ey - s * 1.1, s * 0.17, 0, 7); ctx.fill();
+      ctx.fillRect(ex - s * 0.14, ey - s * 0.5, s * 0.11, s * 0.5); ctx.fillRect(ex + s * 0.03, ey - s * 0.5, s * 0.11, s * 0.5);
+      ctx.fillRect(ex + s * 0.1, ey - s * 0.82, s * 0.55, s * 0.07);
+    });
+
+    // third-person player character (over the shoulder, lower right of centre)
+    if (view === 'third') {
+      var px = W * 0.40, py = H * 1.02, ps = H * 0.62;
+      ctx.save();
+      ctx.fillStyle = '#0c1016';
+      // legs
+      ctx.fillRect(px - ps * 0.13, py - ps * 0.45, ps * 0.11, ps * 0.45);
+      ctx.fillRect(px + ps * 0.03, py - ps * 0.45, ps * 0.11, ps * 0.45);
+      // torso with backpack
+      ctx.beginPath(); ctx.moveTo(px - ps * 0.17, py - ps * 0.42); ctx.lineTo(px - ps * 0.2, py - ps * 0.78);
+      ctx.lineTo(px - ps * 0.1, py - ps * 0.86); ctx.lineTo(px + ps * 0.12, py - ps * 0.86); ctx.lineTo(px + ps * 0.21, py - ps * 0.76);
+      ctx.lineTo(px + ps * 0.18, py - ps * 0.42); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#141a22'; ctx.fillRect(px - ps * 0.1, py - ps * 0.8, ps * 0.2, ps * 0.26);
+      // rim light from the accent side
+      ctx.strokeStyle = 'rgba(120,200,255,0.35)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(px - ps * 0.2, py - ps * 0.78); ctx.lineTo(px - ps * 0.1, py - ps * 0.86); ctx.stroke();
+      // helmet
+      ctx.fillStyle = '#0e131a'; ctx.beginPath(); ctx.arc(px + ps * 0.01, py - ps * 0.93, ps * 0.085, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,200,255,0.3)'; ctx.beginPath(); ctx.arc(px + ps * 0.01, py - ps * 0.93, ps * 0.085, Math.PI * 0.9, Math.PI * 1.6); ctx.stroke();
+      // arms + rifle aimed toward centre
+      ctx.fillStyle = '#0c1016';
+      ctx.save(); ctx.translate(px + ps * 0.12, py - ps * 0.72); ctx.rotate(-0.35);
+      ctx.fillRect(0, -ps * 0.04, ps * 0.22, ps * 0.08);
+      ctx.fillStyle = '#1a2029'; ctx.fillRect(ps * 0.1, -ps * 0.035, ps * 0.42, ps * 0.05);
+      ctx.fillRect(ps * 0.2, ps * 0.01, ps * 0.04, ps * 0.09);
+      ctx.restore();
+      ctx.restore();
+      if (muzzle > 0) {
+        var mx = px + ps * 0.12 + Math.cos(-0.35) * ps * 0.52, my = py - ps * 0.72 + Math.sin(-0.35) * ps * 0.52;
+        var mg = ctx.createRadialGradient(mx, my, 1, mx, my, 46 * muzzle + 10);
+        mg.addColorStop(0, 'rgba(255,250,220,' + muzzle + ')'); mg.addColorStop(0.3, 'rgba(255,190,80,' + muzzle * 0.8 + ')'); mg.addColorStop(1, 'rgba(255,120,30,0)');
+        ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, 56, 0, 7); ctx.fill();
+      }
+    } else {
+      // first-person weapon at bottom right
+      ctx.save(); ctx.translate(W * 0.66, H * 0.98); ctx.rotate(-0.42);
+      ctx.fillStyle = '#0d1117'; ctx.fillRect(-40, -420, 80, 420);
+      ctx.fillStyle = '#1b222c'; ctx.fillRect(-22, -560, 44, 160);
+      ctx.restore();
+      if (muzzle > 0) {
+        var fx = W * 0.66 + Math.sin(0.42) * H * 0.56, fy = H * 0.98 - Math.cos(0.42) * H * 0.56;
+        var mg2 = ctx.createRadialGradient(fx, fy, 1, fx, fy, 70);
+        mg2.addColorStop(0, 'rgba(255,250,220,' + muzzle + ')'); mg2.addColorStop(1, 'rgba(255,120,30,0)');
+        ctx.fillStyle = mg2; ctx.beginPath(); ctx.arc(fx, fy, 70, 0, 7); ctx.fill();
+      }
+    }
+    // tracers
+    tracers.forEach(function (tr) {
+      ctx.strokeStyle = 'rgba(255,220,150,' + tr.life + ')'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(tr.x, tr.y); ctx.lineTo(tr.x + tr.dx * 60, tr.y + tr.dy * 60); ctx.stroke();
+    });
+    if (flashWorld > 0) { ctx.fillStyle = 'rgba(255,190,110,' + flashWorld * 0.6 + ')'; ctx.fillRect(0, 0, W, H); }
+  }
+
+  /* ---------- input state ---------- */
+  var view = params.get('view') || 'third';
+  var spaceMode = params.get('mode') === 'space';
+  var ads = false, sprint = false, heading = 32, autoplay = !shot;
+  hud.setView(view);
+
+  function emit(name, detail) { window.dispatchEvent(new CustomEvent(name, { detail: detail || {} })); }
+  function fire() {
+    if (hud.state.mag <= 0) { hud.reload(); return; }
+    emit('sf:weapon-fire');
+    recoil.fire(ads ? 0.6 : 1);
+    shake.add(ads ? 0.06 : 0.09);
+    muzzle = 1;
+    var ox = view === 'third' ? W * 0.52 : W * 0.66, oy = H * 0.62;
+    tracers.push({ x: ox, y: oy, dx: (W * 0.5 - ox) / 200 + (Math.random() - .5) * .2, dy: (H * 0.5 - oy) / 200 + (Math.random() - .5) * .2, life: 1 });
+  }
+
+  var races = ['avian', 'reptilian', 'nordic', 'mantis'];
+  window.addEventListener('keydown', function (e) {
+    var k = e.key.toLowerCase();
+    if (k === 'shift') { sprint = true; emit('sf:aim-state', { move: 1, moving: 'sprint' }); }
+    if (k === 'h') emit('sf:hit-confirm', { kind: 'hit' });
+    if (k === 'k') emit('sf:hit-confirm', { kind: 'crit' });
+    if (k === 'x') emit('sf:hit-confirm', { kind: 'kill', victim: 'Hive Guard' });
+    if (k === 'd') { var amt = 10 + Math.random() * 25; emit('sf:damage-taken', { angle: Math.random() * 360, amount: amt, hp: Math.max(5, hud.state.hp - amt) }); shake.add(0.35); }
+    if (k === 's') emit('sf:suppression', { amount: 0.6 });
+    if (k === '3') emit('sf:charge-armed', { seconds: 10, target: 'Hive Spire' });
+    if (k === 'b') { emit('sf:blast-detonate', { radius: 40, strength: 1 }); shake.addBlast(1, 12, 40); flashWorld = 1; }
+    if (k === 'r') emit('sf:weapon-reload');
+    if ('1234'.indexOf(k) >= 0 && k !== '3') emit('sf:race-changed', { race: races[+k - 1] });
+    if (k === '3' && e.shiftKey) emit('sf:race-changed', { race: 'nordic' });
+    if (k === 'v') { if (hud.state.active) emit('sf:direct-exit'); else emit('sf:direct-enter', {}); }
+    if (k === 'm') { spaceMode = !spaceMode; emit('sf:direct-mode', { mode: spaceMode ? 'space' : 'ground', view: view }); if (spaceMode) { emit('sf:ship-state', { shield: 0.7, hull: 0.9, throttle: 0.85, boost: false, speed: 260 }); emit('sf:target-lead', { x: 86, y: -52, name: 'Hive Drone', distance: 640, locked: true }); } }
+    if (k === 'c') { view = view === 'third' ? 'first' : 'third'; emit('sf:direct-view', { view: view }); }
+  });
+  window.addEventListener('keyup', function (e) { if (e.key === 'Shift') { sprint = false; emit('sf:aim-state', { move: 0, moving: 'walk' }); } });
+  window.addEventListener('mousedown', function (e) {
+    if (e.button === 2) { ads = true; emit('sf:aim-state', { ads: true }); }
+    if (e.button === 0 && !e.target.closest('#panel')) { firing = true; fire(); }
+  });
+  window.addEventListener('mouseup', function (e) { if (e.button === 2) { ads = false; emit('sf:aim-state', { ads: false }); } firing = false; });
+  window.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  var firing = false, fireTimer = 0;
+
+  /* ---------- scripted autoplay so the prototype is alive on open ---------- */
+  var script = [
+    [600, function () { emit('sf:base-alert', { text: 'Base under attack · West gate', kind: 'danger', hold: 60000 }); }],
+    [1200, function () { emit('sf:base-alert', { text: 'Orb Glider wing ready', kind: 'info', hold: 60000 }); }],
+    [1800, function () { emit('sf:base-alert', { text: 'Power low · build a reactor', kind: 'warn', hold: 60000 }); }],
+    [2400, function () { fire(); }], [2550, function () { fire(); emit('sf:hit-confirm', { kind: 'hit' }); }],
+    [2700, function () { fire(); emit('sf:hit-confirm', { kind: 'crit' }); }],
+    [4200, function () { emit('sf:damage-taken', { angle: 118, amount: 18, hp: 82 }); shake.add(0.3); }],
+    [6000, function () { emit('sf:charge-armed', { seconds: 30, remaining: 6.4, target: 'Hive Spire' }); }],
+  ];
+  var scriptStart = performance.now(), scriptIdx = 0;
+
+  /* ---------- frozen screenshot scenes ---------- */
+  function freeze(scene) {
+    hud.paused = true;
+    emit('sf:direct-enter', { unit: 'Demolition Specialist', rank: 'Veteran · ★★☆', race: params.get('race') || 'avian', view: view,
+      weapon: { name: 'Pulse Carbine', mode: 'Auto', mag: 30, magSize: 30, reserve: 120 }, hp: 100 });
+    emit('sf:base-alert', { text: 'Base under attack · West gate', kind: 'danger', hold: 1e9 });
+    emit('sf:base-alert', { text: 'Orb Glider wing ready', kind: 'info', hold: 1e9 });
+    emit('sf:base-alert', { text: 'Power low · build a reactor', kind: 'warn', hold: 1e9 });
+    emit('sf:heading', { heading: 32 });
+    hud.setGadget('c4', { count: 2 });
+    if (scene === 'space') {
+      emit('sf:direct-mode', { mode: 'space', view: view });
+      emit('sf:direct-enter', { unit: 'Orb Glider', rank: 'Ace · ★★★', mode: 'space', view: view, weapon: { name: 'Twin Ion Lances', mode: 'Linked', mag: 30, magSize: 30, reserve: 120 } });
+      emit('sf:weapon-state', { mag: 30, name: 'Twin Ion Lances', mode: 'Linked' });
+      emit('sf:ship-state', { shield: 0.62, hull: 0.84, throttle: 0.92, boost: true, speed: 418 });
+      hud.space.throttleShown = 1;
+      emit('sf:target-lead', { x: 86, y: -52, name: 'Hive Drone', distance: 640, locked: true });
+      emit('sf:damage-taken', { angle: 205, amount: 14 });
+      hud.state.dmgFlash = 0.25;
+      emit('sf:hit-confirm', { kind: 'hit' });
+      hud.setGadget('c4', { count: 4 });
+      muzzle = 0.9;
+    } else if (scene === 'combat') {
+      emit('sf:weapon-state', { mag: 17 });
+      for (var i = 0; i < 4; i++) hud.state.fireBloom += 4.2;
+      hud.state.spread = hud._spreadTarget();
+      emit('sf:damage-taken', { angle: 124, amount: 22, hp: 64, shield: 0.35 });
+      hud.state.dmgFlash = 0.45;
+      emit('sf:suppression', { level: 0.55 }); hud.state.suppression = 0.55;
+      emit('sf:hit-confirm', { kind: 'hit' });
+      emit('sf:charge-armed', { seconds: 10, remaining: 6.4, target: 'Hive Spire' });
+      muzzle = 0.9;
+    } else if (scene === 'kill') {
+      emit('sf:race-changed', { race: params.get('race') || 'mantis' });
+      emit('sf:aim-state', { ads: true });
+      emit('sf:weapon-state', { mag: 24, mode: 'Semi' });
+      hud.state.spread = 1.5;
+      emit('sf:damage-taken', { angle: 232, amount: 12, hp: 88, shield: 0.6 });
+      hud.state.dmgFlash = 0.2;
+      hud.state.kills = 4;
+      emit('sf:hit-confirm', { kind: 'kill', victim: 'Hive Guard', xp: 150 });
+      hud.streak(5);
+      hud.setGadget('frag', { cooldown: 0.4 });
+    }
+    // pause CSS animations mid-flight for a deterministic frame
+    var freezeAt = scene === 'kill' ? 130 : 80;
+    setTimeout(function () {
+      if (scene === 'kill') { hud.state.kills = 4; hud.hit('kill', { victim: 'Hive Guard', xp: 150 }); hud.streak(5); }
+      if (scene === 'combat') hud.hit('hit');
+      setTimeout(function () {
+      document.getAnimations().forEach(function (a) {
+        var name = a.animationName || '';
+        if (/blink|heartbeat|urgent|alertpulse/.test(name)) return;
+        a.pause(); try { a.currentTime = freezeAt; } catch (e) {}
+      });
+      window.__shotReady = true;
+      }, scene === 'kill' ? 110 : 70);
+    }, 2600);
+  }
+
+  emit('sf:direct-enter', { unit: 'Demolition Specialist', rank: 'Veteran · ★★☆', race: params.get('race') || 'avian', view: view,
+    weapon: { name: 'Pulse Carbine', mode: 'Auto', mag: 30, magSize: 30, reserve: 120 }, hp: 100, shield: 0.5 });
+  emit('sf:heading', { heading: heading });
+  if (shot) freeze(shot);
+
+  /* ---------- main loop ---------- */
+  var stage = document.getElementById('stage'), last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (autoplay) {
+      while (scriptIdx < script.length && now - scriptStart >= script[scriptIdx][0]) { script[scriptIdx][1](); scriptIdx++; }
+    }
+    if (firing) { fireTimer -= dt; if (fireTimer <= 0) { fire(); fireTimer = 0.1; } }
+    var sh = shake.update(dt);
+    if (shot && window.__shotReady) { shake.trauma = 0; flashWorld = 0; }
+    var rc = recoil.update(dt);
+    var f = fov.step(dt, { ads: ads, sprint: sprint });
+    // camera feel applied to the backdrop stage (in-game: apply to the Three.js camera)
+    var zoom = 70 / f;
+    stage.style.transform = 'translate3d(' + (sh.offset.x * 60).toFixed(2) + 'px,' + ((sh.offset.y + rc.pitch * 8) * 60).toFixed(2) + 'px,0) rotate(' +
+      (sh.rot.roll * 57.3).toFixed(3) + 'deg) scale(' + (zoom * 1.06).toFixed(4) + ')';
+    muzzle = Math.max(0, muzzle - dt * 14);
+    flashWorld = Math.max(0, flashWorld - dt * 2.2);
+    tracers.forEach(function (tr) { tr.x += tr.dx * 900 * dt; tr.y += tr.dy * 900 * dt; tr.life -= dt * 3; });
+    tracers = tracers.filter(function (tr) { return tr.life > 0; });
+    draw(now);
+    document.getElementById('traumaVal').textContent = shake.trauma.toFixed(2);
+    document.getElementById('traumaBar').firstElementChild.style.transform = 'scaleX(' + shake.trauma + ')';
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

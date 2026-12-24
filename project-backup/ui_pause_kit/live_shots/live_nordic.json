@@ -1,0 +1,406 @@
+{
+ "menu_colours": {
+  "picker_sel": [
+   "rgb(18, 19, 22)",
+   "rgb(232, 226, 216)"
+  ],
+  "picker_unsel": [
+   "rgb(233, 242, 248)",
+   "rgb(46, 49, 54)"
+  ],
+  "picker_label": [
+   "rgb(174, 189, 203)",
+   "rgb(32, 34, 38)"
+  ],
+  "picker_hint": [
+   "rgb(174, 189, 203)",
+   "rgb(32, 34, 38)"
+  ],
+  "toast": [
+   "rgb(233, 242, 248)",
+   "rgb(14, 27, 41)",
+   "rgb(47, 184, 255)"
+  ]
+ },
+ "stored": {
+  "diff": null,
+  "ls": [
+   [
+    "starfall-difficulty-v1",
+    "hard"
+   ]
+  ]
+ },
+ "after_arrow": "normal",
+ "hud_live": {
+  "vw": 1366,
+  "vh": 768,
+  "rootU": "calc(1px * 0.711)",
+  "sbU": "calc(1px * max(0.711, 1.08))",
+  "btn": [
+   61.9,
+   61.9
+  ],
+  "cols": 6,
+  "nameFs": "13px",
+  "costFs": "12px",
+  "hdrFs": "13px",
+  "resFs": "18px",
+  "names": [
+   [
+    "Colony Beacon",
+    "13px"
+   ],
+   [
+    "Stargate Spire",
+    "13px"
+   ],
+   [
+    "Dominion Citadel",
+    "13px"
+   ],
+   [
+    "Galactic Wonder",
+    "13px"
+   ],
+   [
+    "Power Plant",
+    "13px"
+   ],
+   [
+    "Refinery",
+    "13px"
+   ],
+   [
+    "Barracks",
+    "13px"
+   ],
+   [
+    "War Factory",
+    "13px"
+   ],
+   [
+    "Vault",
+    "13px"
+   ],
+   [
+    "Rune Ballista",
+    "13px"
+   ],
+   [
+    "Rune Flak",
+    "13px"
+   ],
+   [
+    "Runestone Wall",
+    "13px"
+   ],
+   [
+    "Longhall Gate",
+    "13px"
+   ],
+   [
+    "Rifleman",
+    "13px"
+   ],
+   [
+    "Rocketeer",
+    "13px"
+   ],
+   [
+    "Tank",
+    "13px"
+   ],
+   [
+    "Harvester",
+    "13px"
+   ],
+   [
+    "Berserker",
+    "13px"
+   ]
+  ],
+  "nTrunc": 0,
+  "trunc": [],
+  "sbScroll": [
+   399,
+   399
+  ]
+ },
+ "colours_match": {
+  "picker_sel": [
+   "rgb(18, 19, 22)",
+   "rgb(232, 226, 216)"
+  ],
+  "picker_unsel": [
+   "rgb(233, 242, 248)",
+   "rgb(46, 49, 54)"
+  ],
+  "picker_label": [
+   "rgb(174, 189, 203)",
+   "rgb(32, 34, 38)"
+  ],
+  "picker_hint": [
+   "rgb(174, 189, 203)",
+   "rgb(32, 34, 38)"
+  ],
+  "toast": [
+   "rgb(233, 242, 248)",
+   "rgb(32, 34, 38)",
+   "rgb(232, 226, 216)"
+  ]
+ },
+ "sig_before": [
+  "sfPause|rgb(223, 230, 238)|rgba(4, 8, 14, 0.62)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)",
+  "menu-card sf-pause-card sf-panel|rgb(223, 230, 238)|rgba(14, 20, 28, 0.85)|none|system-ui, sans-serif|16px|400|normal|rgb(58, 80, 112)|1px|14px|rgba(0, 0, 0, 0.667) 0px 10px 50px 0px|22px|0px|400px|auto|block|1|none|rgb(223, 230, 238)",
+  "sfPauseTitle|rgb(255, 233, 160)|rgba(0, 0, 0, 0)|none|Orbitron, sans-serif|24px|800|6px|rgb(255, 233, 160)|0px|0px|none|0px|0px 0px 4px|auto|auto|block|1|none|rgb(255, 233, 160)",
+  "sfPauseNote|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|\"Exo 2\", sans-serif|13px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px 0px 10px|auto|auto|block|0.75|none|rgb(223, 230, 238)",
+  "sfPauseMain|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|block|1|none|rgb(223, 230, 238)",
+  "sfPauseResume|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|4px 0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "SMALL|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|none|Arial|12px|400|normal|rgb(255, 255, 255)|0px|0px|none|0px|0px|auto|auto|inline|0.6|none|rgb(255, 255, 255)",
+  "sfPauseOptions|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|4px 0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseRestart|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|4px 0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseQuit|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(122, 52, 52), rgb(79, 34, 34))|Arial|17px|600|normal|rgb(168, 90, 90)|1px|9px|none|8px 6px|4px 0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "sf-slot|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)",
+  "sfPauseOpts|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)",
+  "menu-vol sf-pause-vol|rgb(223, 230, 238)|rgba(255, 255, 255, 0.04)|none|system-ui, sans-serif|16px|400|normal|rgba(255, 255, 255, 0.08)|1px|8px|none|8px 10px|4px 0px 2px|auto|auto|grid|1|none|rgb(223, 230, 238)",
+  "vol-hdr|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|12px|400|1.2px|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|block|0.7|none|rgb(223, 230, 238)",
+  "LABEL|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|13px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|flex|1|none|rgb(223, 230, 238)",
+  "sfVol_master|rgb(255, 255, 255)|rgb(14, 22, 32)|none|Arial|16px|400|normal|rgb(74, 106, 138)|1px|7px|none|8px|2px|60%|auto|block|1|none|rgb(255, 255, 255)",
+  "LABEL|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|13px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|flex|1|none|rgb(223, 230, 238)",
+  "sfVol_music|rgb(255, 255, 255)|rgb(14, 22, 32)|none|Arial|16px|400|normal|rgb(74, 106, 138)|1px|7px|none|8px|2px|60%|auto|block|1|none|rgb(255, 255, 255)",
+  "LABEL|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|13px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|flex|1|none|rgb(223, 230, 238)",
+  "sfVol_sfx|rgb(255, 255, 255)|rgb(14, 22, 32)|none|Arial|16px|400|normal|rgb(74, 106, 138)|1px|7px|none|8px|2px|60%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseBack|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|4px 0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseConfirm|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)",
+  "sfPauseConfirmText|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|\"Exo 2\", sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|6px 0px 12px|auto|auto|block|1|none|rgb(223, 230, 238)",
+  "menu-row two|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|14px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|4px 0px|auto|auto|flex|1|none|rgb(223, 230, 238)",
+  "sfPauseYes|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(122, 52, 52), rgb(79, 34, 34))|Arial|17px|600|normal|rgb(168, 90, 90)|1px|9px|none|8px 6px|0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseNo|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "msg|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|44px|700|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)"
+ ],
+ "hud_kit": {
+  "vw": 1366,
+  "vh": 768,
+  "rootU": "calc(1px * 0.711)",
+  "sbU": "calc(1px * max(0.711, 1.08))",
+  "btn": [
+   61.9,
+   61.9
+  ],
+  "cols": 6,
+  "nameFs": "13px",
+  "costFs": "12px",
+  "hdrFs": "13px",
+  "resFs": "18px",
+  "names": [
+   [
+    "Colony Beacon",
+    "13px"
+   ],
+   [
+    "Stargate Spire",
+    "13px"
+   ],
+   [
+    "Dominion Citadel",
+    "13px"
+   ],
+   [
+    "Galactic Wonder",
+    "13px"
+   ],
+   [
+    "Power Plant",
+    "13px"
+   ],
+   [
+    "Refinery",
+    "13px"
+   ],
+   [
+    "Barracks",
+    "13px"
+   ],
+   [
+    "War Factory",
+    "13px"
+   ],
+   [
+    "Vault",
+    "13px"
+   ],
+   [
+    "Rune Ballista",
+    "13px"
+   ],
+   [
+    "Rune Flak",
+    "13px"
+   ],
+   [
+    "Runestone Wall",
+    "13px"
+   ],
+   [
+    "Longhall Gate",
+    "13px"
+   ],
+   [
+    "Rifleman",
+    "13px"
+   ],
+   [
+    "Rocketeer",
+    "13px"
+   ],
+   [
+    "Tank",
+    "13px"
+   ],
+   [
+    "Harvester",
+    "13px"
+   ],
+   [
+    "Berserker",
+    "13px"
+   ]
+  ],
+  "nTrunc": 0,
+  "trunc": [],
+  "sbScroll": [
+   399,
+   399
+  ]
+ },
+ "sig_after": [
+  "sfPause|rgb(223, 230, 238)|rgba(4, 8, 14, 0.62)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)",
+  "menu-card sf-pause-card sf-panel|rgb(223, 230, 238)|rgba(14, 20, 28, 0.85)|none|system-ui, sans-serif|16px|400|normal|rgb(58, 80, 112)|1px|14px|rgba(0, 0, 0, 0.667) 0px 10px 50px 0px|22px|0px|400px|auto|block|1|none|rgb(223, 230, 238)",
+  "sfPauseTitle|rgb(255, 233, 160)|rgba(0, 0, 0, 0)|none|Orbitron, sans-serif|24px|800|6px|rgb(255, 233, 160)|0px|0px|none|0px|0px 0px 4px|auto|auto|block|1|none|rgb(255, 233, 160)",
+  "sfPauseNote|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|\"Exo 2\", sans-serif|13px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px 0px 10px|auto|auto|block|0.75|none|rgb(223, 230, 238)",
+  "sfPauseMain|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|block|1|none|rgb(223, 230, 238)",
+  "sfPauseResume|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|4px 0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "SMALL|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|none|Arial|12px|400|normal|rgb(255, 255, 255)|0px|0px|none|0px|0px|auto|auto|inline|0.6|none|rgb(255, 255, 255)",
+  "sfPauseOptions|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|4px 0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseRestart|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|4px 0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseQuit|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(122, 52, 52), rgb(79, 34, 34))|Arial|17px|600|normal|rgb(168, 90, 90)|1px|9px|none|8px 6px|4px 0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "sf-slot|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)",
+  "sfPauseOpts|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)",
+  "menu-vol sf-pause-vol|rgb(223, 230, 238)|rgba(255, 255, 255, 0.04)|none|system-ui, sans-serif|16px|400|normal|rgba(255, 255, 255, 0.08)|1px|8px|none|8px 10px|4px 0px 2px|auto|auto|grid|1|none|rgb(223, 230, 238)",
+  "vol-hdr|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|12px|400|1.2px|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|block|0.7|none|rgb(223, 230, 238)",
+  "LABEL|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|13px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|flex|1|none|rgb(223, 230, 238)",
+  "sfVol_master|rgb(255, 255, 255)|rgb(14, 22, 32)|none|Arial|16px|400|normal|rgb(74, 106, 138)|1px|7px|none|8px|2px|60%|auto|block|1|none|rgb(255, 255, 255)",
+  "LABEL|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|13px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|flex|1|none|rgb(223, 230, 238)",
+  "sfVol_music|rgb(255, 255, 255)|rgb(14, 22, 32)|none|Arial|16px|400|normal|rgb(74, 106, 138)|1px|7px|none|8px|2px|60%|auto|block|1|none|rgb(255, 255, 255)",
+  "LABEL|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|13px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|flex|1|none|rgb(223, 230, 238)",
+  "sfVol_sfx|rgb(255, 255, 255)|rgb(14, 22, 32)|none|Arial|16px|400|normal|rgb(74, 106, 138)|1px|7px|none|8px|2px|60%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseBack|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|4px 0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseConfirm|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)",
+  "sfPauseConfirmText|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|\"Exo 2\", sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|6px 0px 12px|auto|auto|block|1|none|rgb(223, 230, 238)",
+  "menu-row two|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|14px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|4px 0px|auto|auto|flex|1|none|rgb(223, 230, 238)",
+  "sfPauseYes|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(122, 52, 52), rgb(79, 34, 34))|Arial|17px|600|normal|rgb(168, 90, 90)|1px|9px|none|8px 6px|0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseNo|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "msg|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|44px|700|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)"
+ ],
+ "toast_error_dom": {
+  "text": "Not enough credits: need $700",
+  "cls": "sf-toast--error show",
+  "variant": "error",
+  "children": 0,
+  "pos": [
+   "68.256px",
+   "683px",
+   "45"
+  ]
+ },
+ "colours_error": {
+  "picker_sel": [
+   "rgb(18, 19, 22)",
+   "rgb(232, 226, 216)"
+  ],
+  "picker_unsel": [
+   "rgb(233, 242, 248)",
+   "rgb(46, 49, 54)"
+  ],
+  "picker_label": [
+   "rgb(174, 189, 203)",
+   "rgb(32, 34, 38)"
+  ],
+  "picker_hint": [
+   "rgb(174, 189, 203)",
+   "rgb(32, 34, 38)"
+  ],
+  "toast": [
+   "rgb(255, 232, 234)",
+   "rgb(31, 11, 16)",
+   "rgb(255, 77, 94)"
+  ]
+ },
+ "colours_info": {
+  "picker_sel": [
+   "rgb(18, 19, 22)",
+   "rgb(232, 226, 216)"
+  ],
+  "picker_unsel": [
+   "rgb(233, 242, 248)",
+   "rgb(46, 49, 54)"
+  ],
+  "picker_label": [
+   "rgb(174, 189, 203)",
+   "rgb(32, 34, 38)"
+  ],
+  "picker_hint": [
+   "rgb(174, 189, 203)",
+   "rgb(32, 34, 38)"
+  ],
+  "toast": [
+   "rgb(233, 242, 248)",
+   "rgb(32, 34, 38)",
+   "rgb(232, 226, 216)"
+  ]
+ },
+ "toast_info_dom": {
+  "text": "Harvester queued at HQ",
+  "cls": "show",
+  "variant": "info"
+ },
+ "pause_open": true,
+ "sig_after_open": [
+  "sfPause|rgb(223, 230, 238)|rgba(4, 8, 14, 0.62)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|1366px|768px|flex|1|none|rgb(223, 230, 238)",
+  "menu-card sf-pause-card sf-panel|rgb(223, 230, 238)|rgba(14, 20, 28, 0.85)|none|system-ui, sans-serif|16px|400|normal|rgb(58, 80, 112)|1px|14px|rgba(0, 0, 0, 0.667) 0px 10px 50px 0px|22px|0px|400px|268px|block|1|none|rgb(223, 230, 238)",
+  "sfPauseTitle|rgb(255, 233, 160)|rgba(0, 0, 0, 0)|none|Orbitron, sans-serif|24px|800|6px|rgb(255, 233, 160)|0px|0px|none|0px|0px 0px 4px|400px|30px|block|1|none|rgb(255, 233, 160)",
+  "sfPauseNote|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|\"Exo 2\", sans-serif|13px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px 0px 10px|400px|16px|block|0.75|none|rgb(223, 230, 238)",
+  "sfPauseMain|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|400px|204px|block|1|none|rgb(223, 230, 238)",
+  "sfPauseResume|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|4px 0px|400px|48px|block|1|none|rgb(16, 16, 16)",
+  "SMALL|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|none|Arial|12px|400|normal|rgb(255, 255, 255)|0px|0px|none|0px|0px|auto|auto|inline|0.6|none|rgb(255, 255, 255)",
+  "sfPauseOptions|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|4px 0px|400px|48px|block|1|none|rgb(255, 255, 255)",
+  "sfPauseRestart|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|4px 0px|400px|48px|block|1|none|rgb(255, 255, 255)",
+  "sfPauseQuit|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(122, 52, 52), rgb(79, 34, 34))|Arial|17px|600|normal|rgb(168, 90, 90)|1px|9px|none|8px 6px|4px 0px|400px|48px|block|1|none|rgb(255, 255, 255)",
+  "sf-slot|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)",
+  "sfPauseOpts|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)",
+  "menu-vol sf-pause-vol|rgb(223, 230, 238)|rgba(255, 255, 255, 0.04)|none|system-ui, sans-serif|16px|400|normal|rgba(255, 255, 255, 0.08)|1px|8px|none|8px 10px|4px 0px 2px|auto|auto|grid|1|none|rgb(223, 230, 238)",
+  "vol-hdr|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|12px|400|1.2px|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|block|0.7|none|rgb(223, 230, 238)",
+  "LABEL|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|13px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|flex|1|none|rgb(223, 230, 238)",
+  "sfVol_master|rgb(255, 255, 255)|rgb(14, 22, 32)|none|Arial|16px|400|normal|rgb(74, 106, 138)|1px|7px|none|8px|2px|60%|auto|block|1|none|rgb(255, 255, 255)",
+  "LABEL|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|13px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|flex|1|none|rgb(223, 230, 238)",
+  "sfVol_music|rgb(255, 255, 255)|rgb(14, 22, 32)|none|Arial|16px|400|normal|rgb(74, 106, 138)|1px|7px|none|8px|2px|60%|auto|block|1|none|rgb(255, 255, 255)",
+  "LABEL|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|13px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|flex|1|none|rgb(223, 230, 238)",
+  "sfVol_sfx|rgb(255, 255, 255)|rgb(14, 22, 32)|none|Arial|16px|400|normal|rgb(74, 106, 138)|1px|7px|none|8px|2px|60%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseBack|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|4px 0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseConfirm|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)",
+  "sfPauseConfirmText|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|\"Exo 2\", sans-serif|16px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|6px 0px 12px|auto|auto|block|1|none|rgb(223, 230, 238)",
+  "menu-row two|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|14px|400|normal|rgb(223, 230, 238)|0px|0px|none|0px|4px 0px|auto|auto|flex|1|none|rgb(223, 230, 238)",
+  "sfPauseYes|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(122, 52, 52), rgb(79, 34, 34))|Arial|17px|600|normal|rgb(168, 90, 90)|1px|9px|none|8px 6px|0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "sfPauseNo|rgb(255, 255, 255)|rgba(0, 0, 0, 0)|linear-gradient(rgb(52, 85, 122), rgb(34, 56, 79))|Arial|17px|600|normal|rgb(90, 128, 168)|1px|9px|none|8px 6px|0px|100%|auto|block|1|none|rgb(255, 255, 255)",
+  "msg|rgb(223, 230, 238)|rgba(0, 0, 0, 0)|none|system-ui, sans-serif|44px|700|normal|rgb(223, 230, 238)|0px|0px|none|0px|0px|auto|auto|none|1|none|rgb(223, 230, 238)"
+ ],
+ "errs": [
+  {
+   "t": 144729,
+   "kind": "warm",
+   "msg": "staged warm-up still running after 6 s; drawing anyway"
+  }
+ ],
+ "console": []
+}

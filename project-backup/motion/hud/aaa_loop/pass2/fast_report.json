@@ -1,0 +1,155 @@
+{
+  "console_errors": [],
+  "checks": {
+    "pause_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "pause_1920x1080": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1920,
+      "vh": 1080
+    },
+    "options_meta": {
+      "title": "OPTIONS",
+      "noteDisplay": "none",
+      "hasAmbient": true,
+      "tiers": [
+        [
+          "Low",
+          false
+        ],
+        [
+          "Med",
+          true
+        ],
+        [
+          "High",
+          false
+        ]
+      ],
+      "dmg": "ON"
+    },
+    "options_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "options_1920x1080": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1920,
+      "vh": 1080
+    },
+    "confirm_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "confirm_1920x1080": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1920,
+      "vh": 1080
+    },
+    "victory_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "victory_1920x1080": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1920,
+      "vh": 1080
+    },
+    "defeat_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "defeat_1920x1080": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1920,
+      "vh": 1080
+    },
+    "reptilian_pause_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "reptilian_options_meta": {
+      "title": "OPTIONS",
+      "noteDisplay": "none",
+      "hasAmbient": true,
+      "tiers": [
+        [
+          "Low",
+          false
+        ],
+        [
+          "Med",
+          true
+        ],
+        [
+          "High",
+          false
+        ]
+      ],
+      "dmg": "ON"
+    },
+    "reptilian_options_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "reptilian_confirm_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "reptilian_victory_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "reptilian_defeat_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    }
+  },
+  "shots": [
+    "/workspace/motion/hud/aaa_loop/pass2/hud_toast_lowpow_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/pass2/hud_toast_lowpow_1920x1080.png",
+    "/workspace/motion/hud/aaa_loop/pass2/pause_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/pass2/pause_1920x1080.png",
+    "/workspace/motion/hud/aaa_loop/pass2/options_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/pass2/options_1920x1080.png",
+    "/workspace/motion/hud/aaa_loop/pass2/confirm_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/pass2/confirm_1920x1080.png",
+    "/workspace/motion/hud/aaa_loop/pass2/victory_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/pass2/victory_1920x1080.png",
+    "/workspace/motion/hud/aaa_loop/pass2/defeat_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/pass2/defeat_1920x1080.png",
+    "/workspace/motion/hud/aaa_loop/pass2/reptilian_hud_toast_lowpow_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/pass2/reptilian_pause_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/pass2/reptilian_options_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/pass2/reptilian_confirm_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/pass2/reptilian_victory_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/pass2/reptilian_defeat_1366x768.png"
+  ]
+}

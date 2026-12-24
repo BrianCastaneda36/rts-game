@@ -1,0 +1,26 @@
+diff --git a/index.html b/index.html
+index 3232ada..df9883e 100644
+--- a/index.html
++++ b/index.html
+@@ -96,7 +96,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
+ <script>
+ // Stylesheets and hud-motion must not block first paint (upgrade or cold). media=print + onload is the non-blocking pattern.
+ (function () {
+-  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css', 'css/pause-menu.css', 'css/end-screen.css'];
++  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css', 'css/pause-menu.css', 'css/end-screen.css', 'css/starfall_overlay.css'];
+   for (var i = 0; i < hrefs.length; i++) {
+     document.write('<link rel="stylesheet" href="' + hrefs[i] + '" media="print" onload="this.media=\'all\'">');
+   }
+diff --git a/sw.js b/sw.js
+index eeffc36..af4b929 100644
+--- a/sw.js
++++ b/sw.js
+@@ -11,7 +11,7 @@
+ //  - versioned CDN libraries (three.js@0.170.0, PeerJS): cache-first in ASSETS (immutable URLs)
+ const CACHE = 'starfall-v40';
+ const ASSETS = 'irondom-assets-v1'; // bump when any assets/ file changes in place
+-const SHELL = ['./', './index.html', './style.css', './css/hud.css', './css/hud-motion.css', './css/menu.css', './manifest.json', './icons/starfall-32.png', './icons/starfall-192.png', './icons/starfall-512.png',
++const SHELL = ['./', './index.html', './style.css', './css/hud.css', './css/hud-motion.css', './css/menu.css', './css/starfall_overlay.css', './manifest.json', './icons/starfall-32.png', './icons/starfall-192.png', './icons/starfall-512.png',
+   './assets/fonts/Rajdhani-SemiBold.woff2', './assets/fonts/Rajdhani-Bold.woff2', './assets/fonts/Orbitron-VariableFont_wght.woff2', './assets/fonts/Exo2-VariableFont_wght.woff2', './assets/sfx/manifest.json',
+   './js/main.js', './js/T.js', './js/game.js', './js/pause.js', './js/fog.js', './js/terrain.js', './js/models.js', './js/defs.js', './js/ui.js', './js/fx.js', './js/geom.js',
+   './js/textures.js', './js/profile.js', './js/menu.js', './js/menu3d.js', './js/gpupace.js', './js/cutscene.js', './js/audio.js', './js/races.js', './js/glb.js', './js/path.js', './js/defense.js', './js/post.js', './js/anim.js', './js/hud-motion.js', './js/splat.js', './js/fordArt.js', './js/net.js', './js/touch.js', './js/disasters.js', './js/portraits.js',

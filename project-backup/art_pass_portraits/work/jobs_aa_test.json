@@ -1,0 +1,15 @@
+[
+ {
+  "glb": "/workspace/concepts/wave1_units/src_uncompressed/18_avian_aa_turret.glb",
+  "accent": "#2FB8FF",
+  "azim": -34,
+  "elev": 20,
+  "rim": 1.8,
+  "light": 1.25,
+  "fit": 0.9,
+  "fz": 0.5,
+  "out": "/workspace/art_pass_portraits/work/test/aa_test_avian.png",
+  "w": 256,
+  "samples": 16
+ }
+]

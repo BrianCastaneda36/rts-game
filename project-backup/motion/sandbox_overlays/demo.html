@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en" data-race="avian">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,">
+<title>STARFALL — v47 Living Faction Sandbox Overlays</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="sandbox-overlays.css">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#070b12;font-family:Rajdhani,sans-serif;color:#e9f2f8}
+  #bg{position:fixed;inset:0;width:100%;height:100%}
+  /* faux RTS chrome so overlays are judged in context */
+  .rts{position:fixed;pointer-events:none;font:700 13px/1 Rajdhani,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#c9d6e2}
+  #top{left:0;right:0;top:0;height:44px;display:flex;align-items:center;gap:26px;padding:0 22px;background:linear-gradient(180deg,rgba(6,11,18,.92),rgba(6,11,18,.6));border-bottom:1px solid rgba(47,184,255,.35)}
+  #top b{color:#fff}#top .age{margin-left:auto;color:#2fb8ff}
+  #bottom{left:0;right:0;bottom:0;height:128px;background:linear-gradient(0deg,rgba(6,11,18,.94),rgba(6,11,18,.55));border-top:1px solid rgba(47,184,255,.3);display:flex;align-items:center;gap:18px;padding:0 22px}
+  #bottom .mm{width:112px;height:104px;background:radial-gradient(circle at 40% 60%,#1e3a2a,#0c1820);box-shadow:inset 0 0 0 1px rgba(47,184,255,.4)}
+  #bottom .card{flex:1;height:104px;box-shadow:inset 0 0 0 1px rgba(233,242,248,.12);display:flex;align-items:center;padding:0 18px;color:#7f91a2}
+  #panel{position:fixed;right:16px;bottom:140px;z-index:900;padding:10px 12px;background:rgba(4,10,16,.82);border:1px solid rgba(233,242,248,.14);font:600 12px/1.6 Rajdhani,sans-serif;letter-spacing:.08em;color:#cfdbe6}
+  body.shot #panel{display:none}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="rts" id="top"><span><b>STARFALL</b> · LIVING FACTION SANDBOX</span><span>Credits <b>4,820</b></span><span>Biomass <b>312</b></span><span>Starfall Ore <b>186</b></span><span class="age" id="ageLbl">Bronze / Iron Age</span></div>
+<div class="rts" id="bottom"><div class="mm"></div><div class="card">SELECTION · COMMAND CARD</div></div>
+<div id="panel">Demo: 1 Era-Up · 2 Fringe modal · 3 Evolution · 4 Extraction · 5 Loot Secured · R race</div>
+<script src="sandbox-overlays.js"></script>
+<script>
+(function () {
+  // battlefield backdrop
+  var cv = document.getElementById('bg'), ctx = cv.getContext('2d');
+  function draw() {
+    var W = cv.width = innerWidth, H = cv.height = innerHeight;
+    var g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#1d2a22'); g.addColorStop(0.5, '#24301f'); g.addColorStop(1, '#151d1a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    var s = 17; var rnd = function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    for (var i = 0; i < 900; i++) { ctx.fillStyle = 'rgba(' + (40 + rnd() * 50 | 0) + ',' + (60 + rnd() * 50 | 0) + ',' + (35 + rnd() * 30 | 0) + ',.35)'; ctx.fillRect(rnd() * W, rnd() * H, 6 + rnd() * 20, 3 + rnd() * 8); }
+    // paths
+    ctx.strokeStyle = 'rgba(120,100,70,.35)'; ctx.lineWidth = 26; ctx.beginPath(); ctx.moveTo(-20, H * 0.8); ctx.bezierCurveTo(W * 0.3, H * 0.6, W * 0.6, H * 0.75, W + 20, H * 0.35); ctx.stroke();
+    // buildings (iso-ish blocks)
+    function bld(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y - h, w, h); ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.beginPath(); ctx.moveTo(x, y - h); ctx.lineTo(x + 14, y - h - 10); ctx.lineTo(x + w + 14, y - h - 10); ctx.lineTo(x + w, y - h); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.moveTo(x + w, y - h); ctx.lineTo(x + w + 14, y - h - 10); ctx.lineTo(x + w + 14, y - 10); ctx.lineTo(x + w, y); ctx.fill();
+      ctx.fillStyle = 'rgba(255,200,110,.7)'; for (var k = 0; k < 3; k++) ctx.fillRect(x + 8 + k * 16, y - h + 10, 7, 9); }
+    bld(W * 0.12, H * 0.45, 80, 60, '#3b4652'); bld(W * 0.2, H * 0.52, 60, 44, '#46505a'); bld(W * 0.72, H * 0.38, 90, 70, '#4a3d36'); bld(W * 0.82, H * 0.46, 60, 40, '#3e3430');
+    // units
+    for (var u = 0; u < 26; u++) { var ux = W * (0.3 + rnd() * 0.4), uy = H * (0.35 + rnd() * 0.4); ctx.fillStyle = u % 3 ? 'rgba(47,184,255,.85)' : 'rgba(255,106,76,.85)'; ctx.beginPath(); ctx.arc(ux, uy, 4, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(47,184,255,.35)'; ctx.beginPath(); ctx.ellipse(ux, uy + 4, 8, 3, 0, 0, 7); ctx.stroke(); }
+  }
+  draw(); addEventListener('resize', draw);
+
+  var sb = SFSandboxOverlays.mount({ race: 'avian' });
+  var emit = function (n, d) { dispatchEvent(new CustomEvent(n, { detail: d || {} })); };
+  var LOOT = [
+    { name: 'Mantis Tech Core', category: 'Tech Core', owner: 'Mantis' },
+    { name: 'Captured VIP: Princess Lyra', category: 'Captured VIP', owner: 'Blue Avian' },
+    { name: 'Plasma Rifle Mk IV', category: 'Weapon', owner: 'Nordic' }
+  ];
+  var FRINGE = {
+    nodeId: 'fringe_avian_fallen_wings', nodeName: 'Fallen Wings', race: 'BlueAvian',
+    lostTitle: 'Flight', lost: [{ text: 'Orb Gliders can no longer fly' }, { text: 'Orb Gliders become ground hover units' }, { text: 'Lose air status permanently' }],
+    gainTitle: 'Gravity Choir · Seraph Engine', gained: [{ text: 'Super-unit: Seraph Engine' }, { text: 'Pins enemies in a 10-unit gravity well (speed −60%)' }, { text: 'Pulls enemy aircraft to the ground' }],
+    costCredits: '2,200', costOre: 350
+  };
+  window.__demo = { emit: emit, sb: sb, LOOT: LOOT, FRINGE: FRINGE };
+
+  var races = ['avian', 'reptilian', 'nordic', 'mantis'], ri = 0;
+  addEventListener('keydown', function (e) {
+    if (e.key === '1') emit('sf:era-advance', { team: 0, era: 2, eraName: 'Industrial', legacyName: 'Interstellar', race: races[ri], isLocal: true });
+    if (e.key === '2') emit('sf:fringe-confirm-open', FRINGE);
+    if (e.key === '3') emit('sf:evolution-tier', { unitId: 42, team: 0, race: races[ri], fromTier: 1, toTier: 3, unitName: 'Orb Glider Wing · Hero', isLocal: true });
+    if (e.key === '4') { emit('sf:extraction-start', { beaconId: 'bx1', team: 0, duration: 30, loot: LOOT }); emit('sf:extraction-tick', { beaconId: 'bx1', remaining: 18, loaded: 2 }); }
+    if (e.key === '5') emit('sf:extraction-success', { beaconId: 'bx1', team: 0, loot: LOOT });
+    if (e.key === 'r') { ri = (ri + 1) % 4; emit('sf:race-changed', { race: races[ri] }); }
+  });
+
+  var p = new URLSearchParams(location.search), shot = p.get('shot');
+  if (shot) document.body.classList.add('shot');
+  var race = p.get('race'); if (race) sb.setRace(race);
+  function freeze(at) {
+    setTimeout(function () {
+      document.getAnimations().forEach(function (a) {
+        var n = a.animationName || '';
+        if (/crawl|chev|rays/.test(n)) return;
+        var it = a.effect && a.effect.getComputedTiming();
+        if (it && it.iterations === Infinity) return;
+        a.pause(); try { a.currentTime = at; } catch (e) {}
+      });
+      window.__shotReady = true;
+    }, 60);
+  }
+  if (shot === 'era') {
+    emit('sf:era-advance', { team: 0, era: +(p.get('era') || 2), race: race || 'avian', isLocal: true });
+    setTimeout(function () { freeze(1900); }, 900);
+  } else if (shot === 'fringe') {
+    emit('sf:fringe-confirm-open', Object.assign({}, FRINGE, race ? { race: race } : {}));
+    // show the hold mid-way (62%) as if the player is holding
+    sb.holding = true; sb.q['.sb-fringe'].classList.add('is-holding'); sb.setHold(0.62);
+    sb.q['.fr-cancel'].blur();
+    setTimeout(function () { freeze(1200); }, 700);
+  } else if (shot === 'evo') {
+    emit('sf:evolution-tier', { unitId: 42, team: 0, race: race || 'blueavian', fromTier: 2, toTier: 3, unitName: 'Sky Lancer Wing', isLocal: true });
+    setTimeout(function () { freeze(380); }, 500);
+  } else if (shot === 'extract') {
+    var loot = LOOT.map(function (l, i) { return Object.assign({ state: i < 2 ? 'loaded' : 'carried' }, l); });
+    emit('sf:extraction-start', { beaconId: 'bx1', team: 0, duration: 30, loot: loot });
+    emit('sf:extraction-tick', { beaconId: 'bx1', remaining: 12, loaded: 2, threat: true });
+    setTimeout(function () {
+      emit('sf:extraction-success', { beaconId: 'bx1', team: 0, loot: LOOT, held: 30 });
+      // keep the live extraction HUD + threat state visible beside the summary for this shot
+      var x = sb.q['.sb-ext'], bl = sb.q['.sb-extbl'];
+      x.classList.add('is-on'); bl.classList.add('is-on');
+      sb.extract.remaining = 4; sb.renderExtract(); sb.setThreat(true);
+      setTimeout(function () { freeze(1700); }, 1000);
+    }, 500);
+  } else {
+    setTimeout(function () { emit('sf:era-advance', { team: 0, era: 2, race: 'avian', isLocal: true }); }, 600);
+  }
+})();
+</script>
+</body>
+</html>

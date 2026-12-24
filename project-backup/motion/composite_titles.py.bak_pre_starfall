@@ -1,0 +1,117 @@
+"""Composite lower-third race names + main title over rendered frames (PIL), then
+encode with ffmpeg. Usage: python3 composite_titles.py [--only f1,f2] """
+import os, sys, math
+from multiprocessing import Pool
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import numpy as np
+SRC = '/workspace/renders/intro'; DST = '/workspace/renders/intro_comp'
+FPS = 30; W, H = 1920, 1080
+FD = '/usr/share/fonts/truetype/sand-box/google/'
+CINZEL = FD + 'Cinzel/Cinzel-VariableFont_wght.ttf'
+ORB = FD + 'Orbitron/Orbitron-VariableFont_wght.ttf'
+RACES = [('BLUE AVIANS', (120, 140, 255), (255, 205, 120)),
+         ('REPTILIANS', (90, 220, 110), (255, 160, 60)),
+         ('NORDICS', (200, 210, 225), (110, 180, 255)),
+         ('MANTIS BEINGS', (150, 190, 80), (200, 160, 90))]
+
+def font(path, size, var=None):
+    f = ImageFont.truetype(path, size)
+    if var:
+        try: f.set_variation_by_name(var)
+        except Exception: pass
+    return f
+
+def tracked(draw, xy, text, f, track, fill):
+    x, y = xy
+    for ch in text:
+        draw.text((x, y), ch, font=f, fill=fill); x += f.getlength(ch) + track
+    return x
+
+def text_width(text, f, track): return sum(f.getlength(c) + track for c in text) - track
+
+def clamp(t): return max(0., min(1., t))
+def eo(t, p=3): return 1 - (1 - clamp(t)) ** p
+def smooth(t): t = clamp(t); return t * t * (3 - 2 * t)
+
+def lower_third(idx, t):
+    """t = seconds into the shot. returns RGBA layer or None"""
+    if t < .6 or t > 3.95: return None
+    name, accent, glow = RACES[idx]
+    a = eo((t - .6) / .45) * (1 - smooth((t - 3.45) / .45))
+    if a <= 0.01: return None
+    layer = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(layer)
+    f = font(ORB, 64, 'Bold'); fs = font(ORB, 22, 'Medium')
+    track = 14 + 6 * clamp((t - .6) / 3.4)          # slow tracking-out while on screen
+    slide = 60 * (1 - eo((t - .6) / .6, 4))
+    x0, y0 = 140 - slide, 820
+    # accent rule wipes in
+    rule = int(420 * eo((t - .65) / .5, 4))
+    d.rectangle([x0, y0 - 18, x0 + rule, y0 - 14], fill=(*accent, 255))
+    tracked(d, (x0, y0), name, f, track, (245, 245, 250, 255))
+    sub = 'WAVE I  //  RACE  0%d' % (idx + 1)
+    tracked(d, (x0 + 2, y0 + 86), sub, fs, 8, (*glow, 255))
+    # soft glow behind text
+    g = layer.filter(ImageFilter.GaussianBlur(10))
+    ga = np.array(g).astype(np.float32); ga[..., 3] *= .6; g = Image.fromarray(ga.astype(np.uint8))
+    out = Image.alpha_composite(g, layer)
+    arr = np.array(out).astype(np.float32); arr[..., 3] *= a
+    return Image.fromarray(arr.astype(np.uint8))
+
+def main_title(t):
+    """t = seconds since 16.0"""
+    if t < 0: return None
+    a = eo(t / .9, 3)
+    text = 'THE GALAXY WILL BE CLAIMED'
+    sc = 1.0 + .08 * (1 - eo(t / 4.0, 2))          # settles from 1.08 to 1.0 over the shot
+    size = int(80 * sc)
+    f = font(CINZEL, size, 'Bold')
+    track = 10 * sc + 18 * (1 - eo(t / 1.2, 3))
+    tw = text_width(text, f, track)
+    layer = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(layer)
+    y = 790 - size / 2
+    tracked(d, ((W - tw) / 2, y), text, f, track, (255, 255, 255, 255))
+    # gold vertical gradient fill via mask
+    m = np.array(layer)[..., 3].astype(np.float32) / 255
+    yy = np.linspace(0, 1, H)[:, None]
+    grad_top = np.array([255, 236, 190]); grad_bot = np.array([200, 140, 55])
+    lo, hi = y, y + size * 1.1
+    k = np.clip((yy * H - lo) / (hi - lo), 0, 1)[..., None]
+    col = grad_top * (1 - k) + grad_bot * k
+    # light sweep across letters
+    sweep_x = -400 + (W + 800) * clamp((t - .4) / 1.6)
+    xx = np.arange(W)[None, :]
+    sweep = np.exp(-((xx - sweep_x - (yy * H - 790) * .5) / 70.) ** 2)[..., None]
+    col = col + (255 - col) * sweep * .85
+    rgba = np.zeros((H, W, 4), np.float32); rgba[..., :3] = col; rgba[..., 3] = m * 255
+    txt = Image.fromarray(rgba.astype(np.uint8))
+    glow = Image.new('RGBA', (W, H), (255, 170, 70, 0)); ga = np.array(glow).astype(np.float32)
+    gm = np.array(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(22))).astype(np.float32)
+    ga[..., 3] = np.clip(gm * (1.1 + .8 * sweep[..., 0]), 0, 255); glow = Image.fromarray(ga.astype(np.uint8))
+    # thin rules and tagline
+    rl = Image.new('RGBA', (W, H), (0, 0, 0, 0)); rd = ImageDraw.Draw(rl)
+    rw = int(520 * eo((t - .5) / .8, 4))
+    rd.rectangle([W / 2 - rw, 880, W / 2 + rw, 882], fill=(230, 190, 110, 200))
+    out = Image.alpha_composite(glow, txt); out = Image.alpha_composite(out, rl)
+    arr = np.array(out).astype(np.float32); arr[..., 3] *= a
+    return Image.fromarray(arr.astype(np.uint8))
+
+def do(fn):
+    f = int(fn[2:6]); t = (f - 1) / FPS
+    im = Image.open(os.path.join(SRC, fn)).convert('RGBA')
+    if im.size != (W, H): im = im.resize((W, H), Image.LANCZOS)   # renders are 67% res on the shared CPU
+    shot = int(t // 4)
+    lay = lower_third(shot, t - shot * 4) if shot < 4 else main_title(t - 16)
+    if lay is not None: im = Image.alpha_composite(im, lay)
+    if f >= 591:   # last 10 frames: fade to black
+        k = (600 - f) / 10.
+        im = Image.fromarray((np.array(im).astype(np.float32) * [k, k, k, 1]).astype(np.uint8))
+    im.convert('RGB').save(os.path.join(DST, fn), compress_level=1)
+    return fn
+
+if __name__ == '__main__':
+    os.makedirs(DST, exist_ok=True)
+    files = sorted(x for x in os.listdir(SRC) if x.startswith('f_') and x.endswith('.png'))
+    if len(sys.argv) > 2 and sys.argv[1] == '--only':
+        want = {'f_%04d.png' % int(x) for x in sys.argv[2].split(',')}; files = [x for x in files if x in want]
+    with Pool(3) as p: p.map(do, files)
+    print('composited', len(files))

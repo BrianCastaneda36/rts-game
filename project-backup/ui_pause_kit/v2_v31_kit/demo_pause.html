@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Difficulty picker inside Motion Designer's pause panel</title>
+<style>
+@font-face{font-family:Rajdhani;src:url(demo_assets/fonts/Rajdhani-SemiBold.woff2) format('woff2');font-weight:600}
+@font-face{font-family:Rajdhani;src:url(demo_assets/fonts/Rajdhani-Bold.woff2) format('woff2');font-weight:700 800}
+@font-face{font-family:Orbitron;src:url(demo_assets/fonts/Orbitron-VariableFont_wght.woff2) format('woff2');font-weight:400 900}
+html,body{margin:0;height:100%;overflow:hidden;background:#000 url(demo_assets/bg_ingame.jpg) center/cover no-repeat}
+</style>
+<!-- order matches the integration notes: pause kit first, overlay kit after -->
+<link rel="stylesheet" href="demo_assets/motion_ref/pause-menu.css">
+<link rel="stylesheet" href="starfall_overlay.css">
+</head><body>
+<div id="sfPause" hidden>
+  <h2>Paused</h2>
+  <div class="sf-slot"></div>
+  <button data-sf-action="resume">Resume</button><button data-sf-action="options">Options</button>
+  <button data-sf-action="restart">Restart</button><button data-sf-action="quit">Quit to menu</button>
+</div>
+<script src="starfall_overlay.js"></script>
+<script src="demo_assets/motion_ref/pause-menu.js"></script>
+<script>
+const q=new URLSearchParams(location.search),race=q.get('race')||'avian';
+document.documentElement.dataset.race=race; document.getElementById('sfPause').dataset.race=race;
+SfOverlay.picker(document.querySelector('.sf-slot'),{value:'normal',label:'AI difficulty',hints:{easy:'Later raids, weaker waves.',normal:'Today\u2019s AI with a later first raid.',hard:'Early raids, faster ages.'}});
+addEventListener('load',()=>setTimeout(()=>{SfPauseMenu.open(); if(q.get('toast')) {SfOverlay.toast('Not enough credits: need $700',{ms:60000});} },200));
+</script></body></html>

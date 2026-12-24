@@ -1,0 +1,74 @@
+[
+ {
+  "file": "assets/ui/portraits/18_avian_aa_turret.png",
+  "after": 16714,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/18_avian_aa_turret.png",
+  "after": 6867,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/19_reptilian_aa_turret.png",
+  "after": 17698,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/19_reptilian_aa_turret.png",
+  "after": 6919,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/20_nordic_aa_turret.png",
+  "after": 19681,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/20_nordic_aa_turret.png",
+  "after": 7407,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/21_mantis_aa_turret.png",
+  "after": 20123,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/21_mantis_aa_turret.png",
+  "after": 7943,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ }
+]

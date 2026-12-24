@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,">
+<title>STARFALL — Demolition VFX · v46 Fractured Building Showcase</title>
+<style>
+  html,body{margin:0;height:100%;background:#0a0e14;overflow:hidden;font-family:Rajdhani,'Exo 2',sans-serif;color:#f2f6fa}
+  @font-face{font-family:'Orbitron';src:url('../hud/fonts/Orbitron-VariableFont_wght.ttf') format('truetype')}
+  @font-face{font-family:'Rajdhani';src:url('../hud/fonts/Rajdhani-Bold.ttf') format('truetype')}
+  canvas{display:block}
+  #hud{position:fixed;left:22px;top:18px;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+  #hud h1{margin:0;font:800 18px/1 Orbitron,sans-serif;letter-spacing:.18em}
+  #hud p{margin:6px 0 0;font:700 13px/1.4 Rajdhani,sans-serif;letter-spacing:.2em;color:#e2ebf2;text-transform:uppercase}
+  #shake{position:fixed;right:22px;top:18px;width:220px;text-align:right;font:700 13px/1.4 Rajdhani,sans-serif;letter-spacing:.2em;color:#e2ebf2;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+  #shake b{color:#FFB15A}
+  #bar{height:4px;background:rgba(255,255,255,.25);margin-top:4px}#bar i{display:block;height:100%;background:#FF8A2A;transform-origin:right;transform:scaleX(0)}
+  #keys{position:fixed;left:22px;bottom:18px;font:700 12px/1.6 Rajdhani,sans-serif;letter-spacing:.16em;color:#e2ebf2;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+  #flash{position:fixed;inset:0;background:radial-gradient(circle at 50% 55%, #fff 0%, #fff3dc 45%, #ffd9a0 100%);opacity:0;pointer-events:none;mix-blend-mode:screen}
+  #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(10,8,6,.38) 100%)}
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }<\/script>
+</head>
+<body>
+<div id="hud"><h1>STARFALL · DEMOLITION VFX</h1><p id="state">Charge armed · countdown</p></div>
+<div id="shake">CAMERA TRAUMA <b id="tv">0.00</b><div id="bar"><i></i></div></div>
+<div id="keys">Space detonate · C arm charge · R reset · drag orbit · v46 refinery chunks + c4_charge</div>
+<div id="vig"></div>
+<div id="flash"></div>
+<script src="../combat_hud/camera-feel.js"><\/script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+import './demolition-vfx.js';
+
+const params = new URLSearchParams(location.search);
+const shot = params.get('shot');           // armed | blast | collapse
+const BUILDING = params.get('building') || 'refinery';   // power_plant | barracks | refinery | vault
+const ASSETS = './assets_v46/';             // symlink -> /workspace/v46_destruction_assets/
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 900);
+
+/* ---------- dusk-tactical sky dome + image-based ambient ---------- */
+const sunDir = new THREE.Vector3(-0.55, 0.34, 0.62).normalize();
+const skyU = {
+  uSunDir: { value: sunDir },
+  uZenith: { value: new THREE.Color(0x2d4f86) },
+  uHorizon: { value: new THREE.Color(0xe9a86a) },
+  uGround: { value: new THREE.Color(0x6b5a48) },
+  uSunColor: { value: new THREE.Color(0xffe2b8) }
+};
+const skyMat = new THREE.ShaderMaterial({
+  uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: [
+    'uniform vec3 uSunDir; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGround; uniform vec3 uSunColor; varying vec3 vD;',
+    'void main(){',
+    '  vec3 d = normalize(vD);',
+    '  float h = d.y;',
+    '  vec3 col = mix(uHorizon, uZenith, smoothstep(0.0, 0.55, h));',
+    '  col = mix(col, uGround, smoothstep(0.0, -0.25, h));',
+    '  float sd = max(dot(d, normalize(uSunDir)), 0.0);',
+    '  col += uSunColor * (pow(sd, 6.0) * 0.35 + pow(sd, 900.0) * 6.0);',
+    '  gl_FragColor = vec4(col, 1.0);',
+    '}'
+  ].join('\n')
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat); scene.add(sky);
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), skyMat));
+  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  pmrem.dispose();
+}
+scene.fog = new THREE.Fog(0xd9a878, 60, 260);
+
+/* ---------- lighting: sun key + hemisphere bounce + cool rim ---------- */
+scene.add(new THREE.HemisphereLight(0xa9c6f0, 0x8a6a48, 0.85));
+const sun = new THREE.DirectionalLight(0xffd2a0, 3.4); sun.position.copy(sunDir).multiplyScalar(40); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 120 });
+sun.shadow.radius = 3;
+scene.add(sun);
+const rim = new THREE.DirectionalLight(0x8fb8ff, 1.1); rim.position.set(18, 14, -26); scene.add(rim);
+const fill = new THREE.DirectionalLight(0xffc9a0, 0.35); fill.position.set(20, 6, 24); scene.add(fill);
+
+/* ---------- battlefield ground: procedural dirt / gravel / cracks ---------- */
+function groundTexture() {
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  let s = 42; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  g.fillStyle = '#8a7558'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i++) {
+    const x = rnd() * S, y = rnd() * S, r = 6 + rnd() * 60, v = rnd();
+    const grd = g.createRadialGradient(x, y, 0, x, y, r);
+    const col = v < 0.5 ? '110,92,68' : v < 0.8 ? '150,128,98' : '84,74,62';
+    grd.addColorStop(0, 'rgba(' + col + ',' + (0.12 + rnd() * 0.18) + ')'); grd.addColorStop(1, 'rgba(' + col + ',0)');
+    g.fillStyle = grd; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  for (let i = 0; i < 9000; i++) {   // gravel speckle
+    const v = rnd(); g.fillStyle = v < 0.5 ? 'rgba(60,52,44,.35)' : 'rgba(200,184,156,.3)';
+    const r = 0.6 + rnd() * 1.8; g.beginPath(); g.arc(rnd() * S, rnd() * S, r, 0, 7); g.fill();
+  }
+  g.strokeStyle = 'rgba(50,42,34,.28)'; g.lineWidth = 1.2;   // cracks
+  for (let i = 0; i < 40; i++) {
+    let x = rnd() * S, y = rnd() * S, a = rnd() * 6.28; g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 8; k++) { a += (rnd() - 0.5) * 0.9; x += Math.cos(a) * (8 + rnd() * 18); y += Math.sin(a) * (8 + rnd() * 18); g.lineTo(x, y); }
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 14);
+  t.anisotropy = 8; return t;
+}
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 0.96, metalness: 0 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+// concrete pad under the structure
+function padTexture() {
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  let s = 7; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  g.fillStyle = '#8d8a82'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 3000; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(60,58,54,.12)' : 'rgba(220,216,206,.12)'; g.fillRect(rnd() * S, rnd() * S, 1 + rnd() * 3, 1 + rnd() * 3); }
+  g.strokeStyle = 'rgba(40,38,36,.55)'; g.lineWidth = 3; g.strokeRect(6, 6, S - 12, S - 12);
+  g.strokeStyle = 'rgba(40,38,36,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(S / 2, 0); g.lineTo(S / 2, S); g.moveTo(0, S / 2); g.lineTo(S, S / 2); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const pad = new THREE.Mesh(new THREE.BoxGeometry(11, 0.12, 10.5), new THREE.MeshStandardMaterial({ map: padTexture(), roughness: 0.9 }));
+pad.position.y = 0.06; pad.receiveShadow = true; pad.castShadow = true; scene.add(pad);
+
+// distant props: rocks, barriers, crates for depth
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x6e655a, roughness: 1 });
+for (let i = 0; i < 46; i++) {
+  const s = 0.3 + Math.random() * 1.1; const r = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), rockMat);
+  const a = Math.random() * 6.28, d = 13 + Math.random() * 60; r.position.set(Math.cos(a) * d, s * 0.35, Math.sin(a) * d); r.rotation.set(Math.random(), Math.random(), Math.random()); r.castShadow = r.receiveShadow = true; scene.add(r);
+}
+const barrierMat = new THREE.MeshStandardMaterial({ color: 0x9a958a, roughness: 0.85 });
+for (let i = 0; i < 7; i++) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.0, 0.7), barrierMat);
+  b.position.set(-16 + i * 2.6, 0.5, -13 - (i % 2) * 0.4); b.rotation.y = 0.1 * (i - 3); b.castShadow = b.receiveShadow = true; scene.add(b);
+}
+
+/* ---------- v46 destruction assets ---------- */
+const loader = new GLTFLoader();
+const loadGLB = (url) => new Promise((res, rej) => loader.load(url, res, undefined, rej));
+const manifest = await fetch(ASSETS + 'destruction_manifest.json').then(r => r.json());
+const bdef = manifest.buildings[BUILDING];
+const [chunksGltf, ruinGltf, c4Gltf] = await Promise.all([
+  loadGLB(ASSETS + bdef.chunks_glb), loadGLB(ASSETS + bdef.ruin_glb), loadGLB(ASSETS + manifest.props.c4_charge.glb)
+]);
+
+function prepMeshes(root) {
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    mats.forEach(m => { if (m.envMapIntensity !== undefined) m.envMapIntensity = 0.8; });
+  });
+}
+const building = new THREE.Group(); scene.add(building);
+const chunkRoot = chunksGltf.scene; prepMeshes(chunkRoot); building.add(chunkRoot);
+const chunks = [];
+const byName = {};
+bdef.chunks.forEach(c => byName[c.name] = c);
+chunkRoot.children.slice().forEach(node => {
+  const def = byName[node.name] || {};
+  const he = def.half_extents || [0.8, 0.8, 0.8];
+  node.updateMatrixWorld(true);
+  chunks.push({
+    m: node, home: node.position.clone(), homeQ: node.quaternion.clone(),
+    half: he, mass: (def.mass_weight || 0.06) * (bdef.rapier3d_blast.total_building_mass || 120),
+    v: new THREE.Vector3(), av: new THREE.Vector3(), q: new THREE.Quaternion(),
+    active: false, settled: true, wait: 0, impacted: false
+  });
+});
+
+const ruin = ruinGltf.scene; prepMeshes(ruin); ruin.visible = false; scene.add(ruin);
+
+// C4 charge prop (real v46 c4_charge.glb) with c4_led node
+const c4 = c4Gltf.scene; prepMeshes(c4);
+let c4led = null;
+c4.traverse(o => { if (o.name === manifest.props.c4_charge.led_node_name) c4led = o; });
+if (c4led && c4led.isMesh) { c4led.material = c4led.material.clone(); c4led.material.toneMapped = false; }
+scene.add(c4);
+
+// charge sits on the pad against the camera-facing front of the building
+const CHARGE = { x: 0.9, y: 0.12, z: 3.05 };
+c4.position.set(CHARGE.x, CHARGE.y, CHARGE.z); c4.rotation.y = 0.25;
+
+const vfx = SFDemolitionVFX.create({ THREE, scene, camera, groundY: 0.12, showBeaconBody: false, sunDirection: { x: sunDir.x, y: sunDir.y, z: sunDir.z } });
+const shake = new SFCameraFeel.TraumaShake({ decay: 1.2, frequency: 18 });
+const shakes = [];
+window.addEventListener('sf:camera-shake', e => { shake.add(e.detail.trauma); shakes.push(e.detail); window.__peakTrauma = Math.max(window.__peakTrauma || 0, e.detail.trauma); });
+const flashEl = document.getElementById('flash');
+let flashT = 99;
+window.addEventListener('sf:blast-detonate', () => { flashT = 0; });
+
+// simple camera orbit
+let yaw = 0.42, pitch = 0.2, dist = 19.5;
+const target = new THREE.Vector3(0, 2.3, 0);
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', e => drag = [e.clientX, e.clientY]);
+addEventListener('pointerup', () => drag = null);
+addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - drag[0]) * 0.005; pitch = Math.max(0.05, Math.min(1.2, pitch + (e.clientY - drag[1]) * 0.005)); drag = [e.clientX, e.clientY]; });
+
+const emit = (n, d) => dispatchEvent(new CustomEvent(n, { detail: d }));
+let collapsed = false, collapseT = 0, armed = false;
+const stateEl = document.getElementById('state');
+const blast = bdef.rapier3d_blast;
+
+function arm(seconds = 10, remaining) {
+  reset();
+  emit('sf:charge-armed', { position: CHARGE, seconds, remaining, chargeId: 'c4-1', target: BUILDING });
+  armed = true; stateEl.textContent = 'Charge armed · ' + BUILDING.replace('_', ' ') + ' · countdown';
+}
+const tmpQ = new THREE.Quaternion(), tmpA = new THREE.Vector3();
+function detonate() {
+  if (collapsed) return;
+  emit('sf:blast-detonate', { position: CHARGE, radius: 7, strength: 1, structureId: BUILDING, chargeId: 'c4-1' });
+  collapsed = true; collapseT = 0; armed = false; c4.visible = false;
+  stateEl.textContent = 'Detonation · ' + BUILDING.replace('_', ' ') + ' fracturing (' + chunks.length + ' v46 chunks)';
+  // physics stand-in driven by the manifest's rapier3d_blast params (Rapier drives this in-game)
+  chunks.forEach(c => {
+    const p = c.home;
+    const dir = new THREE.Vector3(p.x - CHARGE.x, 0, p.z - CHARGE.z);
+    const d = Math.max(0.4, dir.length()); dir.normalize();
+    const fall = Math.max(0.25, 1 - d / manifest.rapier3d_defaults.blast_falloff_radius);
+    const speed = (blast.base_impulse / 15.5) * (5.5 + 9.0 * fall);
+    const up = speed * blast.upward_bias * 1.6 + (p.y > 2.2 ? 3.2 : 1.2);
+    c.v.set(dir.x * speed + (Math.random() - .5) * 1.5, up + Math.random() * 1.5, dir.z * speed + (Math.random() - .5) * 1.5 + 1.0);
+    const ai = blast.angular_impulse;
+    c.av.set(Math.random() * ai - ai / 2, Math.random() * ai - ai / 2, Math.random() * ai - ai / 2);
+    c.wait = Math.random() * 0.06; c.active = false; c.settled = false; c.impacted = false;
+    c.m.quaternion.copy(c.homeQ);
+  });
+}
+function reset() {
+  chunks.forEach(c => { c.m.position.copy(c.home); c.m.quaternion.copy(c.homeQ); c.settled = true; c.active = false; });
+  ruin.visible = false; c4.visible = true;
+  collapsed = false; stepChunks.done = false;
+}
+// resting height: lowest bbox corner after rotation
+const box = new THREE.Box3();
+function restY(c) {
+  box.setFromObject(c.m);
+  return c.m.position.y - box.min.y + 0.12;
+}
+function stepChunks(dt) {
+  if (!collapsed) return;
+  collapseT += dt;
+  if (collapseT > 0.45) ruin.visible = true;
+  let alive = 0;
+  chunks.forEach(c => {
+    if (c.settled) return;
+    if (c.wait > 0) { c.wait -= dt; alive++; return; }
+    c.active = true; alive++;
+    c.v.y -= 19.6 * dt;
+    const damp = Math.exp(-manifest.rapier3d_defaults.linear_damping * dt * 0.5);
+    c.v.x *= damp; c.v.z *= damp;
+    c.m.position.addScaledVector(c.v, dt);
+    const ang = c.av.length();
+    if (ang > 1e-4) { tmpA.copy(c.av).multiplyScalar(1 / ang); tmpQ.setFromAxisAngle(tmpA, ang * dt); c.m.quaternion.premultiply(tmpQ); }
+    c.av.multiplyScalar(Math.exp(-manifest.rapier3d_defaults.angular_damping * dt));
+    const ry = restY(c);
+    if (c.m.position.y < ry) {
+      c.m.position.y = ry;
+      if (!c.impacted) {
+        c.impacted = true;
+        const size = Math.max(0.6, (c.half[0] + c.half[2]) * 0.5);
+        emit('sf:debris-impact', { position: { x: c.m.position.x, y: 0.12, z: c.m.position.z }, impulse: c.v.length() * 1.2, size: size });
+      }
+      c.v.y *= -manifest.rapier3d_defaults.restitution * 1.4; c.v.x *= 0.62; c.v.z *= 0.62; c.av.multiplyScalar(0.5);
+      if (Math.abs(c.v.y) < 0.9) { c.settled = true; c.v.set(0, 0, 0); c.av.set(0, 0, 0); }
+    }
+  });
+  if (alive === 0 && collapseT > 1 && !stepChunks.done) {
+    stepChunks.done = true;
+    emit('sf:structure-collapsed', { structureId: BUILDING, position: { x: 0, y: 0.12, z: 0 }, radius: 8 });
+    stateEl.textContent = 'Structure collapsed · ruin exposed · dust settling';
+  }
+  if (alive > 0) stepChunks.done = false;
+}
+
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); detonate(); }
+  if (e.key === 'c') arm();
+  if (e.key === 'r') { reset(); arm(); }
+});
+
+// scripted timeline for live view and deterministic shots
+const script = [];
+function schedule(at, fn) { script.push([at, fn]); }
+let simTime = 0, scriptIdx = 0;
+if (shot === 'armed') { arm(10, 2.2); }
+else if (shot === 'blast') { arm(10, 0.2); schedule(0.05, detonate); }
+else if (shot === 'collapse') { arm(10, 0.2); schedule(0.05, detonate); }
+else { arm(10, 6); schedule(6.0, detonate); }
+
+// C4 LED: manifest note — modulate c4_led emissiveIntensity 0.2..8.0, accelerating toward 0
+function updateC4Led() {
+  if (!c4led || !c4led.isMesh) return;
+  const blink = armed ? vfx.getBeaconBlink('c4-1') : 0;
+  c4led.material.emissiveIntensity = 0.2 + 7.8 * blink;
+}
+
+const clock = new THREE.Clock();
+let simAcc = 0;
+function frame() {
+  let dtReal = clock.getDelta();
+  simAcc += Math.min(dtReal, 1.0);
+  let n = 0;
+  const STEP = 1 / 60;
+  while (simAcc >= STEP && n < 40) {
+    simAcc -= STEP; n++;
+    simTime += STEP;
+    while (scriptIdx < script.length && simTime >= script[scriptIdx][0]) { script[scriptIdx][1](); scriptIdx++; }
+    stepChunks(STEP);
+    vfx.update(STEP);
+    shake.update(STEP);
+    flashT += STEP;
+  }
+  // screen flash: blinding at detonation, gone by ~0.18 s
+  flashEl.style.opacity = flashT < 0.2 ? String(0.55 * Math.pow(1 - flashT / 0.2, 1.6)) : '0';
+  updateC4Led();
+  const cx = Math.sin(yaw) * Math.cos(pitch) * dist, cz = Math.cos(yaw) * Math.cos(pitch) * dist, cy = Math.sin(pitch) * dist;
+  camera.position.set(target.x + cx, target.y + cy, target.z + cz);
+  camera.lookAt(target);
+  shake.apply(camera);
+  document.getElementById('tv').textContent = shake.trauma.toFixed(2);
+  document.querySelector('#bar i').style.transform = 'scaleX(' + shake.trauma + ')';
+  renderer.render(scene, camera);
+  if (shot && !window.__shotReady) {
+    const at = shot === 'armed' ? 1.0 : shot === 'blast' ? 0.38 : 3.2;
+    if (simTime >= at) {
+      window.__shotReady = true;
+      window.__stats = { building: BUILDING, chunks: chunks.length, c4led: !!c4led, calls: renderer.info.render.calls, shakes: shakes.map(s => +s.trauma.toFixed(3)), peak: window.__peakTrauma || 0 };
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__vfx = vfx;
+<\/script>
+</body>
+</html>

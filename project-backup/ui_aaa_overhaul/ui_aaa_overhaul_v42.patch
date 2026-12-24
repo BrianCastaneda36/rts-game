@@ -1,0 +1,1770 @@
+diff --git a/css/starfall_aaa_ui.css b/css/starfall_aaa_ui.css
+new file mode 100644
+index 0000000..fd9d0aa
+--- /dev/null
++++ b/css/starfall_aaa_ui.css
+@@ -0,0 +1,1589 @@
++/* ==========================================================================
++   STARFALL — AAA RTS UI & FACTION ARCHITECTURE v2 (css/starfall_aaa_ui.css)
++   4 architecturally distinct faction themes: Blue Avian, Reptilian, Nordic, Mantis.
++   Zero interference with Motion Designer's #sfPause, .sf-pause*, #msg, .sf-end*.
++   WCAG AAA contrast: >= 7.5:1 enabled text (>= 6.2:1 protan/deutan), >= 4.5:1 worst-case.
++   ========================================================================== */
++
++/* ---------- 1. FACTION DESIGN TOKENS ---------- */
++:root,
++html[data-race="avian"],
++body[data-race="BlueAvian"] {
++  --aaa-acc: #38c0ff;
++  --aaa-acc-hi: #94e3ff;
++  --aaa-acc-dim: #1d6f9e;
++  --aaa-acc-ink: #03101a;
++  --aaa-acc-glow: rgba(56, 192, 255, 0.38);
++  --aaa-acc-soft: rgba(56, 192, 255, 0.14);
++
++  --aaa-bg: rgba(7, 15, 26, 0.95);
++  --aaa-bg-deep: rgba(4, 10, 18, 0.98);
++  --aaa-bg-well: #060e19;
++  --aaa-bg-hi: #122840;
++
++  --aaa-border: rgba(56, 192, 255, 0.44);
++  --aaa-border-hi: rgba(148, 227, 255, 0.84);
++  --aaa-top-beam: linear-gradient(90deg, transparent 0%, #38c0ff 18%, #94e3ff 50%, #38c0ff 82%, transparent 100%);
++
++  --aaa-text: #eef8ff;
++  --aaa-text-muted: #b6d2e6;
++  --aaa-text-label: #7ed8ff;
++  --aaa-cost: #ffe26b;
++  --aaa-cost-no: #ff929c;
++  --aaa-good: #5ef08c;
++  --aaa-warn: #ffd54f;
++  --aaa-bad: #ff707d;
++  --aaa-shield: #7ad0ff;
++
++  --aaa-radius: 3px;
++  --aaa-cut: 11px;
++  --aaa-cut-sm: 6px;
++  --aaa-panel-tex:
++    repeating-linear-gradient(0deg, rgba(56, 192, 255, 0.032) 0 1px, transparent 1px 4px),
++    linear-gradient(180deg, rgba(20, 46, 74, 0.95) 0%, rgba(7, 15, 26, 0.96) 24%, rgba(5, 11, 20, 0.98) 100%);
++  --aaa-panel-shadow: 0 12px 34px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(166, 232, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.75);
++  --aaa-btn-bg: linear-gradient(180deg, #142a42 0%, #0b1929 52%, #07111d 100%);
++  --aaa-cta-bg: linear-gradient(180deg, #62d4ff 0%, #24a8ee 55%, #1685c7 100%);
++}
++
++html[data-race="reptilian"],
++body[data-race="Reptilian"] {
++  --aaa-acc: #c6ff00;
++  --aaa-acc-hi: #e4ff7a;
++  --aaa-acc-dim: #648500;
++  --aaa-acc-ink: #0a1202;
++  --aaa-acc-glow: rgba(198, 255, 0, 0.32);
++  --aaa-acc-soft: rgba(198, 255, 0, 0.13);
++
++  --aaa-bg: rgba(12, 18, 9, 0.96);
++  --aaa-bg-deep: rgba(7, 11, 5, 0.98);
++  --aaa-bg-well: #090e07;
++  --aaa-bg-hi: #1d2c14;
++
++  --aaa-border: rgba(168, 222, 28, 0.50);
++  --aaa-border-hi: rgba(218, 255, 92, 0.88);
++  --aaa-top-beam: repeating-linear-gradient(-45deg, #c6ff00 0 8px, #2b3812 8px 14px);
++
++  --aaa-text: #f2f9e8;
++  --aaa-text-muted: #bdd2a6;
++  --aaa-text-label: #d8ff52;
++  --aaa-cost: #ffe26b;
++  --aaa-cost-no: #ff929c;
++  --aaa-good: #78f76a;
++  --aaa-warn: #ffd84d;
++  --aaa-bad: #ff727c;
++
++  --aaa-radius: 2px;
++  --aaa-cut: 7px;
++  --aaa-cut-sm: 4px;
++  --aaa-panel-tex:
++    radial-gradient(circle at 8px 8px, rgba(198, 255, 0, 0.24) 1.5px, transparent 2px),
++    repeating-linear-gradient(-45deg, rgba(198, 255, 0, 0.024) 0 7px, transparent 7px 14px),
++    linear-gradient(180deg, rgba(32, 44, 22, 0.96) 0%, rgba(14, 21, 10, 0.97) 24%, rgba(9, 13, 7, 0.98) 100%);
++  --aaa-panel-shadow: 0 14px 36px rgba(0, 0, 0, 0.84), inset 0 2px 0 rgba(214, 255, 76, 0.20), inset 0 -2px 0 rgba(0, 0, 0, 0.88);
++  --aaa-btn-bg: linear-gradient(180deg, #26361a 0%, #15200e 52%, #0d1408 100%);
++  --aaa-cta-bg: linear-gradient(180deg, #dbff4d 0%, #b0e800 55%, #84b300 100%);
++}
++
++html[data-race="nordic"],
++body[data-race="Nordic"] {
++  --aaa-acc: #e8e2d8;
++  --aaa-acc-hi: #fffaf0;
++  --aaa-acc-dim: #8c857b;
++  --aaa-acc-ink: #12100d;
++  --aaa-acc-glow: rgba(232, 226, 216, 0.30);
++  --aaa-acc-soft: rgba(232, 226, 216, 0.13);
++
++  --aaa-bg: rgba(15, 18, 24, 0.96);
++  --aaa-bg-deep: rgba(10, 12, 16, 0.98);
++  --aaa-bg-well: #0c0f14;
++  --aaa-bg-hi: #262c36;
++
++  --aaa-border: rgba(218, 210, 198, 0.48);
++  --aaa-border-hi: rgba(255, 250, 240, 0.88);
++  --aaa-top-beam: linear-gradient(90deg, #6e6a64 0%, #e8e2d8 25%, #fffaf0 50%, #e8e2d8 75%, #6e6a64 100%);
++
++  --aaa-text: #f7f4ee;
++  --aaa-text-muted: #c8c4bc;
++  --aaa-text-label: #f4ece0;
++  --aaa-cost: #ffe278;
++  --aaa-cost-no: #ff929c;
++  --aaa-good: #72eb98;
++  --aaa-warn: #ffd659;
++  --aaa-bad: #ff7480;
++
++  --aaa-radius: 2px;
++  --aaa-cut: 10px;
++  --aaa-cut-sm: 5px;
++  --aaa-panel-tex:
++    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 3px),
++    linear-gradient(180deg, rgba(44, 50, 62, 0.96) 0%, rgba(19, 23, 30, 0.97) 24%, rgba(11, 13, 18, 0.98) 100%);
++  --aaa-panel-shadow: 0 14px 38px rgba(0, 0, 0, 0.85), inset 0 0 0 1px rgba(255, 250, 240, 0.14), inset 0 2px 0 rgba(255, 250, 240, 0.28), inset 0 -2px 0 rgba(0, 0, 0, 0.88);
++  --aaa-btn-bg: linear-gradient(180deg, #303742 0%, #1b2028 52%, #111419 100%);
++  --aaa-cta-bg: linear-gradient(180deg, #fffaf0 0%, #e8e0d3 55%, #bfb6a8 100%);
++}
++
++html[data-race="mantis"],
++body[data-race="Mantis"] {
++  --aaa-acc: #ff9438;
++  --aaa-acc-hi: #ffc890;
++  --aaa-acc-dim: #9c4a0c;
++  --aaa-acc-ink: #160902;
++  --aaa-acc-glow: rgba(255, 138, 42, 0.38);
++  --aaa-acc-soft: rgba(255, 138, 42, 0.15);
++
++  --aaa-bg: rgba(25, 16, 9, 0.96);
++  --aaa-bg-deep: rgba(16, 10, 5, 0.98);
++  --aaa-bg-well: #120b06;
++  --aaa-bg-hi: #331f10;
++
++  --aaa-border: rgba(255, 152, 62, 0.58);
++  --aaa-border-hi: #ffc890;
++  --aaa-top-beam: linear-gradient(90deg, transparent 0%, #ff8a2a 20%, #ffc890 50%, #ff8a2a 80%, transparent 100%);
++
++  --aaa-text: #fff3e4;
++  --aaa-text-muted: #e6c6a6;
++  --aaa-text-label: #ffc080;
++  --aaa-cost: #ffd67c;
++  --aaa-cost-no: #ff969e;
++  --aaa-good: #78f098;
++  --aaa-warn: #ffd55a;
++  --aaa-bad: #ff7a84;
++
++  --aaa-radius: 3px;
++  --aaa-cut: 12px;
++  --aaa-cut-sm: 6px;
++  --aaa-panel-tex:
++    radial-gradient(circle at 12px 12px, rgba(255, 166, 78, 0.065) 1.6px, transparent 1.7px),
++    radial-gradient(circle at 24px 24px, rgba(255, 166, 78, 0.055) 1.6px, transparent 1.7px),
++    linear-gradient(180deg, rgba(48, 29, 14, 0.96) 0%, rgba(26, 16, 9, 0.97) 24%, rgba(16, 10, 5, 0.98) 100%);
++  --aaa-panel-shadow: 0 14px 38px rgba(0, 0, 0, 0.86), inset 0 0 0 1px rgba(255, 200, 144, 0.28), inset 0 1px 0 rgba(255, 218, 176, 0.34);
++  --aaa-btn-bg: linear-gradient(180deg, #3a2312 0%, #221409 52%, #150c05 100%);
++  --aaa-cta-bg: linear-gradient(180deg, #ffb96e 0%, #ff8a2a 55%, #d96910 100%);
++}
++
++/* ---------- 2. SHARED AAA PANEL CHROME (CLEANLY NEUTRALIZES OLD 9-SLICE) ---------- */
++#hud {
++  font-family: Rajdhani, "Exo 2", system-ui, sans-serif;
++  font-variant-numeric: tabular-nums;
++}
++
++#hud .kp {
++  border-image: none !important;
++  border: 1px solid var(--aaa-border) !important;
++  background-color: var(--aaa-bg-well) !important;
++  background-image: var(--aaa-panel-tex) !important;
++  background-size: 24px 24px, 24px 24px, 100% 100% !important;
++  box-shadow: var(--aaa-panel-shadow) !important;
++  border-radius: var(--aaa-radius) !important;
++  color: var(--aaa-text);
++  position: relative;
++}
++
++/* Completely reset old hud.css 9-slice border-image pseudo-elements! */
++#hud .kp::before,
++#hud .kp::after {
++  content: "" !important;
++  position: absolute !important;
++  inset: auto !important;
++  border: 0 !important;
++  border-style: solid !important;
++  border-width: 0 !important;
++  border-image: none !important;
++  background: none !important;
++  filter: none !important;
++  pointer-events: none !important;
++  z-index: 6 !important;
++}
++
++/* Luminous top architectural beam on every HUD console */
++#hud .kp::before {
++  top: 0 !important;
++  left: 10px !important;
++  right: 10px !important;
++  height: 2px !important;
++  background: var(--aaa-top-beam) !important;
++  opacity: 0.9;
++}
++
++/* Sculpted bottom-right faction corner bracket */
++#hud .kp::after {
++  bottom: 2px !important;
++  right: 2px !important;
++  width: 12px !important;
++  height: 12px !important;
++  border-right: 2px solid var(--aaa-acc-hi) !important;
++  border-bottom: 2px solid var(--aaa-acc-hi) !important;
++}
++
++/* Faction-specific structural silhouettes */
++body[data-race="BlueAvian"] #hud .kp {
++  clip-path: polygon(var(--aaa-cut) 0, 100% 0, 100% calc(100% - var(--aaa-cut)), calc(100% - var(--aaa-cut)) 100%, 0 100%, 0 var(--aaa-cut));
++}
++body[data-race="Reptilian"] #hud .kp {
++  border-width: 2px !important;
++  box-shadow: var(--aaa-panel-shadow), 0 0 0 1px rgba(0, 0, 0, 0.95) !important;
++}
++body[data-race="Nordic"] #hud .kp {
++  outline: 1px solid rgba(0, 0, 0, 0.9);
++  outline-offset: 1px;
++}
++body[data-race="Mantis"] #hud .kp {
++  clip-path: polygon(0 var(--aaa-cut-sm), var(--aaa-cut-sm) 0, calc(100% - var(--aaa-cut-sm)) 0, 100% var(--aaa-cut-sm), 100% calc(100% - var(--aaa-cut-sm)), calc(100% - var(--aaa-cut-sm)) 100%, var(--aaa-cut-sm) 100%, 0 calc(100% - var(--aaa-cut-sm)));
++}
++
++/* ---------- 3. TOP COMMAND & RESOURCE BAR ---------- */
++#topbar {
++  position: fixed !important;
++  top: 8px !important;
++  left: 10px !important;
++  right: 10px !important;
++  display: grid !important;
++  grid-template-columns: minmax(195px, auto) 1fr minmax(310px, auto) !important;
++  align-items: start !important;
++  gap: 10px !important;
++  padding: 0 !important;
++  background: none !important;
++  pointer-events: none;
++  z-index: 20;
++}
++#topbar > * {
++  pointer-events: auto;
++}
++
++#crest {
++  display: flex !important;
++  align-items: center !important;
++  gap: 10px !important;
++  padding: 6px 15px 6px 9px !important;
++  min-height: 44px;
++}
++#crest .emblem {
++  width: 34px !important;
++  height: 34px !important;
++  padding: 3px;
++  background: var(--aaa-bg-well);
++  border: 1px solid var(--aaa-border-hi);
++  border-radius: 3px;
++  box-shadow: inset 0 0 10px var(--aaa-acc-soft), 0 0 10px var(--aaa-acc-glow);
++  object-fit: contain;
++  flex-shrink: 0;
++}
++#crest .title {
++  font-family: Orbitron, Rajdhani, sans-serif !important;
++  font-weight: 700 !important;
++  font-size: 13px !important;
++  letter-spacing: 0.1em !important;
++  text-transform: uppercase;
++  color: var(--aaa-text) !important;
++  line-height: 1.15;
++}
++#crest .sub {
++  display: flex;
++  align-items: center;
++  gap: 6px;
++  margin-top: 2px;
++  font-size: 12px !important;
++  font-weight: 600;
++  color: var(--aaa-text-muted) !important;
++}
++#crest .sub b {
++  color: var(--aaa-cost);
++  font-weight: 700;
++}
++#crest .pts {
++  display: inline-flex;
++  align-items: center;
++  gap: 4px;
++}
++
++#ageBox {
++  justify-self: center !important;
++  display: inline-flex !important;
++  align-items: center !important;
++  gap: 12px !important;
++  padding: 7px 22px !important;
++  min-height: 40px;
++}
++#ageBox .lbl {
++  display: inline-flex;
++  align-items: center;
++  gap: 5px;
++  font-size: 14px !important;
++  font-weight: 700;
++  color: var(--aaa-text) !important;
++  padding-right: 12px;
++  border-right: 1px solid var(--aaa-border);
++}
++#ageBox #ageName {
++  font-family: Orbitron, Rajdhani, sans-serif !important;
++  font-size: 13.5px !important;
++  font-weight: 700 !important;
++  letter-spacing: 0.15em !important;
++  text-transform: uppercase;
++  color: var(--aaa-text-label) !important;
++  text-shadow: 0 0 12px var(--aaa-acc-glow);
++}
++#ageBox #ageProg {
++  font-size: 12.5px;
++  font-weight: 700;
++  color: var(--aaa-good);
++}
++#ageBox #ageProg:empty {
++  display: none;
++}
++
++#res {
++  justify-self: end !important;
++  display: inline-flex !important;
++  align-items: center !important;
++  gap: 14px !important;
++  padding: 6px 15px !important;
++  min-height: 44px;
++  font-size: 14px !important;
++  overflow: visible !important;
++}
++#res .cr,
++#res .pw,
++#res .pop {
++  display: inline-flex;
++  align-items: center;
++  gap: 6px;
++  font-weight: 700;
++  position: relative;
++}
++#res .cr {
++  color: var(--aaa-cost) !important;
++  padding-right: 12px;
++  border-right: 1px solid var(--aaa-border);
++}
++#res .cr b {
++  font-family: Orbitron, Rajdhani, sans-serif;
++  font-size: 15px !important;
++  letter-spacing: 0.03em;
++  color: #fff6cc !important;
++}
++/* Float credit delta cleanly BELOW credits so it never collides with Power! */
++#crDelta {
++  position: absolute !important;
++  top: calc(100% + 6px) !important;
++  right: 10px !important;
++  left: auto !important;
++  font-family: Orbitron, Rajdhani, sans-serif !important;
++  font-size: 12px !important;
++  font-weight: 700 !important;
++  padding: 1px 6px;
++  background: rgba(5, 9, 15, 0.9);
++  border-radius: 2px;
++  white-space: nowrap;
++  pointer-events: none;
++}
++#res .pw {
++  padding-right: 12px;
++  border-right: 1px solid var(--aaa-border);
++}
++#res .pw-stack {
++  display: flex;
++  flex-direction: column;
++  gap: 3px;
++  line-height: 1;
++}
++#res .pw b {
++  font-size: 13.5px !important;
++  font-weight: 700;
++  color: var(--aaa-good);
++}
++#res .pw.low-power b {
++  color: var(--aaa-bad) !important;
++}
++#res .pw-gauge {
++  position: relative;
++  display: block;
++  width: 78px;
++  height: 6px;
++  background: var(--aaa-bg-well);
++  border: 1px solid rgba(255, 255, 255, 0.20);
++  overflow: hidden;
++  border-radius: 1px;
++}
++#res .pw-gauge::after {
++  content: "";
++  position: absolute;
++  inset: 0;
++  background: repeating-linear-gradient(90deg, transparent 0 11px, rgba(0, 0, 0, 0.55) 11px 13px);
++  pointer-events: none;
++}
++#res .pw-gauge i {
++  display: block;
++  height: 100%;
++  width: 100%;
++  background: linear-gradient(90deg, #2ed668, #80f7a8);
++  transition: width 0.25s ease, background 0.25s ease;
++}
++#res .pw.low-power .pw-gauge {
++  border-color: rgba(255, 96, 110, 0.9);
++  box-shadow: 0 0 10px rgba(255, 77, 94, 0.55);
++}
++#res .pw.low-power .pw-gauge i {
++  background: linear-gradient(90deg, #ff384c, #ff8a94);
++}
++#res .pop {
++  color: var(--aaa-text-muted);
++  font-size: 13px;
++}
++#res .pop b {
++  font-family: Orbitron, Rajdhani, sans-serif;
++  font-size: 14px;
++  color: var(--aaa-text);
++}
++
++.sf-ico {
++  width: 15px;
++  height: 15px;
++  flex-shrink: 0;
++  display: inline-block;
++  vertical-align: -2px;
++}
++.sf-ico-cr { color: var(--aaa-cost); }
++.sf-ico-pw { color: var(--aaa-good); }
++#res .pw.low-power .sf-ico-pw { color: var(--aaa-bad); }
++.sf-ico-clk { color: var(--aaa-acc-hi); }
++.sf-ico-pop { color: var(--aaa-acc-hi); }
++.sf-ico-star { color: var(--aaa-cost); width: 13px; height: 13px; }
++
++#dbgline {
++  grid-column: 1 / -1;
++  justify-self: end;
++  margin-top: -4px;
++}
++
++/* ---------- 4. TACTICAL MINIMAP CONSOLE ---------- */
++#mmPanel {
++  position: fixed !important;
++  left: 10px !important;
++  bottom: 10px !important;
++  padding: 23px 8px 8px 8px !important;
++  width: auto !important;
++  height: auto !important;
++  z-index: 18;
++}
++#mmPanel .mm-hdr {
++  position: absolute;
++  top: 5px;
++  left: 10px;
++  right: 10px;
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  font-family: Orbitron, Rajdhani, sans-serif;
++  font-size: 9.5px;
++  font-weight: 700;
++  letter-spacing: 0.16em;
++  text-transform: uppercase;
++  color: var(--aaa-text-label);
++  pointer-events: none;
++}
++#mmPanel .mm-dot {
++  width: 6px;
++  height: 6px;
++  border-radius: 50%;
++  background: var(--aaa-acc);
++  box-shadow: 0 0 8px var(--aaa-acc);
++}
++#minimap {
++  display: block !important;
++  width: clamp(164px, calc(196 * var(--u)), 204px) !important;
++  height: clamp(164px, calc(196 * var(--u)), 204px) !important;
++  border: 1px solid var(--aaa-border-hi) !important;
++  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.85), 0 0 14px rgba(0, 0, 0, 0.7) !important;
++  border-radius: 2px;
++  background: #04080e;
++}
++
++/* ---------- 5. SELECTION DOSSIER PANEL ---------- */
++#selPanel {
++  position: fixed !important;
++  left: clamp(194px, calc(226 * var(--u)), 234px) !important;
++  bottom: 10px !important;
++  right: auto !important;
++  width: clamp(460px, calc(100vw - 690px), 660px) !important;
++  max-width: 680px !important;
++  min-height: 118px !important;
++  padding: 11px 14px 10px 12px !important;
++  z-index: 18;
++  overflow: visible !important;
++}
++#selPanel.is-hidden {
++  display: none !important;
++}
++#selPanel .selcard {
++  display: flex !important;
++  align-items: stretch !important;
++  gap: 12px !important;
++}
++#selPanel .pf {
++  position: relative !important;
++  width: 96px !important;
++  height: 96px !important;
++  min-width: 96px !important;
++  min-height: 96px !important;
++  flex-shrink: 0;
++  background: var(--aaa-bg-well) !important;
++  border: 1px solid var(--aaa-border-hi) !important;
++  border-radius: 3px !important;
++  padding: 0 !important;
++  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.85), 0 0 14px var(--aaa-acc-soft) !important;
++  overflow: hidden;
++}
++/* Reset old hud.css .pf::after 9-slice border-image! */
++#selPanel .pf::before,
++#selPanel .pf::after {
++  content: "" !important;
++  position: absolute !important;
++  inset: auto !important;
++  border: 0 !important;
++  border-style: solid !important;
++  border-width: 0 !important;
++  border-image: none !important;
++  background: none !important;
++  pointer-events: none !important;
++  z-index: 4 !important;
++  width: 10px !important;
++  height: 10px !important;
++}
++#selPanel .pf::before {
++  top: 3px !important;
++  left: 3px !important;
++  border-top: 2px solid var(--aaa-acc-hi) !important;
++  border-left: 2px solid var(--aaa-acc-hi) !important;
++}
++#selPanel .pf::after {
++  bottom: 3px !important;
++  right: 3px !important;
++  border-bottom: 2px solid var(--aaa-acc) !important;
++  border-right: 2px solid var(--aaa-acc) !important;
++}
++#selPanel .pf img,
++#selPanel .pf canvas.sf-pt,
++#selPanel .pf .enemy {
++  position: absolute !important;
++  inset: 0 !important;
++  width: 100% !important;
++  height: 100% !important;
++  object-fit: cover !important;
++  border-radius: 0 !important;
++}
++#selPanel .pf .enemy {
++  background: radial-gradient(circle at 50% 45%, #3a1218 0%, #140709 100%) !important;
++  font-family: Orbitron, sans-serif;
++  font-weight: 800;
++  font-size: 40px !important;
++  text-shadow: 0 0 14px rgba(255, 77, 94, 0.7);
++}
++#selPanel .selmain {
++  flex: 1;
++  min-width: 0;
++  display: flex;
++  flex-direction: column;
++  justify-content: center;
++}
++#selPanel .sel-head {
++  display: flex;
++  align-items: baseline;
++  justify-content: space-between;
++  gap: 10px;
++}
++#selPanel .selmain h2 {
++  margin: 0 !important;
++  font-family: Orbitron, "Exo 2", sans-serif !important;
++  font-weight: 700 !important;
++  font-size: 17px !important;
++  letter-spacing: 0.04em;
++  line-height: 1.15 !important;
++  color: var(--aaa-text);
++  white-space: nowrap;
++  overflow: hidden;
++  text-overflow: ellipsis;
++}
++#selPanel .role {
++  font-size: 11px !important;
++  font-weight: 700 !important;
++  color: var(--aaa-text-label) !important;
++  text-transform: uppercase;
++  letter-spacing: 0.12em !important;
++  white-space: nowrap;
++}
++
++/* Segmented AAA HP & Shield telemetry bars */
++#selPanel .hp-row {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  margin-top: 6px;
++}
++#selPanel .hpbar {
++  position: relative;
++  flex: 1;
++  height: 11px !important;
++  max-width: none !important;
++  margin-top: 0 !important;
++  background: var(--aaa-bg-well) !important;
++  border: 1px solid rgba(255, 255, 255, 0.20) !important;
++  outline: none !important;
++  border-radius: 2px !important;
++  overflow: hidden;
++  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85);
++}
++#selPanel .hpbar::after {
++  content: "";
++  position: absolute;
++  inset: 0;
++  background: repeating-linear-gradient(90deg, transparent 0 9.6%, rgba(0, 0, 0, 0.42) 9.6% 10%);
++  pointer-events: none;
++}
++#selPanel .hpbar i {
++  display: block;
++  height: 100%;
++  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
++  transition: width 0.18s ease;
++}
++#selPanel .hp-val {
++  font-family: Orbitron, Rajdhani, sans-serif;
++  font-size: 11.5px;
++  font-weight: 700;
++  color: var(--aaa-text);
++  min-width: 68px;
++  text-align: right;
++}
++#selPanel .hpbar.sh {
++  height: 5px !important;
++  margin-top: 3px !important;
++  max-width: calc(100% - 76px) !important;
++}
++#selPanel .hpbar.sh::after {
++  display: none;
++}
++#selPanel .hpbar.sh i {
++  background: linear-gradient(90deg, #3ea8ff, #9ce0ff) !important;
++}
++
++/* Precision telemetry stat chips */
++#selPanel .stats {
++  margin-top: 7px !important;
++  display: flex !important;
++  flex-wrap: wrap !important;
++  gap: 5px 6px !important;
++  font-size: 12.5px !important;
++}
++#selPanel .stats span {
++  display: inline-flex;
++  align-items: center;
++  gap: 5px;
++  padding: 2px 8px;
++  background: var(--aaa-bg-well);
++  border: 1px solid var(--aaa-border);
++  border-radius: 2px;
++  color: var(--aaa-text-muted);
++  font-weight: 600;
++  line-height: 1.25;
++}
++#selPanel .stats span b {
++  color: var(--aaa-text) !important;
++  font-weight: 700;
++}
++#selPanel .selmeta {
++  margin-top: 5px !important;
++  font-size: 11.5px !important;
++  color: var(--aaa-text-muted) !important;
++  white-space: nowrap;
++  overflow: hidden;
++  text-overflow: ellipsis;
++}
++#selPanel .flavor {
++  display: none;
++}
++
++/* Multi-select grid */
++#selPanel .multi {
++  display: flex !important;
++  flex-wrap: wrap !important;
++  gap: 6px !important;
++  margin-top: 7px !important;
++}
++#selPanel .multi .mu {
++  position: relative;
++  width: 50px !important;
++  height: 50px !important;
++  min-width: 46px !important;
++  min-height: 46px !important;
++  background: var(--aaa-bg-well) !important;
++  border: 1px solid var(--aaa-border-hi) !important;
++  border-radius: 3px;
++  overflow: hidden;
++  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
++}
++#selPanel .multi .mu b {
++  position: absolute !important;
++  right: 2px !important;
++  bottom: 2px !important;
++  padding: 0 4px;
++  background: rgba(4, 8, 14, 0.94);
++  border: 1px solid var(--aaa-border);
++  border-radius: 2px;
++  font-size: 11px !important;
++  font-weight: 700;
++  color: var(--aaa-text) !important;
++  line-height: 1.3;
++  text-shadow: none !important;
++}
++
++/* Dedicated hotkey footer strip — never clipped! */
++#selPanel .sf-hotkeys {
++  margin-top: 8px !important;
++  padding-top: 6px !important;
++  border-top: 1px solid var(--aaa-border);
++  font-size: 12px !important;
++  line-height: 1.45 !important;
++  color: var(--aaa-text-muted) !important;
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: 4px 10px;
++}
++#selPanel .sf-hotkeys b,
++#selPanel .sf-hotkeys kbd {
++  display: inline-block;
++  font-family: Rajdhani, sans-serif;
++  font-weight: 700;
++  font-size: 11.5px;
++  padding: 0 5px;
++  margin-right: 2px;
++  background: var(--aaa-bg-hi);
++  border: 1px solid var(--aaa-border-hi);
++  border-radius: 2px;
++  color: var(--aaa-text) !important;
++  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.8);
++}
++
++/* ---------- 6. COMMAND CARD / BUILD SIDEBAR ---------- */
++#sidebar {
++  position: fixed !important;
++  right: 10px !important;
++  bottom: 10px !important;
++  left: auto !important;
++  top: auto !important;
++  width: clamp(396px, calc(438 * var(--u)), 464px) !important;
++  max-height: calc(100vh - 76px) !important;
++  padding: 11px 11px 11px 11px !important;
++  overflow-y: auto;
++  overflow-x: hidden;
++  scrollbar-width: thin;
++  scrollbar-color: var(--aaa-border-hi) var(--aaa-bg-well);
++  z-index: 18;
++}
++
++#sidebar .hdr {
++  display: flex !important;
++  align-items: center !important;
++  gap: 8px !important;
++  font-family: Orbitron, Rajdhani, sans-serif !important;
++  font-size: 11px !important;
++  font-weight: 700 !important;
++  letter-spacing: 0.14em !important;
++  text-transform: uppercase !important;
++  color: var(--aaa-text-label) !important;
++  margin: 8px 0 5px !important;
++  padding-bottom: 3px;
++  border-bottom: 1px solid var(--aaa-border);
++}
++#sidebar .hdr:first-child {
++  margin-top: 0 !important;
++}
++#sidebar .hdr::before {
++  content: "";
++  width: 6px;
++  height: 6px;
++  background: var(--aaa-acc);
++  box-shadow: 0 0 6px var(--aaa-acc);
++  flex-shrink: 0;
++}
++#sidebar .hdr small {
++  font-family: Rajdhani, sans-serif !important;
++  font-size: 12px !important;
++  font-weight: 600 !important;
++  color: var(--aaa-text-muted) !important;
++  text-transform: none !important;
++  letter-spacing: 0.01em !important;
++  margin-left: auto;
++}
++
++#sidebar .grid {
++  display: grid !important;
++  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
++  gap: 5px !important;
++}
++#ageBtns .pbtn {
++  grid-column: span 2 !important;
++  aspect-ratio: 2.15 / 1 !important;
++  min-height: 54px !important;
++}
++#ageBtns .pbtn img {
++  object-position: center 42% !important;
++}
++
++/* Sculpted command card buttons */
++#sidebar .pbtn {
++  position: relative !important;
++  aspect-ratio: 1 / 1.06 !important;
++  min-height: 62px !important;
++  background: var(--aaa-bg-well) !important;
++  border: 1px solid var(--aaa-border) !important;
++  border-radius: 3px !important;
++  overflow: hidden !important;
++  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 3px 8px rgba(0, 0, 0, 0.70) !important;
++  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease !important;
++  cursor: pointer;
++}
++#sidebar .pbtn::before {
++  content: "" !important;
++  position: absolute !important;
++  inset: 0 !important;
++  border: 0 !important;
++  border-image: none !important;
++  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10) 0%, transparent 26%, rgba(4, 8, 14, 0.12) 60%, rgba(4, 8, 14, 0.90) 100%) !important;
++  pointer-events: none;
++  z-index: 2 !important;
++}
++#sidebar .pbtn img,
++#sidebar .pbtn canvas.sf-pt {
++  position: absolute !important;
++  inset: 0 !important;
++  width: 100% !important;
++  height: 100% !important;
++  object-fit: cover !important;
++  border-radius: 0 !important;
++  z-index: 0 !important;
++  transition: transform 0.16s ease, filter 0.16s ease !important;
++}
++#sidebar .pbtn:not(.dis) {
++  border-color: var(--aaa-border-hi) !important;
++  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 0 10px var(--aaa-acc-soft), 0 3px 8px rgba(0, 0, 0, 0.72) !important;
++}
++#sidebar .pbtn:not(.dis):hover {
++  border-color: #fff !important;
++  box-shadow: 0 0 16px var(--aaa-acc-glow), inset 0 0 0 1px var(--aaa-acc-hi) !important;
++  transform: translateY(-2px);
++  z-index: 4;
++}
++#sidebar .pbtn:not(.dis):hover img {
++  transform: scale(1.06);
++}
++#sidebar .pbtn:not(.dis):active {
++  transform: translateY(0) scale(0.97);
++}
++#sidebar .pbtn.active,
++#sidebar .pbtn.building {
++  border-color: var(--aaa-acc-hi) !important;
++  box-shadow: 0 0 18px var(--aaa-acc-glow), inset 0 0 0 1.5px var(--aaa-acc-hi) !important;
++}
++#sidebar .pbtn.race:not(.dis) {
++  border-color: var(--aaa-acc-hi) !important;
++}
++#sidebar .pbtn.race img {
++  box-shadow: none !important;
++}
++
++#sidebar .pbtn .cost {
++  position: absolute !important;
++  top: 2px !important;
++  right: 2px !important;
++  left: auto !important;
++  bottom: auto !important;
++  padding: 1px 4px !important;
++  font-family: Rajdhani, sans-serif !important;
++  font-size: 11px !important;
++  font-weight: 700 !important;
++  line-height: 1.15 !important;
++  color: var(--aaa-cost) !important;
++  background: rgba(5, 9, 15, 0.94) !important;
++  border: 1px solid rgba(255, 226, 107, 0.38) !important;
++  border-radius: 2px !important;
++  z-index: 5 !important;
++  text-shadow: none !important;
++}
++
++#sidebar .pbtn .name,
++#sidebar .pbtn .name.long {
++  position: absolute !important;
++  left: 0 !important;
++  right: 0 !important;
++  bottom: 0 !important;
++  padding: 2px 3px 3px !important;
++  font-family: Rajdhani, sans-serif !important;
++  font-size: 11.5px !important;
++  font-weight: 700 !important;
++  line-height: 1.05 !important;
++  letter-spacing: 0.01em !important;
++  color: var(--aaa-text) !important;
++  background: rgba(5, 9, 15, 0.94) !important;
++  border-top: 1px solid rgba(255, 255, 255, 0.12);
++  text-align: center !important;
++  text-shadow: 0 1px 2px #000 !important;
++  z-index: 4 !important;
++  white-space: normal !important;
++  overflow: hidden;
++}
++
++#sidebar .pbtn .q {
++  position: absolute !important;
++  top: 2px !important;
++  left: 2px !important;
++  min-width: 17px;
++  padding: 0 4px;
++  font-family: Orbitron, Rajdhani, sans-serif !important;
++  font-size: 11px !important;
++  font-weight: 800 !important;
++  line-height: 17px;
++  text-align: center;
++  color: var(--aaa-acc-ink) !important;
++  background: var(--aaa-acc) !important;
++  border-radius: 2px;
++  box-shadow: 0 0 8px var(--aaa-acc-glow);
++  z-index: 6 !important;
++}
++#sidebar .pbtn .q:empty {
++  display: none !important;
++}
++
++#sidebar .pbtn .prog {
++  position: absolute !important;
++  left: 0 !important;
++  bottom: 0 !important;
++  height: 3px !important;
++  background: var(--aaa-acc-hi) !important;
++  box-shadow: 0 0 8px var(--aaa-acc);
++  z-index: 6 !important;
++}
++
++#sidebar .pbtn.dis {
++  opacity: 1 !important;
++  border-color: rgba(150, 175, 200, 0.28) !important;
++  cursor: not-allowed;
++}
++#sidebar .pbtn.dis .name {
++  color: var(--aaa-text-muted) !important;
++  background: rgba(6, 10, 16, 0.95) !important;
++}
++#sidebar .pbtn.dis .cost {
++  color: #d2deeb !important;
++  border-color: rgba(180, 200, 220, 0.28) !important;
++}
++#sidebar .pbtn.dis.no-funds img,
++#sidebar .pbtn.dis.no-funds canvas.sf-pt {
++  filter: saturate(0.70) brightness(0.84) !important;
++}
++#sidebar .pbtn.dis.no-funds .cost {
++  color: var(--aaa-cost-no) !important;
++  border-color: rgba(255, 112, 125, 0.65) !important;
++  background: rgba(36, 8, 12, 0.95) !important;
++}
++#sidebar .pbtn.locked::after {
++  content: "" !important;
++  position: absolute !important;
++  top: 2px !important;
++  left: 2px !important;
++  right: auto !important;
++  bottom: auto !important;
++  width: 16px !important;
++  height: 16px !important;
++  background: rgba(24, 15, 5, 0.94) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23ffd88a'%3E%3Cpath d='M5 7V5a3 3 0 0 1 6 0v2h1a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h1zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2z'/%3E%3C/svg%3E") center / 11px 11px no-repeat !important;
++  border: 1px solid rgba(255, 210, 120, 0.55) !important;
++  border-radius: 2px !important;
++  z-index: 6 !important;
++}
++
++body[data-race="Mantis"] #sidebar .hdr,
++body[data-race="Mantis"] #sidebar .pbtn .name {
++  color: #ffc890 !important;
++  text-shadow: 0 1px 2px #000 !important;
++}
++body[data-race="Mantis"] #sidebar .pbtn .cost {
++  color: #ffd67c !important;
++  background: rgba(18, 11, 6, 0.96) !important;
++  border-color: rgba(255, 200, 144, 0.44) !important;
++}
++body[data-race="Mantis"] #sidebar .pbtn.dis .name,
++body[data-race="Mantis"] #sidebar .pbtn.dis .cost {
++  color: #ecc49c !important;
++  opacity: 1 !important;
++}
++body[data-race="Mantis"] #sidebar .pbtn.dis.no-funds .cost {
++  color: #ff9ea6 !important;
++}
++
++/* ---------- 7. TOASTS, ALERTS & TOOLTIPS ---------- */
++#toast {
++  font-family: Rajdhani, sans-serif !important;
++  font-weight: 700 !important;
++  font-size: 14.5px !important;
++  letter-spacing: 0.04em !important;
++  padding: 9px 22px !important;
++  background: var(--aaa-bg-deep) !important;
++  border: 1px solid var(--aaa-border-hi) !important;
++  border-left: 4px solid var(--aaa-acc) !important;
++  border-right: 4px solid var(--aaa-acc) !important;
++  border-radius: 3px !important;
++  color: var(--aaa-text) !important;
++  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.80), 0 0 18px var(--aaa-acc-glow) !important;
++  top: 62px !important;
++}
++#toast.sf-toast--error {
++  background: rgba(34, 8, 12, 0.97) !important;
++  border-color: rgba(255, 112, 126, 0.88) !important;
++  border-left: 4px solid #ff4d5e !important;
++  border-right: 4px solid #ff4d5e !important;
++  color: #ffe8eb !important;
++  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.84), 0 0 18px rgba(255, 77, 94, 0.40) !important;
++}
++
++#alerts .alert {
++  background: var(--aaa-bg-deep) !important;
++  border: 1px solid var(--aaa-border-hi) !important;
++  border-left: 3px solid var(--aaa-acc) !important;
++  border-radius: 2px !important;
++  padding: 6px 12px !important;
++  color: var(--aaa-text) !important;
++  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72) !important;
++}
++#alerts .alert::before,
++#alerts .alert::after {
++  display: none !important;
++}
++
++#tip {
++  background: var(--aaa-bg-deep) !important;
++  border: 1px solid var(--aaa-border-hi) !important;
++  border-top: 3px solid var(--aaa-acc) !important;
++  border-radius: 3px !important;
++  padding: 10px 13px !important;
++  color: var(--aaa-text) !important;
++  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.86), 0 0 16px var(--aaa-acc-soft) !important;
++  font-size: 13px !important;
++  line-height: 1.4 !important;
++  max-width: 270px !important;
++}
++#tip::before,
++#tip::after {
++  display: none !important;
++}
++
++/* ---------- 8. MAIN MENU, RACE PICKER & DIFFICULTY PICKER ---------- */
++#menu {
++  background: transparent !important;
++  padding: 12px 24px !important;
++  gap: clamp(16px, 2.4vw, 36px) !important;
++  align-items: center !important;
++  justify-content: center !important;
++}
++
++#menu .menu-card {
++  position: relative;
++  width: min(420px, 92vw) !important;
++  padding: 14px 18px 12px !important;
++  background-color: var(--aaa-bg-well) !important;
++  background-image: var(--aaa-panel-tex) !important;
++  background-size: 24px 24px, 24px 24px, 100% 100% !important;
++  border: 1px solid var(--aaa-border-hi) !important;
++  border-radius: var(--aaa-radius) !important;
++  box-shadow: var(--aaa-panel-shadow), 0 0 44px rgba(0, 0, 0, 0.75) !important;
++  backdrop-filter: blur(10px) !important;
++  color: var(--aaa-text) !important;
++  box-sizing: border-box !important;
++}
++#menu .menu-card::before {
++  content: "";
++  position: absolute;
++  top: 0;
++  left: 14px;
++  right: 14px;
++  height: 2px;
++  background: var(--aaa-top-beam);
++  pointer-events: none;
++}
++#menu .menu-card::after {
++  content: "";
++  position: absolute;
++  bottom: 3px;
++  right: 3px;
++  width: 14px;
++  height: 14px;
++  border-right: 2px solid var(--aaa-acc-hi);
++  border-bottom: 2px solid var(--aaa-acc-hi);
++  pointer-events: none;
++}
++
++#menu .sf-menu {
++  width: min(100%, 320px) !important;
++  margin: 0 auto 2px !important;
++}
++#menu .menu-stats {
++  display: flex;
++  justify-content: center;
++  align-items: center;
++  gap: 14px;
++  padding: 4px 10px;
++  margin: 3px 0 6px !important;
++  background: var(--aaa-bg-well);
++  border: 1px solid var(--aaa-border);
++  border-radius: 2px;
++  font-size: 13px !important;
++  color: var(--aaa-text-muted) !important;
++}
++#menu .menu-stats b {
++  color: var(--aaa-text) !important;
++  font-weight: 700;
++}
++
++#menu #raceInfo {
++  font-family: "Exo 2", sans-serif !important;
++  font-size: 12.5px !important;
++  line-height: 1.35 !important;
++  min-height: 2.8em !important;
++  padding: 6px 10px;
++  margin: 3px 0 6px;
++  background: var(--aaa-bg-well);
++  border-left: 3px solid var(--aaa-acc);
++  border-radius: 2px;
++  color: var(--aaa-text) !important;
++  text-align: left;
++}
++#menu #raceInfo i {
++  display: block;
++  margin-top: 2px;
++  font-size: 12px;
++  color: var(--aaa-text-muted);
++}
++
++#menu .menu-row {
++  margin: 4px 0 !important;
++  font-size: 13px !important;
++  color: var(--aaa-text-muted);
++}
++#menu select,
++#menu input[type="text"],
++#menu input:not([type="range"]):not([type="checkbox"]) {
++  background: var(--aaa-bg-well) !important;
++  border: 1px solid var(--aaa-border) !important;
++  border-radius: 2px !important;
++  color: var(--aaa-text) !important;
++  padding: 4px 8px !important;
++  font-family: Rajdhani, sans-serif !important;
++  font-weight: 700 !important;
++  font-size: 13px !important;
++}
++#menu #joinCode {
++  letter-spacing: 0.16em;
++  text-align: center;
++  text-transform: uppercase;
++}
++
++#menu .sf-diff {
++  margin: 5px 0 6px !important;
++}
++#menu .sf-diff__lbl {
++  font-family: Orbitron, Rajdhani, sans-serif !important;
++  font-size: 10px !important;
++  font-weight: 700 !important;
++  letter-spacing: 0.14em !important;
++  color: var(--aaa-text-label) !important;
++  opacity: 1 !important;
++  margin-bottom: 3px !important;
++}
++#menu .sf-diff__seg {
++  background: var(--aaa-bg-well) !important;
++  padding: 3px !important;
++  border: 1px solid var(--aaa-border) !important;
++  border-radius: 3px !important;
++  gap: 4px !important;
++}
++#menu .sf-diff__opt {
++  font-family: Orbitron, Rajdhani, sans-serif !important;
++  font-size: 11.5px !important;
++  font-weight: 700 !important;
++  letter-spacing: 0.08em !important;
++  text-transform: uppercase !important;
++  padding: 7px 6px !important;
++  border-radius: 2px !important;
++  border: 1px solid transparent !important;
++  background: transparent !important;
++  color: var(--aaa-text) !important;
++}
++#menu .sf-diff__opt:hover {
++  background: var(--aaa-bg-hi) !important;
++  border-color: var(--aaa-border-hi) !important;
++  color: #fff !important;
++}
++#menu .sf-diff__opt[aria-checked="true"] {
++  background: var(--aaa-cta-bg) !important;
++  color: var(--aaa-acc-ink) !important;
++  border-color: var(--aaa-acc-hi) !important;
++  box-shadow: 0 0 12px var(--aaa-acc-glow) !important;
++}
++#menu .sf-diff__hint {
++  margin: 3px 0 0 !important;
++  font-size: 12px !important;
++  color: var(--aaa-text-muted) !important;
++  opacity: 1 !important;
++  min-height: 1.2em !important;
++}
++
++#menu button.big {
++  font-family: Orbitron, Rajdhani, sans-serif !important;
++  font-weight: 700 !important;
++  font-size: 12px !important;
++  letter-spacing: 0.09em !important;
++  text-transform: uppercase !important;
++  padding: 8px 12px !important;
++  margin: 4px 0 !important;
++  border-radius: 3px !important;
++  background: var(--aaa-btn-bg) !important;
++  border: 1px solid var(--aaa-border) !important;
++  color: var(--aaa-text) !important;
++  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 10px rgba(0, 0, 0, 0.5) !important;
++  transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease !important;
++}
++#menu button.big:hover {
++  border-color: var(--aaa-acc-hi) !important;
++  box-shadow: 0 0 14px var(--aaa-acc-glow), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
++  transform: translateY(-1px);
++}
++#menu #btnSP {
++  padding: 12px 16px !important;
++  font-size: 14.5px !important;
++  font-weight: 800 !important;
++  letter-spacing: 0.14em !important;
++  background: var(--aaa-cta-bg) !important;
++  color: var(--aaa-acc-ink) !important;
++  border: 1px solid var(--aaa-acc-hi) !important;
++  box-shadow: 0 0 22px var(--aaa-acc-glow), inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
++  margin: 6px 0 !important;
++}
++#menu #btnSP:hover {
++  filter: brightness(1.08);
++  box-shadow: 0 0 28px var(--aaa-acc-glow), inset 0 1px 0 rgba(255, 255, 255, 0.7) !important;
++}
++#menu .menu-row.join {
++  display: grid !important;
++  grid-template-columns: 1fr 110px !important;
++  gap: 6px !important;
++  align-items: stretch !important;
++}
++#menu .menu-row.join button.big {
++  margin: 0 !important;
++  padding: 7px 10px !important;
++}
++#menu .menu-vol {
++  margin: 4px 0 !important;
++  padding: 6px 10px !important;
++  background: var(--aaa-bg-well) !important;
++  border: 1px solid var(--aaa-border) !important;
++  border-radius: 3px !important;
++}
++#menu .menu-vol .vol-hdr {
++  font-family: Orbitron, Rajdhani, sans-serif !important;
++  font-size: 10px !important;
++  letter-spacing: 0.14em !important;
++  color: var(--aaa-text-label) !important;
++  margin-bottom: 3px !important;
++}
++#menu .menu-vol label {
++  font-size: 12px !important;
++  color: var(--aaa-text) !important;
++}
++#menu .menu-vol input[type="range"] {
++  accent-color: var(--aaa-acc) !important;
++}
++#menu #bootProg {
++  margin-top: 5px !important;
++}
++#menu #bootProg .bootProg-msg {
++  font-size: 11px !important;
++  margin-bottom: 3px !important;
++  color: var(--aaa-text-muted) !important;
++}
++#menu #bootProg .bootProg-track {
++  height: 4px !important;
++}
++#menu #bootProg .bootProg-bar {
++  background: var(--aaa-cta-bg) !important;
++}
++#raceCards .rc-random {
++  background: var(--aaa-bg-deep) !important;
++  border: 1px solid var(--aaa-border-hi) !important;
++  color: var(--aaa-text) !important;
++  border-radius: 3px !important;
++  padding: 8px 20px !important;
++  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
++}
++#raceCards .rc-random:hover,
++#raceCards .rc-random.is-selected {
++  border-color: var(--aaa-acc-hi) !important;
++  box-shadow: 0 0 18px var(--aaa-acc-glow) !important;
++  color: #fff !important;
++}
++
++/* ---------- 9. RESPONSIVE FIT FOR 1366x768 DESKTOPS ---------- */
++@media (min-width: 1200px) and (max-height: 860px) {
++  #menu {
++    padding: 8px 18px !important;
++  }
++  #menu .menu-card {
++    padding: 10px 16px 10px !important;
++    width: min(404px, 92vw) !important;
++  }
++  #menu .sf-menu {
++    width: min(100%, 255px) !important;
++    margin-bottom: 0 !important;
++  }
++  #mmPanel {
++    padding: 21px 7px 7px 7px !important;
++  }
++  #minimap {
++    width: 162px !important;
++    height: 162px !important;
++  }
++  #selPanel {
++    left: 196px !important;
++    width: 560px !important;
++    max-width: calc(100vw - 636px) !important;
++    padding: 9px 12px 8px 10px !important;
++  }
++  #selPanel .pf {
++    width: 84px !important;
++    height: 84px !important;
++    min-width: 84px !important;
++    min-height: 84px !important;
++  }
++  #selPanel .selmain h2 {
++    font-size: 15.5px !important;
++  }
++  #selPanel .sf-hotkeys {
++    margin-top: 6px !important;
++    padding-top: 5px !important;
++    font-size: 11.5px !important;
++  }
++  #sidebar {
++    width: 416px !important;
++    padding: 9px 9px 9px 9px !important;
++  }
++  #sidebar .pbtn {
++    min-height: 58px !important;
++  }
++  #sidebar .pbtn .name,
++  #sidebar .pbtn .name.long {
++    font-size: 11px !important;
++    padding: 2px 2px 2px !important;
++  }
++  #sidebar .pbtn .cost {
++    font-size: 10.5px !important;
++  }
++}
++
++/* Pass 3: crisp monochrome SVG glyphs inside menu buttons */
++#menu button.big .sf-mico,
++#menu .vol-hdr .sf-mico {
++  width: 14px;
++  height: 14px;
++  vertical-align: -2px;
++  margin-right: 6px;
++  display: inline-block;
++  opacity: 0.92;
++}
++#menu #btnSP .sf-mico {
++  width: 13px;
++  height: 13px;
++  vertical-align: -1px;
++}
++
++
++/* ==========================================================================
++   PASS 4 QA POLISH: 1080p UPWARD SCALING, MENU DRAWERS, HUD PAUSE/MUTE, SEL CMDS
++   ========================================================================== */
++
++/* HUD Pause (ESC) & Mute buttons in #topbar #res */
++#res .hud-acts {
++  display: inline-flex;
++  align-items: center;
++  gap: 5px;
++  padding-left: 10px;
++  border-left: 1px solid var(--aaa-border);
++}
++#res .hud-act {
++  display: inline-flex;
++  align-items: center;
++  justify-content: center;
++  gap: 4px;
++  height: 28px;
++  padding: 0 8px;
++  background: var(--aaa-bg-well);
++  border: 1px solid var(--aaa-border);
++  border-radius: 2px;
++  color: var(--aaa-text);
++  font-family: Orbitron, Rajdhani, sans-serif;
++  font-size: 10.5px;
++  font-weight: 700;
++  letter-spacing: 0.08em;
++  cursor: pointer;
++  transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
++}
++#res .hud-act:hover {
++  border-color: var(--aaa-acc-hi);
++  background: var(--aaa-bg-hi);
++  box-shadow: 0 0 10px var(--aaa-acc-glow);
++}
++#res .hud-act.is-muted {
++  border-color: rgba(255, 112, 125, 0.75);
++  color: var(--aaa-bad);
++  background: rgba(36, 8, 12, 0.92);
++}
++
++/* Selection Dossier tactical command buttons (fills right side cleanly) */
++#selPanel .sel-cmds {
++  display: flex;
++  flex-direction: column;
++  justify-content: center;
++  gap: 4px;
++  padding-left: 10px;
++  border-left: 1px solid var(--aaa-border);
++  flex-shrink: 0;
++}
++#selPanel .sel-cmd {
++  display: inline-flex;
++  align-items: center;
++  gap: 6px;
++  padding: 4px 9px;
++  background: var(--aaa-btn-bg);
++  border: 1px solid var(--aaa-border);
++  border-radius: 2px;
++  color: var(--aaa-text);
++  font-family: Rajdhani, sans-serif;
++  font-size: 12px;
++  font-weight: 700;
++  letter-spacing: 0.04em;
++  text-transform: uppercase;
++  cursor: pointer;
++  white-space: nowrap;
++  transition: border-color 0.12s ease, box-shadow 0.12s ease;
++}
++#selPanel .sel-cmd:hover {
++  border-color: var(--aaa-acc-hi);
++  box-shadow: 0 0 10px var(--aaa-acc-glow);
++}
++#selPanel .sel-cmd kbd {
++  display: inline-block;
++  min-width: 16px;
++  padding: 0 4px;
++  text-align: center;
++  font-family: Orbitron, Rajdhani, sans-serif;
++  font-size: 10px;
++  font-weight: 700;
++  background: var(--aaa-bg-well);
++  border: 1px solid var(--aaa-border-hi);
++  border-radius: 2px;
++  color: var(--aaa-text-label);
++}
++
++/* Brighter disabled cards + clean category header scrims + >= 12px sublabels */
++#sidebar .hdr {
++  background: rgba(5, 9, 15, 0.78);
++  padding: 4px 8px !important;
++  border-radius: 2px;
++}
++#sidebar .hdr small {
++  font-size: 12px !important;
++}
++#sidebar .pbtn.dis img,
++#sidebar .pbtn.dis canvas.sf-pt {
++  filter: grayscale(0.30) brightness(0.80) contrast(0.98) !important;
++}
++
++/* Menu drawers (keeps .menu-card <= 600px tall at 1366x768!) */
++#menu .menu-row.three {
++  display: grid !important;
++  grid-template-columns: repeat(3, 1fr) !important;
++  gap: 6px !important;
++}
++#menu .menu-drawer {
++  margin: 4px 0 !important;
++  padding: 8px 10px !important;
++  background: var(--aaa-bg-well) !important;
++  border: 1px solid var(--aaa-border) !important;
++  border-radius: 3px !important;
++}
++#menu .menu-drawer[hidden] {
++  display: none !important;
++}
++#menu button.big.is-open {
++  border-color: var(--aaa-acc-hi) !important;
++  background: var(--aaa-bg-hi) !important;
++  box-shadow: 0 0 12px var(--aaa-acc-glow) !important;
++}
++
++/* Darken unselected race cards backing & enforce >= 12px subtitles */
++#raceCards .race-card:not(.rc-random) {
++  background: rgba(6, 10, 16, 0.76) !important;
++  border: 1px solid rgba(255, 255, 255, 0.16) !important;
++  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
++}
++#raceCards.is-in.has-pick .race-card:not(.is-selected):not(.rc-random) {
++  opacity: 0.68 !important;
++}
++#menu #raceInfo,
++#menu .sf-diff__hint {
++  font-size: 12px !important;
++}
++
++/* FIX INVERTED 1080p SCALING: scale #sidebar tiles UP to 74x76px at 1920x1080 (never smaller than 768p!) */
++@media (min-width: 1600px) and (min-height: 950px) {
++  #sidebar {
++    width: 492px !important;
++    padding: 12px 13px 13px !important;
++  }
++  #sidebar .grid {
++    gap: 6px !important;
++  }
++  #sidebar .pbtn {
++    min-height: 76px !important;
++  }
++  #sidebar .pbtn .name,
++  #sidebar .pbtn .name.long,
++  body[data-race="Mantis"] #sidebar .pbtn .name,
++  body[data-race="Mantis"] #sidebar .pbtn .name.long {
++    font-size: 12px !important;
++    line-height: 1.08 !important;
++    padding: 3px 2px 3px !important;
++    letter-spacing: 0 !important;
++    left: 0 !important;
++    right: 0 !important;
++    bottom: 0 !important;
++    overflow: visible !important;
++  }
++  #sidebar .pbtn .cost,
++  body[data-race="Mantis"] #sidebar .pbtn .cost {
++    font-size: 11.5px !important;
++    top: 3px !important;
++    right: 3px !important;
++  }
++  #selPanel {
++    left: 236px !important;
++    width: clamp(580px, calc(100vw - 760px), 760px) !important;
++    max-width: 760px !important;
++    padding: 12px 16px !important;
++  }
++  #selPanel .pf {
++    width: 104px !important;
++    height: 104px !important;
++    min-width: 104px !important;
++    min-height: 104px !important;
++  }
++}
+diff --git a/index.html b/index.html
+index 18518a3..ebd9aaa 100644
+--- a/index.html
++++ b/index.html
+@@ -96,7 +96,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
+ <script>
+ // Stylesheets and hud-motion must not block first paint (upgrade or cold). media=print + onload is the non-blocking pattern.
+ (function () {
+-  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css'];
++  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css', 'css/starfall_aaa_ui.css'];
+   for (var i = 0; i < hrefs.length; i++) {
+     document.write('<link rel="stylesheet" href="' + hrefs[i] + '" media="print" onload="this.media=\'all\'">');
+   }
+@@ -192,15 +192,15 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
+ <canvas id="overlay"></canvas>
+ <div id="hud">
+   <div id="topbar">
+-    <div id="crest" class="kp kp-panel hm-frame" data-hm-boot data-hm-from="left"><img id="emblem" class="emblem" alt=""><div><div id="raceName" class="title">-</div><div class="sub"><span class="pts">&#9733; <b id="points">0</b> <small id="mpts"></small></span></div></div></div>
+-    <div id="ageBox" class="kp kp-bar hm-frame" data-hm-boot data-hm-from="top"><span class="lbl">&#9201; <b id="clock">0:00</b></span><b id="ageName" class="accent">Planetfall</b><small id="ageProg"></small></div>
+-    <div id="res" class="kp kp-bar hm-frame" data-hm-boot data-hm-from="right"><span class="cr" title="Credits">$ <b id="credits">0</b><i id="crDelta"></i></span><span class="pw" title="Power: surplus (produced/used)">&#9889; <b id="power">0</b></span></div>
++    <div id="crest" class="kp kp-panel hm-frame" data-hm-boot data-hm-from="left"><img id="emblem" class="emblem" alt=""><div><div id="raceName" class="title">-</div><div class="sub"><span class="pts"><svg class="sf-ico sf-ico-star" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7L1.2 6.2l4.7-.7z"/></svg><b id="points">0</b> <small id="mpts"></small></span></div></div></div>
++    <div id="ageBox" class="kp kp-bar hm-frame" data-hm-boot data-hm-from="top"><span class="lbl"><svg class="sf-ico sf-ico-clk" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.5V8l2.5 1.6"/></svg><b id="clock">0:00</b></span><b id="ageName" class="accent">Planetfall</b><small id="ageProg"></small></div>
++    <div id="res" class="kp kp-bar hm-frame" data-hm-boot data-hm-from="right"><span class="cr" title="Credits"><svg class="sf-ico sf-ico-cr" width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1l5 4v6l-5 4-5-4V5l5-4zm0 2.3L5 5.7v4.6l3 2.4 3-2.4V5.7L8 3.3z"/></svg><b id="credits">0</b><i id="crDelta"></i></span><span class="pw" id="pwBox" title="Power: surplus (produced/used)"><svg class="sf-ico sf-ico-pw" width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.5 1L3.5 9h4.2L6.5 15 12.5 7H8.3L9.5 1z"/></svg><span class="pw-stack"><b id="power">0</b><span class="pw-gauge"><i id="pwFill"></i></span></span></span><span class="pop" title="Active units"><svg class="sf-ico sf-ico-pop" width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="5" r="2.2"/><path d="M2 13c0-2 1.6-3.4 3.5-3.4S9 11 9 13H2z"/><circle cx="11" cy="5.8" r="1.8"/><path d="M9.6 13c0-1.5 1-2.6 2.4-2.6 1.1 0 2 .9 2 2.6H9.6z"/></svg><b id="popCount">0</b></span><span class="hud-acts"><button type="button" id="btnHudMute" class="hud-act" title="Mute / Unmute audio" aria-label="Toggle mute"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.5 5.8h2.8L9 2.5v11L5.3 10.2H2.5V5.8zm8.6-.7a4.2 4.2 0 0 1 0 5.8l-1-1a2.8 2.8 0 0 0 0-3.8l1-1z"/></svg></button><button type="button" id="btnHudPause" class="hud-act hud-act-pause" title="Pause menu (Esc)" aria-label="Pause"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="2.5" width="3.5" height="11" rx="0.8"/><rect x="9.5" y="2.5" width="3.5" height="11" rx="0.8"/></svg><span>ESC</span></button></span></div>
+     <div id="dbgline" class="desk">Renderer: <b id="renderer">...</b> &middot; <span title="Q quality, N damage numbers, X random disaster (debug), C cutscenes, Shift+A instant age-up (debug)">[Q] gfx <b id="qName"></b> &middot; [N] dmg <b id="dmgToggle">on</b> &middot; [X] &middot; [C] &middot; [&#8679;A]</span></div>
+   </div>
+   <button id="sideToggle" class="fab" aria-label="Toggle build menu">&#128736;</button>
+   <button id="thoughtToggle" class="fab" aria-label="Toggle AI panel">&#129504;</button>
+   <button id="deselect" class="fab" aria-label="Deselect">&#10006;</button>
+-  <div id="mmPanel" class="kp kp-mm hm-frame" data-hm-boot data-hm-from="bottom"><canvas id="minimap" width="200" height="200"></canvas><div id="mmPings"></div></div>
++  <div id="mmPanel" class="kp kp-mm hm-frame" data-hm-boot data-hm-from="bottom"><div class="mm-hdr"><span>TACTICAL RADAR</span><span class="mm-dot"></span></div><canvas id="minimap" width="200" height="200"></canvas><div id="mmPings"></div></div>
+   <div id="selPanel" class="kp kp-panel is-hidden"><div id="selinfo">Nothing selected</div></div>
+   <div id="sidebar" class="kp kp-cmd hm-frame" data-hm-boot data-hm-from="bottom">
+     <div class="hdr">Age <small id="ageHint"></small></div>
+@@ -249,7 +249,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
+   <div id="raceCards" role="radiogroup" aria-label="Race"></div>
+   <div class="menu-card">
+     <h1 class="sf-h1"><span class="sr-only">STARFALL</span><div class="sf-logo sf-menu" role="img" aria-label="STARFALL"><div class="sf-in"><picture><source srcset="assets/branding/starfall_logo.webp" type="image/webp"><img src="assets/branding/starfall_logo_2048.png" alt="" width="1600" height="325" decoding="async"></picture><span class="sf-sweep" aria-hidden="true"></span></div></div></h1>
+-    <div class="menu-stats"><span>★ <b id="menuPoints">0</b> points</span><span>🔥 streak <b id="menuStreak">0</b></span><span id="menuRecord"></span></div>
++    <div class="menu-stats"><span><svg class="sf-mico" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.2l2.1 4.3 4.7.7-3.4 3.3.8 4.7L8 12l-4.2 2.2.8-4.7L1.2 6.2l4.7-.7z"/></svg><b id="menuPoints">0</b> pts</span><span><svg class="sf-mico" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8.5 1.5C9.2 4.2 6.2 5.4 6.2 8c0 1.4 1 2.5 2.3 2.5 1.5 0 2.5-1.3 2.5-3 0-1.1-.4-2.2-1-3 2 1.2 3.2 3.3 3.2 5.5 0 2.9-2.3 5-5.2 5S3 12.9 3 10c0-2.6 1.6-4.7 3.8-6.4.6-.5 1.2-1.2 1.7-2.1z"/></svg>streak <b id="menuStreak">0</b></span><span id="menuRecord"></span></div>
+     <div class="menu-race"><label class="race-sel-l">Race <select id="raceSel"><option value="random">🎲 Random</option><option value="BlueAvian">🪶 Blue Avians</option><option value="Reptilian">🦎 Reptilians</option><option value="Nordic">🪓 Nordics</option><option value="Mantis">🦗 Mantis Beings</option></select></label><div id="raceInfo"></div></div>
+     <div class="menu-row"><label>AI opponents <select id="aiCount"><option>1</option><option>2</option><option>3</option></select></label></div>
+     <div class="sf-diff" id="sfDiff" role="radiogroup" aria-label="AI difficulty">
+@@ -257,13 +257,17 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
+       <div class="sf-diff__seg"><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-diff="easy">Easy</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="true" data-diff="normal">Normal</button><button type="button" class="sf-diff__opt" role="radio" aria-checked="false" data-diff="hard">Hard</button></div>
+       <p class="sf-diff__hint" id="sfDiffHint"></p>
+     </div>
+-    <button class="big" id="btnSP">▶ Single Player</button>
+-    <button class="big" id="btnHost">📡 Host Multiplayer</button>
+-    <div class="menu-row join"><input id="joinCode" maxlength="5" placeholder="ROOM CODE" autocomplete="off"><button class="big" id="btnJoin">🔗 Join</button></div>
+-    <div class="menu-row two"><button class="big" id="btnShop">⚙ Upgrades</button><button class="big" id="btnDaily">🎁 Daily Reward<span id="dailyDot"></span></button></div>
+-    <button class="big" id="btnCutscenes">🎬 Cutscenes</button>
+-    <div class="menu-vol"><div class="vol-hdr">🔊 Sound</div><label>Master<input type="range" id="vol_master" min="0" max="100" step="1"></label><label>Effects<input type="range" id="vol_sfx" min="0" max="100" step="1"></label><label>Music<input type="range" id="vol_music" min="0" max="100" step="1"></label><label>Ambient<input type="range" id="vol_ambient" min="0" max="100" step="1"></label></div>
+-    <div class="menu-row"><label>Name <input id="playerName" maxlength="16"></label><label><input type="checkbox" id="disastersOn" checked> Natural disasters</label></div>
++    <button class="big" id="btnSP"><svg class="sf-mico" width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5l9.5 5.5L4 13.5z"/></svg>Single Player</button>
++    <div class="menu-row two"><button class="big" id="btnMpToggle" type="button" aria-expanded="false"><svg class="sf-mico" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor"/><path d="M4.5 11.5a5 5 0 0 1 0-7M11.5 4.5a5 5 0 0 1 0 7"/></svg>Multiplayer</button><button class="big" id="btnSettingsToggle" type="button" aria-expanded="false"><svg class="sf-mico" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M12.4 3.6L11 5M5 11l-1.4 1.4"/></svg>Settings</button></div>
++    <div id="mpDrawer" class="menu-drawer" hidden>
++      <button class="big" id="btnHost"><svg class="sf-mico" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="2" fill="currentColor"/><path d="M4.5 11.5a5 5 0 0 1 0-7M11.5 4.5a5 5 0 0 1 0 7"/></svg>Host Match</button>
++      <div class="menu-row join"><input id="joinCode" maxlength="5" placeholder="ROOM CODE" autocomplete="off"><button class="big" id="btnJoin"><svg class="sf-mico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6.5 9.5l3-3M5 11l-1.5 1.5a2.5 2.5 0 0 1-3.5-3.5L2.5 6.5a2.5 2.5 0 0 1 3.5 0M11 5l1.5-1.5a2.5 2.5 0 0 1 3.5 3.5L13.5 9.5a2.5 2.5 0 0 1-3.5 0"/></svg>Join</button></div>
++    </div>
++    <div id="settingsDrawer" class="menu-drawer" hidden>
++      <div class="menu-vol"><div class="vol-hdr"><svg class="sf-mico" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.5 6h2.8L9 2.8v10.4L5.3 10H2.5V6zm8.8-.8a4 4 0 0 1 0 5.6l-.9-.9a2.7 2.7 0 0 0 0-3.8l.9-.9z"/></svg>Sound</div><label>Master<input type="range" id="vol_master" min="0" max="100" step="1"></label><label>Effects<input type="range" id="vol_sfx" min="0" max="100" step="1"></label><label>Music<input type="range" id="vol_music" min="0" max="100" step="1"></label><label>Ambient<input type="range" id="vol_ambient" min="0" max="100" step="1"></label></div>
++      <div class="menu-row"><label>Name <input id="playerName" maxlength="16"></label><label><input type="checkbox" id="disastersOn" checked> Disasters</label></div>
++    </div>
++    <div class="menu-row three"><button class="big" id="btnShop"><svg class="sf-mico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2v12M3 7l5-5 5 5"/></svg>Upgrades</button><button class="big" id="btnDaily"><svg class="sf-mico" width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.4l2 4.1 4.5.6-3.2 3.2.8 4.5L8 11.7l-4.1 2.1.8-4.5L1.5 6.1 6 5.5z"/></svg>Daily<span id="dailyDot"></span></button><button class="big" id="btnCutscenes"><svg class="sf-mico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3.5" width="12" height="9" rx="1.2"/><path d="M6.8 6l3.4 2-3.4 2z" fill="currentColor" stroke="none"/></svg>Scenes</button></div>
+     <div id="menuMsg"></div>
+     <div id="bootProg" hidden><span class="bootProg-msg">Loading 3D…</span><div class="bootProg-track"><i class="bootProg-bar"></i></div></div>
+   </div>
+diff --git a/js/menu.js b/js/menu.js
+index e8a8f51..8fb6cd4 100644
+--- a/js/menu.js
++++ b/js/menu.js
+@@ -18,7 +18,7 @@ export class Menu {
+     const CARDS = [['BlueAvian', 'avian'], ['Reptilian', 'reptilian'], ['Nordic', 'nordic'], ['Mantis', 'mantis']], rc = $('raceCards');
+     rc.innerHTML = CARDS.map(([v, k], i) => `<button class="race-card" role="radio" data-race="${v}" data-kit="${k}" style="--i:${i}" aria-label="${esc(RACES[v] ? RACES[v].name : v)}"><img src="assets/ui/menu/card_${k}.webp" alt="" draggable="false"><span class="rc-glow"></span></button>`).join('')
+       + `<button class="race-card rc-random" role="radio" data-race="random" style="--i:4" aria-label="Random race"><span>RANDOM</span></button>`;
+-    const mark = () => { for (const b of rc.children) { const on = b.dataset.race === rs.value; b.classList.toggle('is-selected', on); b.setAttribute('aria-checked', on); } rc.classList.toggle('has-pick', rs.value !== 'random'); };
++    const mark = () => { for (const b of rc.children) { const on = b.dataset.race === rs.value; b.classList.toggle('is-selected', on); b.setAttribute('aria-checked', on); } rc.classList.toggle('has-pick', rs.value !== 'random'); const km = { BlueAvian: 'avian', Reptilian: 'reptilian', Nordic: 'nordic', Mantis: 'mantis' }; document.documentElement.dataset.race = km[rs.value] || 'avian'; document.body.dataset.race = km[rs.value] ? rs.value : 'BlueAvian'; };
+     rc.onclick = e => { const b = e.target.closest('.race-card'); if (!b) return; rs.value = b.dataset.race; rs.dispatchEvent(new Event('change')); };
+     rs.onchange = () => { d.race = rs.value; profile.save(); info(); mark(); }; info(); mark();
+     requestAnimationFrame(() => rc.classList.add('is-in'));
+@@ -43,6 +43,7 @@ export class Menu {
+     $('btnHost').onclick = () => { go('host', () => this.host()); };
+     $('btnJoin').onclick = () => { go('join', () => this.join()); };
+     $('joinCode').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
++    { const toggle = (btnId, drId, otherBtn, otherDr) => { const b = $(btnId), dr = $(drId); if (!b || !dr) return; b.onclick = () => { const open = dr.hidden; dr.hidden = !open; b.setAttribute('aria-expanded', open); b.classList.toggle('is-open', open); const ob = $(otherBtn), odr = $(otherDr); if (open && ob && odr) { odr.hidden = true; ob.setAttribute('aria-expanded', 'false'); ob.classList.remove('is-open'); } }; }; toggle('btnMpToggle', 'mpDrawer', 'btnSettingsToggle', 'settingsDrawer'); toggle('btnSettingsToggle', 'settingsDrawer', 'btnMpToggle', 'mpDrawer'); }
+     $('btnShop').onclick = () => this.shop();
+     $('btnDaily').onclick = () => this.daily();
+     $('modalClose').onclick = () => this.closeModal();
+diff --git a/js/ui.js b/js/ui.js
+index 649e49d..b6f94aa 100644
+--- a/js/ui.js
++++ b/js/ui.js
+@@ -11,7 +11,10 @@ import { MAP, heightAt, colorAt } from './terrain.js';
+ const HMK = () => window.HudMotion || null;
+ // 6e HUD: race kit (assets/ui), emblem per race (circle/diamond/shield/hexagon) on frames, minimap markers and rings
+ export const KIT = { BlueAvian: 'avian', Reptilian: 'reptilian', Nordic: 'nordic', Mantis: 'mantis' };
+-const KIT_ICON = { turret: r => ({ avian: '05_avian_turret_v2', reptilian: '07_reptilian_turret_v2', nordic: '09_nordic_turret_v2', mantis: '11_mantis_turret_v2' })[r],
++const KIT_ICON = {
++  power: () => 'C1_power_plant', refinery: () => 'C2_refinery', barracks: () => 'C3_barracks',
++  factory: () => 'C4_war_factory', vault: () => 'C5_vault',
++  rifle: () => 'C6_rifleman', rocket: () => 'C7_rocketeer', tank: () => 'C8_tank', harvester: () => 'C9_harvester', turret: r => ({ avian: '05_avian_turret_v2', reptilian: '07_reptilian_turret_v2', nordic: '09_nordic_turret_v2', mantis: '11_mantis_turret_v2' })[r],
+   gate: r => ({ avian: '05b_avian_gate', reptilian: '07b_reptilian_gate', nordic: '09b_nordic_gate', mantis: '11b_mantis_gate' })[r],
+   wall: r => ({ avian: '06_avian_wall', reptilian: '08_reptilian_wall', nordic: '10_nordic_wall', mantis: '12_mantis_wall' })[r],
+   lm_planetfall: () => 'L1_planetfall_drop_beacon', lm_colony: () => 'L2_colony_dome_hub', lm_interstellar: () => 'L3_interstellar_orbital_spire', lm_dominion: () => 'L4_galactic_dominion_wonder_citadel', wonder: () => 'L4_galactic_dominion_wonder_citadel' };
+@@ -81,7 +84,7 @@ export class UI {
+     const R = this.g.raceOf(this.g.me); this.unitTypes = ['rifle', 'rocket', 'tank', 'harvester', ...R.units]; this.bldTypes = ['power', 'refinery', 'barracks', 'factory', 'vault', 'turret', 'aaturret', 'wall', 'gate'];
+     const mk = (parent, type, def, onClick, onRight) => {
+       const b = document.createElement('div'); b.className = 'btn pbtn order';
+-      const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = ki ? `assets/ui/icons/${ki}.png` : this.portraits[type];
++      const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = ki ? `assets/ui/icons/${ki}.png?v=ap2` : this.portraits[type];
+       // v42: while a portrait is still pending (deferred draw), show the player's race emblem dimmed, next to the text label
+       const img = src ? sfPT(src, ' draggable="false"') : (ki ? '' : `<img class="sf-emb-ph" src="assets/ui/emblems/${this.kit}_64.png" alt="" draggable="false" style="opacity:.35;object-fit:contain">`); b.dataset.type = type; b.classList.add('hm-btn');
+       b.innerHTML = `${img}<div class="clock"></div><div class="hm-cooldown"></div><span class="name${def.name.length > 10 ? ' long' : ''}">${def.name.replace(/^Shapeshifter$/, 'Shape\u00ADshifter')}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
+@@ -150,7 +153,7 @@ export class UI {
+     for (const b of g.entities) { if (b.dead || b.team !== me || !b.isBuilding) continue; const was = this.hpSeen.get(b); this.hpSeen.set(b, b.hp);
+       if (was !== undefined && b.hp < was - 0.5 && g.time - this.atkT > 20 && !b.constructing) { this.atkT = g.time; this.alert('Base under attack', 'bad', b.pos); } }
+     const sel = [...g.selected].filter(e => !e.dead), sp = $('selPanel');
+-    const portrait = e => { const ki = e.isBuilding && KIT_ICON[e.type] && KIT_ICON[e.type](KIT[(g.slots[e.team] && g.slots[e.team].race)] || this.kit); return ki ? `assets/ui/portraits/${ki}.png` : (e.team === g.me ? this.portraits[e.type] : null); };
++    const portrait = e => { const ki = e.isBuilding && KIT_ICON[e.type] && KIT_ICON[e.type](KIT[(g.slots[e.team] && g.slots[e.team].race)] || this.kit); return ki ? `assets/ui/portraits/${ki}.png?v=ap2` : (e.team === g.me ? this.portraits[e.type] : null); };
+     let html = '';
+     if (sel.length === 1) {
+       const e = sel[0];
+@@ -236,3 +239,38 @@ export class UI {
+ }
+ const SF_LOGO = '<div class="sf-logo sf-end" role="img" aria-label="STARFALL"><div class="sf-in"><picture><source srcset="assets/branding/starfall_logo.webp" type="image/webp"><img src="assets/branding/starfall_logo_2048.png" alt="" width="1600" height="325" decoding="async"></picture><span class="sf-sweep" aria-hidden="true"></span></div></div>';
+ function ghostAt(G, now) { const dt = now - G.t0; if (dt < 150) return G.from; const k = Math.min(1, (dt - 150) / 400); return G.from + (G.to - G.from) * (1 - Math.pow(1 - k, 3)); }
++
++// AAA HUD Pause / Mute & Selection Dossier tactical command wiring
++(() => {
++  const bp = document.getElementById('btnHudPause');
++  if (bp && !bp.dataset.aaaWired) {
++    bp.dataset.aaaWired = '1';
++    bp.addEventListener('click', () => {
++      if (window.sfPause && typeof window.sfPause.toggle === 'function') window.sfPause.toggle();
++      else window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
++    });
++  }
++  const bm = document.getElementById('btnHudMute');
++  if (bm && !bm.dataset.aaaWired) {
++    bm.dataset.aaaWired = '1';
++    let muted = false;
++    bm.addEventListener('click', () => {
++      muted = !muted;
++      bm.classList.toggle('is-muted', muted);
++      bm.setAttribute('aria-pressed', String(muted));
++      if (typeof audio !== 'undefined' && audio && typeof audio.setVol === 'function') {
++        audio.setVol('master', muted ? 0 : 0.7);
++      }
++    });
++  }
++  const sp = document.getElementById('selPanel');
++  if (sp && !sp.dataset.aaaCmdWired) {
++    sp.dataset.aaaCmdWired = '1';
++    sp.addEventListener('click', (ev) => {
++      const btn = ev.target.closest('.sel-cmd');
++      if (!btn) return;
++      const k = btn.dataset.key;
++      if (k) window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
++    });
++  }
++})();
+diff --git a/sw.js b/sw.js
+index 41cf8d9..6d4e36b 100644
+--- a/sw.js
++++ b/sw.js
+@@ -11,7 +11,8 @@
+ //  - versioned CDN libraries (three.js@0.170.0, PeerJS): cache-first in ASSETS (immutable URLs)
+ const CACHE = 'starfall-v42';
+ const ASSETS = 'irondom-assets-v1'; // bump when any assets/ file changes in place
+-const SHELL = ['./', './index.html', './style.css', './css/hud.css', './css/hud-motion.css', './css/menu.css', './manifest.json', './icons/starfall-32.png', './icons/starfall-192.png', './icons/starfall-512.png',
++const SHELL = ['./', './index.html', './style.css', './css/hud.css',
++  './css/starfall_aaa_ui.css', './css/hud-motion.css', './css/menu.css', './manifest.json', './icons/starfall-32.png', './icons/starfall-192.png', './icons/starfall-512.png',
+   './assets/fonts/Rajdhani-SemiBold.woff2', './assets/fonts/Rajdhani-Bold.woff2', './assets/fonts/Orbitron-VariableFont_wght.woff2', './assets/fonts/Exo2-VariableFont_wght.woff2', './assets/sfx/manifest.json',
+   './js/main.js', './js/T.js', './js/game.js', './js/pause.js', './js/fog.js', './js/terrain.js', './js/models.js', './js/defs.js', './js/ui.js', './js/fx.js', './js/geom.js',
+   './js/textures.js', './js/profile.js', './js/menu.js', './js/menu3d.js', './js/gpupace.js', './js/cutscene.js', './js/audio.js', './js/races.js', './js/glb.js', './js/path.js', './js/defense.js', './js/post.js', './js/anim.js', './js/hud-motion.js', './js/splat.js', './js/fordArt.js', './js/net.js', './js/touch.js', './js/disasters.js', './js/portraits.js',

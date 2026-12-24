@@ -1,0 +1,288 @@
+[
+ {
+  "file": "assets/ui/portraits/05b_avian_gate.png",
+  "before": 48853,
+  "after": 18117,
+  "new": false,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/05b_avian_gate.png",
+  "before": 17953,
+  "after": 7667,
+  "new": false,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/06_avian_wall.png",
+  "before": 47556,
+  "after": 20065,
+  "new": false,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/06_avian_wall.png",
+  "before": 15384,
+  "after": 7640,
+  "new": false,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/07b_reptilian_gate.png",
+  "before": 45775,
+  "after": 15930,
+  "new": false,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/07b_reptilian_gate.png",
+  "before": 16872,
+  "after": 6811,
+  "new": false,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/08_reptilian_wall.png",
+  "before": 55009,
+  "after": 19873,
+  "new": false,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/08_reptilian_wall.png",
+  "before": 18220,
+  "after": 7189,
+  "new": false,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/09b_nordic_gate.png",
+  "before": 49894,
+  "after": 17083,
+  "new": false,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/09b_nordic_gate.png",
+  "before": 18662,
+  "after": 6617,
+  "new": false,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/10_nordic_wall.png",
+  "before": 75503,
+  "after": 19959,
+  "new": false,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/10_nordic_wall.png",
+  "before": 21790,
+  "after": 7776,
+  "new": false,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/11b_mantis_gate.png",
+  "before": 52682,
+  "after": 20467,
+  "new": false,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/11b_mantis_gate.png",
+  "before": 17934,
+  "after": 7961,
+  "new": false,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/12_mantis_wall.png",
+  "before": 51992,
+  "after": 19424,
+  "new": false,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/12_mantis_wall.png",
+  "before": 17158,
+  "after": 7619,
+  "new": false,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/13_avian_orb_glider.png",
+  "before": 0,
+  "after": 15390,
+  "new": true,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/13_avian_orb_glider.png",
+  "before": 0,
+  "after": 6718,
+  "new": true,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/14_reptilian_shapeshifter.png",
+  "before": 0,
+  "after": 17611,
+  "new": true,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/14_reptilian_shapeshifter.png",
+  "before": 0,
+  "after": 6961,
+  "new": true,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/15_nordic_berserker.png",
+  "before": 0,
+  "after": 19248,
+  "new": true,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/15_nordic_berserker.png",
+  "before": 0,
+  "after": 7472,
+  "new": true,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/16_mantis_swarmling.png",
+  "before": 0,
+  "after": 18668,
+  "new": true,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/16_mantis_swarmling.png",
+  "before": 0,
+  "after": 7283,
+  "new": true,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/portraits/17_mantis_hive_queen.png",
+  "before": 0,
+  "after": 16769,
+  "new": true,
+  "size": [
+   256,
+   256
+  ],
+  "mode": "P"
+ },
+ {
+  "file": "assets/ui/icons/17_mantis_hive_queen.png",
+  "before": 0,
+  "after": 7210,
+  "new": true,
+  "size": [
+   128,
+   128
+  ],
+  "mode": "P"
+ }
+]

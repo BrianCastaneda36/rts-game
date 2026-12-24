@@ -1,0 +1,155 @@
+{
+  "console_errors": [],
+  "checks": {
+    "pause_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "pause_1920x1080": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1920,
+      "vh": 1080
+    },
+    "options_meta": {
+      "title": "OPTIONS",
+      "noteDisplay": "none",
+      "hasAmbient": true,
+      "tiers": [
+        [
+          "Low",
+          false
+        ],
+        [
+          "Med",
+          true
+        ],
+        [
+          "High",
+          false
+        ]
+      ],
+      "dmg": "ON"
+    },
+    "options_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "options_1920x1080": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1920,
+      "vh": 1080
+    },
+    "confirm_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "confirm_1920x1080": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1920,
+      "vh": 1080
+    },
+    "victory_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "victory_1920x1080": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1920,
+      "vh": 1080
+    },
+    "defeat_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "defeat_1920x1080": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1920,
+      "vh": 1080
+    },
+    "nordic_pause_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "nordic_options_meta": {
+      "title": "OPTIONS",
+      "noteDisplay": "none",
+      "hasAmbient": true,
+      "tiers": [
+        [
+          "Low",
+          false
+        ],
+        [
+          "Med",
+          true
+        ],
+        [
+          "High",
+          false
+        ]
+      ],
+      "dmg": "ON"
+    },
+    "nordic_options_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "nordic_confirm_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "nordic_victory_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    },
+    "nordic_defeat_1366x768": {
+      "exists": true,
+      "offscreen": [],
+      "vw": 1366,
+      "vh": 768
+    }
+  },
+  "shots": [
+    "/workspace/motion/hud/aaa_loop/final/hud_toast_lowpow_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/final/hud_toast_lowpow_1920x1080.png",
+    "/workspace/motion/hud/aaa_loop/final/pause_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/final/pause_1920x1080.png",
+    "/workspace/motion/hud/aaa_loop/final/options_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/final/options_1920x1080.png",
+    "/workspace/motion/hud/aaa_loop/final/confirm_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/final/confirm_1920x1080.png",
+    "/workspace/motion/hud/aaa_loop/final/victory_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/final/victory_1920x1080.png",
+    "/workspace/motion/hud/aaa_loop/final/defeat_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/final/defeat_1920x1080.png",
+    "/workspace/motion/hud/aaa_loop/final/nordic_hud_toast_lowpow_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/final/nordic_pause_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/final/nordic_options_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/final/nordic_confirm_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/final/nordic_victory_1366x768.png",
+    "/workspace/motion/hud/aaa_loop/final/nordic_defeat_1366x768.png"
+  ]
+}

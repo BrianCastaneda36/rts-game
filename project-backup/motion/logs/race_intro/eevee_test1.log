@@ -1,0 +1,64 @@
+Blender 4.2.3 LTS (hash 0e22e4fcea03 built 2024-10-14 23:31:34)
+Fra:60 Mem:68.61M (Peak 69.15M) | Time:00:02.76 | Rendering 1 / 10 samples
+Fra:60 Mem:68.61M (Peak 69.15M) | Time:00:04.60 | Rendering 10 / 10 samples
+Fra:60 Mem:33.61M (Peak 76.52M) | Time:00:04.61 | Compositing
+Fra:60 Mem:33.61M (Peak 76.52M) | Time:00:04.61 | Compositing | Initializing execution
+Fra:60 Mem:33.62M (Peak 76.52M) | Time:00:04.61 | Compositing | Operation 2-22
+Fra:60 Mem:33.62M (Peak 76.52M) | Time:00:04.61 | Compositing | Operation 3-22
+Fra:60 Mem:41.59M (Peak 76.52M) | Time:00:04.61 | Compositing | Operation 4-22
+Fra:60 Mem:41.59M (Peak 76.52M) | Time:00:04.61 | Compositing | Operation 5-22
+Fra:60 Mem:41.59M (Peak 76.52M) | Time:00:04.61 | Compositing | Operation 6-22
+Fra:60 Mem:43.57M (Peak 76.52M) | Time:00:04.62 | Compositing | Operation 7-22
+Fra:60 Mem:43.57M (Peak 76.52M) | Time:00:04.62 | Compositing | Operation 8-22
+Fra:60 Mem:43.57M (Peak 76.52M) | Time:00:04.62 | Compositing | Operation 9-22
+Fra:60 Mem:43.57M (Peak 76.52M) | Time:00:04.62 | Compositing | Operation 10-22
+Fra:60 Mem:43.57M (Peak 76.52M) | Time:00:04.62 | Compositing | Operation 11-22
+Fra:60 Mem:43.57M (Peak 76.52M) | Time:00:04.63 | Compositing | Operation 12-22
+Fra:60 Mem:43.57M (Peak 76.52M) | Time:00:04.63 | Compositing | Operation 13-22
+Fra:60 Mem:43.57M (Peak 76.52M) | Time:00:04.63 | Compositing | Operation 14-22
+Fra:60 Mem:49.50M (Peak 76.52M) | Time:00:04.63 | Compositing | Operation 15-22
+Fra:60 Mem:49.50M (Peak 76.52M) | Time:00:04.64 | Compositing | Operation 16-22
+Fra:60 Mem:49.50M (Peak 76.52M) | Time:00:04.64 | Compositing | Operation 17-22
+Fra:60 Mem:49.50M (Peak 76.52M) | Time:00:04.64 | Compositing | Operation 18-22
+Fra:60 Mem:49.50M (Peak 76.52M) | Time:00:04.64 | Compositing | Operation 19-22
+Fra:60 Mem:41.59M (Peak 76.52M) | Time:00:04.64 | Compositing | Operation 20-22
+Fra:60 Mem:41.59M (Peak 76.52M) | Time:00:04.64 | Compositing | Operation 21-22
+Fra:60 Mem:41.59M (Peak 76.52M) | Time:00:04.65 | Compositing | Operation 22-22
+Fra:60 Mem:41.59M (Peak 76.52M) | Time:00:04.65 | Compositing | Operation 23-22
+Saved: '/workspace/renders/race_intro/stills/BlueAvian/test_f0060.png'
+Time: 00:04.81 (Saving: 00:00.15)
+
+Fra:200 Mem:68.61M (Peak 69.23M) | Time:00:01.16 | Rendering 1 / 10 samples
+Fra:200 Mem:68.61M (Peak 69.23M) | Time:00:02.85 | Rendering 10 / 10 samples
+Fra:200 Mem:33.61M (Peak 76.52M) | Time:00:02.87 | Compositing
+Fra:200 Mem:33.61M (Peak 76.52M) | Time:00:02.87 | Compositing | Initializing execution
+Fra:200 Mem:33.62M (Peak 76.52M) | Time:00:02.87 | Compositing | Operation 2-22
+Fra:200 Mem:33.62M (Peak 76.52M) | Time:00:02.87 | Compositing | Operation 3-22
+Fra:200 Mem:41.59M (Peak 76.52M) | Time:00:02.87 | Compositing | Operation 4-22
+Fra:200 Mem:41.59M (Peak 76.52M) | Time:00:02.87 | Compositing | Operation 5-22
+Fra:200 Mem:41.59M (Peak 76.52M) | Time:00:02.87 | Compositing | Operation 6-22
+Fra:200 Mem:43.57M (Peak 76.52M) | Time:00:02.87 | Compositing | Operation 7-22
+Fra:200 Mem:43.57M (Peak 76.52M) | Time:00:02.87 | Compositing | Operation 8-22
+Fra:200 Mem:43.57M (Peak 76.52M) | Time:00:02.87 | Compositing | Operation 9-22
+Fra:200 Mem:43.57M (Peak 76.52M) | Time:00:02.87 | Compositing | Operation 10-22
+Fra:200 Mem:43.57M (Peak 76.52M) | Time:00:02.87 | Compositing | Operation 11-22
+Fra:200 Mem:43.57M (Peak 76.52M) | Time:00:02.88 | Compositing | Operation 12-22
+Fra:200 Mem:43.57M (Peak 76.52M) | Time:00:02.88 | Compositing | Operation 13-22
+Fra:200 Mem:43.57M (Peak 76.52M) | Time:00:02.88 | Compositing | Operation 14-22
+Fra:200 Mem:49.50M (Peak 76.52M) | Time:00:02.89 | Compositing | Operation 15-22
+Fra:200 Mem:49.50M (Peak 76.52M) | Time:00:02.89 | Compositing | Operation 16-22
+Fra:200 Mem:49.50M (Peak 76.52M) | Time:00:02.89 | Compositing | Operation 17-22
+Fra:200 Mem:49.50M (Peak 76.52M) | Time:00:02.89 | Compositing | Operation 18-22
+Fra:200 Mem:49.50M (Peak 76.52M) | Time:00:02.89 | Compositing | Operation 19-22
+Fra:200 Mem:41.59M (Peak 76.52M) | Time:00:02.89 | Compositing | Operation 20-22
+Fra:200 Mem:41.59M (Peak 76.52M) | Time:00:02.89 | Compositing | Operation 21-22
+Fra:200 Mem:41.59M (Peak 76.52M) | Time:00:02.91 | Compositing | Operation 22-22
+Fra:200 Mem:41.59M (Peak 76.52M) | Time:00:02.91 | Compositing | Operation 23-22
+Saved: '/workspace/renders/race_intro/stills/BlueAvian/test_f0200.png'
+Time: 00:02.98 (Saving: 00:00.07)
+
+STILL 60 4.8 s
+STILL 200 3.0 s
+TOTAL 7.8 s
+
+Blender quit

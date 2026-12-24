@@ -1,0 +1,2226 @@
+{
+  "schemaVersion": "1.0.0",
+  "game": "Starfall",
+  "targetVersion": "v47+",
+  "specDoc": "STARFALL_V47_SYSTEMS_AND_UI_SPEC.md",
+  "conventions": {
+    "timeUnit": "seconds of match time (game.time)",
+    "costUnit": "credits unless resource named",
+    "events": "CustomEvent on window, name 'sf:<name>'",
+    "eraIndexEqualsTeamAge": true
+  },
+  "races": [
+    {
+      "id": "BlueAvian",
+      "name": "Blue Avians",
+      "biofarmName": "Sky Gardens",
+      "hero": "Sky Marshal Aeral",
+      "evolutionFlavour": "plumage ascension",
+      "evolutionAccent": {
+        "tier2": "#6fb6ff",
+        "tier3": "#eaf6ff"
+      }
+    },
+    {
+      "id": "Reptilian",
+      "name": "Reptilians",
+      "biofarmName": "Spawning Pools",
+      "hero": "Warlord Ssarvek",
+      "evolutionFlavour": "scale and crest mutation",
+      "evolutionAccent": {
+        "tier2": "#ffb347",
+        "tier3": "#ff6a1a"
+      }
+    },
+    {
+      "id": "Nordic",
+      "name": "Nordics",
+      "biofarmName": "Star-Barley Fields",
+      "hero": "Jarl Eirik Starbreaker",
+      "evolutionFlavour": "rune-forged ascension",
+      "evolutionAccent": {
+        "tier2": "#9fd8ff",
+        "tier3": "#ffe9a8"
+      }
+    },
+    {
+      "id": "Mantis",
+      "name": "Mantis Beings",
+      "biofarmName": "Brood Nurseries",
+      "hero": "The Scythe Primus",
+      "evolutionFlavour": "carapace and scythe mutation",
+      "evolutionAccent": {
+        "tier2": "#b6ff4a",
+        "tier3": "#9dff3d"
+      }
+    }
+  ],
+  "resources": [
+    {
+      "id": "credits",
+      "name": "Credits",
+      "existing": true,
+      "hud": "#credits"
+    },
+    {
+      "id": "biomass",
+      "name": "Biomass",
+      "existing": false,
+      "hud": "#biomass",
+      "cap": 5000,
+      "colour": "#9bd15a"
+    },
+    {
+      "id": "starfall_ore",
+      "name": "Starfall Ore",
+      "existing": false,
+      "hud": "#starOre",
+      "colour": "#7df9ff",
+      "blackMarketPricePerUnit": 4
+    },
+    {
+      "id": "population",
+      "name": "Population",
+      "existing": false,
+      "hud": "#population"
+    }
+  ],
+  "eras": [
+    {
+      "index": 0,
+      "id": "primal",
+      "name": "Stone / Primal Age",
+      "legacyName": "Planetfall",
+      "landmark": null,
+      "bonuses": {
+        "hp": 1,
+        "dmg": 1,
+        "range": 1,
+        "harvest": 1,
+        "tankTierCap": 0
+      },
+      "unlocks": {
+        "buildings": [
+          "cy",
+          "power",
+          "refinery",
+          "barracks",
+          "biofarm"
+        ],
+        "units": [
+          "rifle",
+          "shifter",
+          "berserker",
+          "swarmling",
+          "harvester"
+        ],
+        "systems": [
+          "pillage",
+          "salvage"
+        ]
+      },
+      "visual": {
+        "buildings": "hide, bone, lashed crystal and stone; open fires",
+        "infantry": "bone/hide armour, primitive trim",
+        "vehicles": "none",
+        "accent": "warm ochre",
+        "emissive": 0.2
+      }
+    },
+    {
+      "index": 1,
+      "id": "bronze_iron",
+      "name": "Bronze / Iron Age",
+      "legacyName": "Colony",
+      "landmark": "lm_colony",
+      "landmarkDisplayName": "Bronze Forge Beacon",
+      "advance": {
+        "from": 0,
+        "landmarkCost": 1500,
+        "landmarkTime": 25,
+        "spendOnComplete": {
+          "credits": 1500,
+          "biomass": 300
+        },
+        "requiresBuildings": [
+          "refinery",
+          "biofarm"
+        ],
+        "minPopulation": 12,
+        "minGeneration": 2,
+        "minStandardScienceNodes": 0
+      },
+      "bonuses": {
+        "hp": 1.05,
+        "dmg": 1.05,
+        "range": 1,
+        "harvest": 1.1,
+        "tankTierCap": 0
+      },
+      "unlocks": {
+        "buildings": [
+          "factory",
+          "vault",
+          "tradepost",
+          "sciencelab",
+          "brig",
+          "raidvault"
+        ],
+        "units": [
+          "rocket",
+          "orb",
+          "convoy"
+        ],
+        "systems": [
+          "standard_science_t1",
+          "diplomacy",
+          "trade_convoys",
+          "vault_burglary"
+        ]
+      },
+      "visual": {
+        "buildings": "bronze/iron plating, rivets, braziers, banners",
+        "infantry": "bronze helms, iron plate, round shields",
+        "vehicles": "wheeled iron war machines, riveted tank Mk I",
+        "accent": "bronze/copper",
+        "emissive": 0.35
+      }
+    },
+    {
+      "index": 2,
+      "id": "industrial",
+      "name": "Industrial Age",
+      "legacyName": "Interstellar",
+      "landmark": "lm_interstellar",
+      "landmarkDisplayName": "Industrial Foundry Spire",
+      "advance": {
+        "from": 1,
+        "landmarkCost": 3000,
+        "landmarkTime": 35,
+        "spendOnComplete": {
+          "credits": 3000,
+          "biomass": 800,
+          "starfall_ore": 150
+        },
+        "requiresBuildings": [
+          "factory",
+          "tradepost",
+          "sciencelab"
+        ],
+        "minPopulation": 24,
+        "minGeneration": 3,
+        "minStandardScienceNodes": 2,
+        "starfallOreBlackMarketFallback": true
+      },
+      "bonuses": {
+        "hp": 1.12,
+        "dmg": 1.1,
+        "range": 1,
+        "harvest": 1.2,
+        "tankTierCap": 1
+      },
+      "unlocks": {
+        "buildings": [
+          "starport",
+          "shielddome",
+          "armory",
+          "bmrelay",
+          "hangar"
+        ],
+        "units": [
+          "queen",
+          "infiltrator",
+          "starfighter",
+          "hero",
+          "demolition"
+        ],
+        "systems": [
+          "standard_science_t2",
+          "fringe_science",
+          "power_grid_sabotage",
+          "shield_dome_sabotage",
+          "ransom",
+          "hero_commanders"
+        ]
+      },
+      "visual": {
+        "buildings": "steel frames, smokestacks, pipes, electric lamps",
+        "infantry": "powered plate, gas-mask visors",
+        "vehicles": "tracked armour, early aircraft with metal cowlings",
+        "accent": "steel grey + electric amber",
+        "emissive": 0.6
+      }
+    },
+    {
+      "index": 3,
+      "id": "orbital_galactic",
+      "name": "Orbital / Galactic Age",
+      "legacyName": "Galactic Dominion",
+      "landmark": "lm_dominion",
+      "landmarkDisplayName": "Orbital Ascension Citadel",
+      "advance": {
+        "from": 2,
+        "landmarkCost": 5000,
+        "landmarkTime": 45,
+        "spendOnComplete": {
+          "credits": 5000,
+          "biomass": 1500,
+          "starfall_ore": 400
+        },
+        "requiresBuildings": [
+          "starport",
+          "shielddome",
+          "sciencelab"
+        ],
+        "minPopulation": 40,
+        "minGeneration": 4,
+        "minStandardScienceNodes": 5,
+        "starfallOreBlackMarketFallback": true
+      },
+      "bonuses": {
+        "hp": 1.2,
+        "dmg": 1.2,
+        "range": 1.1,
+        "harvest": 1.3,
+        "tankTierCap": 2
+      },
+      "unlocks": {
+        "buildings": [
+          "wonder"
+        ],
+        "units": [
+          "capital_ship",
+          "tank_mk3"
+        ],
+        "systems": [
+          "standard_science_t3",
+          "fringe_science_t2",
+          "drop_pods",
+          "evolution_tier3"
+        ]
+      },
+      "visual": {
+        "buildings": "alloy and energy architecture, hovering parts, light bridges",
+        "infantry": "energy-shielded exo-suits",
+        "vehicles": "hover armour, starfighters, drop-pod bays",
+        "accent": "faction signature emissive",
+        "emissive": 1
+      }
+    }
+  ],
+  "eraRules": {
+    "gatesCheckedAt": [
+      "placement",
+      "completion"
+    ],
+    "lostGateDuringConstruction": "pause at 99%, show missing requirement, no refund",
+    "resourcesDeductedOn": "completion",
+    "destroyingCompletedLandmarkRevertsEra": false,
+    "generationThresholdsLifetimeBiomassConsumed": {
+      "1": 0,
+      "2": 600,
+      "3": 2000,
+      "4": 5000
+    },
+    "transitionShimmer": {
+      "duration": 1.2,
+      "staggerPerWorldUnit": 0.04
+    },
+    "hud": {
+      "root": "#ageBox",
+      "name": "#ageName",
+      "tracker": "#eraTracker",
+      "ledger": "#eraLedger",
+      "dataAttr": "data-era",
+      "bodyDataAttr": "data-era"
+    },
+    "bannerEvent": "sf:era-advance"
+  },
+  "economy": {
+    "biofarm": {
+      "id": "biofarm",
+      "cost": 250,
+      "hp": 500,
+      "power": -10,
+      "time": 8,
+      "req": "power",
+      "max": 6,
+      "radius": 2.5,
+      "biomassPerSec": 6,
+      "lowPowerBiomassPerSec": 3,
+      "eraMultiplier": {
+        "0": 1,
+        "1": 1,
+        "2": 1.15,
+        "3": 1.3
+      },
+      "housing": 8,
+      "pillageFractionOfLast60s": 0.4
+    },
+    "population": {
+      "baseHousing": 10,
+      "housingPerEra": 5,
+      "growthPerSecPer10Pop": 0.25,
+      "biomassPerPopGrown": 1,
+      "upkeepPerPopPerSec": 0.05,
+      "slots": {
+        "infantry": 1,
+        "vehicle": 2,
+        "air": 2,
+        "harvester": 1,
+        "queen": 4,
+        "hero": 3
+      },
+      "starvation": {
+        "afterSecAtZero": 10,
+        "productionSpeedMultiplier": 0.75,
+        "killsUnits": false
+      }
+    }
+  },
+  "buildings": [
+    {
+      "id": "tradepost",
+      "name": "Trade Post",
+      "era": 1,
+      "cost": 500,
+      "hp": 800,
+      "power": -15,
+      "max": 2
+    },
+    {
+      "id": "sciencelab",
+      "name": "Science Lab",
+      "era": 1,
+      "cost": 800,
+      "hp": 1000,
+      "power": -30,
+      "max": 1
+    },
+    {
+      "id": "brig",
+      "name": "Detention Brig",
+      "era": 1,
+      "cost": 600,
+      "hp": 1400,
+      "power": -15,
+      "max": 1,
+      "vipCapacity": 3
+    },
+    {
+      "id": "raidvault",
+      "name": "Raidable Vault",
+      "era": 1,
+      "cost": 500,
+      "hp": 1500,
+      "power": -10,
+      "max": 1,
+      "raidable": true
+    },
+    {
+      "id": "starport",
+      "name": "Starport",
+      "era": 2,
+      "cost": 1200,
+      "hp": 1200,
+      "power": -40,
+      "max": 1
+    },
+    {
+      "id": "hangar",
+      "name": "Hangar",
+      "era": 2,
+      "cost": 800,
+      "hp": 1300,
+      "power": -20,
+      "max": 1,
+      "raidable": true
+    },
+    {
+      "id": "shielddome",
+      "name": "Shield Dome Generator",
+      "era": 2,
+      "cost": 900,
+      "hp": 900,
+      "power": -60,
+      "max": 2,
+      "domeRadius": 22,
+      "shieldHp": 2500,
+      "shieldRegenPerSec": 40,
+      "regenDelay": 8
+    },
+    {
+      "id": "armory",
+      "name": "Trophy Armory",
+      "era": 2,
+      "cost": 700,
+      "hp": 1200,
+      "power": -10,
+      "max": 1
+    },
+    {
+      "id": "bmrelay",
+      "name": "Black Market Relay",
+      "era": 2,
+      "cost": 700,
+      "hp": 600,
+      "power": -10,
+      "max": 1
+    }
+  ],
+  "units": [
+    {
+      "id": "convoy",
+      "name": "Trade Convoy",
+      "hp": 600,
+      "speed": 3.2,
+      "armed": false,
+      "cargoCapacity": 400
+    },
+    {
+      "id": "infiltrator",
+      "name": "Infiltrator",
+      "era": 2,
+      "cost": 400,
+      "hp": 110,
+      "speed": 4.2,
+      "from": "barracks"
+    },
+    {
+      "id": "hero",
+      "name": "Hero Commander",
+      "era": 2,
+      "cost": 1200,
+      "limit": 1,
+      "respawnSec": 120,
+      "respawnCostFraction": 0.5
+    },
+    {
+      "id": "starfighter",
+      "name": "Starfighter",
+      "era": 2,
+      "from": "starport",
+      "air": true
+    },
+    {
+      "id": "dropship",
+      "name": "Extraction Dropship",
+      "air": true,
+      "hp": 1800
+    },
+    {
+      "id": "vip_king",
+      "name": "King",
+      "hp": 300,
+      "speed": 2.6,
+      "combat": false,
+      "guards": 2,
+      "guardRespawnSec": 90
+    },
+    {
+      "id": "vip_princess",
+      "name": "Princess",
+      "hp": 300,
+      "speed": 2.6,
+      "combat": false
+    }
+  ],
+  "diplomacy": {
+    "default": "cold_war",
+    "panel": {
+      "root": "#diploPanel",
+      "hotkey": "F4",
+      "button": "#btnDiplomacy",
+      "dataAttr": "data-diplo"
+    },
+    "proposalExpirySec": 30,
+    "relationRange": [
+      -100,
+      100
+    ],
+    "stances": [
+      {
+        "id": "alliance",
+        "name": "Alliance",
+        "mutual": true,
+        "relationMin": 60,
+        "effects": {
+          "sharedVisionRadius": 30,
+          "convoyIncomeBonus": 0.1,
+          "partnerConvoysImmune": true
+        }
+      },
+      {
+        "id": "trade_pact",
+        "name": "Trade Pact",
+        "mutual": true,
+        "relationMin": 20,
+        "effects": {
+          "tradeRoute": true,
+          "incomeBonus": 0.08
+        }
+      },
+      {
+        "id": "non_aggression",
+        "name": "Non-Aggression",
+        "mutual": true,
+        "durationSec": 300,
+        "effects": {
+          "attacksBlocked": true,
+          "breakPenaltyRelation": -40,
+          "oathbreakerSec": 180,
+          "oathbreakerBlackMarketPriceMult": 1.25
+        }
+      },
+      {
+        "id": "cold_war",
+        "name": "Cold War",
+        "mutual": false,
+        "relationRange": [
+          -19,
+          19
+        ],
+        "effects": {
+          "attacksAllowed": true,
+          "tradeViaBlackMarketOnly": true
+        }
+      },
+      {
+        "id": "total_war",
+        "name": "Total War",
+        "mutual": false,
+        "effects": {
+          "damageBonusVsRival": 0.1,
+          "treatiesLockedSec": 180,
+          "cancelsConvoys": true
+        },
+        "autoTriggers": [
+          "vip_abducted",
+          "vault_burgled",
+          "pact_convoy_raided"
+        ]
+      },
+      {
+        "id": "tribute",
+        "name": "Tribute / Bribe",
+        "mutual": false,
+        "modifier": true,
+        "tribute": {
+          "min": 500,
+          "max": 3000,
+          "peaceSec": 240
+        },
+        "bribe": {
+          "min": 800,
+          "aiActsWithinSec": 60
+        }
+      }
+    ],
+    "convoys": {
+      "intervalSec": 45,
+      "requiresBothTradePosts": true,
+      "arrivalReward": {
+        "credits": 150,
+        "biomass": 40
+      },
+      "incomeBonusPerEraAbove1": 0.1,
+      "escortSpeedBonus": 0.15,
+      "escortRadius": 8,
+      "destroyedDropsCargoFraction": 0.7,
+      "collectChannelSec": 3
+    }
+  },
+  "dirtyWarfare": [
+    {
+      "id": "pillage",
+      "hotkey": "G",
+      "channelSec": 6,
+      "nordicMultiplier": 1.5,
+      "disablesTargetSec": 45,
+      "vaultCutApplies": true,
+      "targets": {
+        "biofarm": "biomass crate (40% of last 60 s production)",
+        "tradepost": {
+          "credits": 200
+        },
+        "refinery": "existing plunder rules"
+      }
+    },
+    {
+      "id": "vault_burglary",
+      "actors": [
+        "infiltrator",
+        "direct_control_infantry"
+      ],
+      "breachSec": 8,
+      "interactKey3P1P": "E",
+      "detectionRadius": 12,
+      "lockAfterCaughtSec": 60,
+      "opensStorageSec": 90
+    },
+    {
+      "id": "power_grid_sabotage",
+      "actors": [
+        "infiltrator",
+        "demolition"
+      ],
+      "plantSec": 5,
+      "fuseSec": 3,
+      "offlineSec": 40,
+      "defuseSec": 4
+    },
+    {
+      "id": "shield_dome_sabotage",
+      "actors": [
+        "infiltrator",
+        "demolition"
+      ],
+      "plantSec": 5,
+      "fuseSec": 3,
+      "offlineSec": 60,
+      "defuseSec": 4
+    },
+    {
+      "id": "salvage",
+      "actors": [
+        "harvester",
+        "infantry",
+        "direct_control_any"
+      ],
+      "channelSec": 3,
+      "wreckCreditFraction": [
+        0.15,
+        0.3
+      ],
+      "meteorFragmentOre": 25,
+      "wreckDespawnSec": 90
+    },
+    {
+      "id": "black_market",
+      "accessBuilding": "bmrelay",
+      "accessRadius": 6,
+      "restockSec": 120,
+      "attackClosesForSec": 180,
+      "stock": [
+        {
+          "id": "bm_weapons_cache",
+          "name": "Smuggled Weapons Cache",
+          "credits": 600,
+          "effect": "+10% damage for 180 s"
+        },
+        {
+          "id": "bm_ore_bundle",
+          "name": "Starfall Ore Bundle (50)",
+          "credits": 200,
+          "starfall_ore": 50
+        },
+        {
+          "id": "bm_merc_rifles",
+          "name": "Mercenary Squad: 4 Riflemen",
+          "credits": 500,
+          "desertAfterSec": 240
+        },
+        {
+          "id": "bm_merc_ace",
+          "name": "Mercenary Ace Pilot",
+          "credits": 900,
+          "starfall_ore": 50,
+          "minEra": 2,
+          "staysSec": 300
+        },
+        {
+          "id": "bm_shield_cell",
+          "name": "Shield Cell",
+          "credits": 450,
+          "effect": "restore one Shield Dome to full"
+        },
+        {
+          "id": "bm_transit_codes",
+          "name": "Forged Transit Codes",
+          "credits": 700,
+          "effect": "next breach 50% faster and silent"
+        },
+        {
+          "id": "bm_hostage_intel",
+          "name": "Hostage Intel",
+          "credits": 350,
+          "effect": "reveal brig holding your VIP for 60 s"
+        },
+        {
+          "id": "bm_extraction",
+          "name": "Black Market Extraction",
+          "credits": 600,
+          "effect": "extraction dropship without Starport"
+        }
+      ]
+    }
+  ],
+  "storage": {
+    "protectedCore": {
+      "buildings": [
+        "vault",
+        "cy"
+      ],
+      "baseProtectedCreditShare": 0.4,
+      "perVaultShare": 0.1,
+      "maxProtectedShare": 0.6,
+      "breachable": false,
+      "keepsResearchedStandardScience": true
+    },
+    "raidable": [
+      "raidvault",
+      "hangar",
+      "brig"
+    ]
+  },
+  "lootCategories": [
+    {
+      "id": "custom_ship",
+      "name": "Custom Ship",
+      "storedIn": [
+        "hangar"
+      ],
+      "carry": "towed",
+      "carrierSpeedMult": 0.7,
+      "persistent": true,
+      "persistentKey": "starfall.vault.v1"
+    },
+    {
+      "id": "avatar",
+      "name": "Avatar",
+      "storedIn": [
+        "raidvault"
+      ],
+      "carry": "carried",
+      "carrierSpeedMult": 0.9,
+      "persistent": true,
+      "persistentKey": "starfall.vault.v1"
+    },
+    {
+      "id": "gun",
+      "name": "Gun",
+      "storedIn": [
+        "raidvault",
+        "armory"
+      ],
+      "carry": "carried",
+      "carrierSpeedMult": 0.9,
+      "persistent": true,
+      "persistentKey": "starfall.vault.v1"
+    },
+    {
+      "id": "armor",
+      "name": "Armor",
+      "storedIn": [
+        "raidvault",
+        "armory"
+      ],
+      "carry": "carried",
+      "carrierSpeedMult": 0.9,
+      "persistent": true,
+      "persistentKey": "starfall.vault.v1"
+    },
+    {
+      "id": "tech_core",
+      "name": "Tech Core",
+      "storedIn": [
+        "raidvault"
+      ],
+      "carry": "carried",
+      "carrierSpeedMult": 0.9,
+      "persistent": true,
+      "persistentKey": "starfall.vault.v1",
+      "bonus": "+1 free Standard Science tier progress"
+    },
+    {
+      "id": "vip",
+      "name": "VIP (King / Princess / Hero Commander)",
+      "subtypes": [
+        "king",
+        "princess",
+        "hero"
+      ],
+      "storedIn": [
+        "brig"
+      ],
+      "carry": "escorted_or_carried",
+      "carrierSpeedMult": 0.6,
+      "persistent": false,
+      "releasedAtMatchEnd": true
+    },
+    {
+      "id": "credits_cache",
+      "name": "Credits Cache",
+      "storedIn": [
+        "raidvault"
+      ],
+      "carry": "crate",
+      "carrierSpeedMult": 0.85,
+      "persistent": false,
+      "limitedToUnprotectedShare": true
+    }
+  ],
+  "startingCollection": {
+    "avatar": 1,
+    "gun": 1,
+    "armor": 1,
+    "tech_core": 1,
+    "custom_ship": 1,
+    "customShipAvailableFromEra": 2
+  },
+  "persistence": {
+    "key": "starfall.vault.v1",
+    "savedAt": "match_end",
+    "requiresHeldInArmoryAtEnd": true,
+    "singlePlayer": true,
+    "multiplayerCasual": true,
+    "multiplayerRanked": false
+  },
+  "extraction": {
+    "states": [
+      "idle",
+      "breached",
+      "carrying",
+      "beacon_active",
+      "extracted",
+      "intercepted",
+      "aborted"
+    ],
+    "breachOpenSec": 90,
+    "pickupSec": 1.5,
+    "itemsPerCarrier": 1,
+    "requires": {
+      "starportEra": 2,
+      "blackMarketAlternative": "bm_extraction"
+    },
+    "beacon": {
+      "arrivalSec": 8,
+      "countdownSec": 30,
+      "loadRadius": 6,
+      "loadHoldSec": 3,
+      "maxLifetimeSec": 45,
+      "maxActivePerTeam": 2,
+      "minDistFromEnemyBuildings": 15,
+      "blockedInsideEnemyShieldDome": true,
+      "dropshipDepartSec": 4,
+      "callHotkey": "X"
+    },
+    "droppedLoot": {
+      "ownerReturnRadiusFromCY": 15,
+      "despawnReturnSec": 120,
+      "vipFreedStunSec": 3
+    },
+    "scienceCountdownReduction": {
+      "sci_space_3": 5
+    },
+    "ui": {
+      "banner": "#extractBanner",
+      "dataAttr": "data-extraction",
+      "aerial": [
+        "light column in attacker team colour",
+        "ground ring r=6",
+        "world timer label",
+        "minimap pulsing ring",
+        "top-centre banner"
+      ],
+      "thirdPerson": [
+        "world column",
+        "HUD top-centre timer",
+        "off-screen arrow"
+      ],
+      "firstPerson": [
+        "visor objective marker with distance",
+        "timer bar at top of visor",
+        "edge vignette pulse in last 5 s"
+      ]
+    },
+    "events": [
+      "sf:vault-breach",
+      "sf:loot-grabbed",
+      "sf:extraction-start",
+      "sf:extraction-tick",
+      "sf:extraction-success",
+      "sf:extraction-failed"
+    ]
+  },
+  "hostages": {
+    "brigPanel": "#brigPanel",
+    "armoryPanel": "#armoryPanel",
+    "victimModal": "#hostageModal",
+    "responseWindowSec": 60,
+    "cellStatuses": [
+      "held",
+      "ransom_demanded",
+      "rescue_underway",
+      "released"
+    ],
+    "ransom": {
+      "min": 800,
+      "max": 4000,
+      "mayIncludeAssetReturn": true,
+      "returnShuttleSec": 10,
+      "relationChange": -10
+    },
+    "swap": {
+      "midpointShuttles": true,
+      "betrayalCausesTotalWar": true
+    },
+    "rescue": {
+      "breachBrig": true,
+      "thirdPartyRelationReward": 15
+    },
+    "release": {
+      "relationReward": 25
+    },
+    "executionAllowed": false,
+    "leverage": {
+      "afterHeldSec": 360,
+      "victimDamagePenaltyVsCaptor": 0.05
+    },
+    "kingHeldBlocksEraAdvance": true,
+    "trophyBonus": {
+      "perEquippedItem": 0.03,
+      "cap": 0.09
+    }
+  },
+  "standardScience": {
+    "panel": "#sciencePanel",
+    "hotkey": "F3",
+    "refundable": "sandbox_only_50pct",
+    "oneResearchAtATime": true,
+    "combinedBonusCapPerStat": 0.6,
+    "nodes": [
+      {
+        "id": "sci_war_1",
+        "branch": "warfare",
+        "tier": 1,
+        "name": "Targeting Optics",
+        "cost": {
+          "credits": 400
+        },
+        "time": 20,
+        "requires": [],
+        "minEra": 1,
+        "effects": {
+          "damage": 1.08
+        }
+      },
+      {
+        "id": "sci_war_2",
+        "branch": "warfare",
+        "tier": 2,
+        "name": "Composite Munitions",
+        "cost": {
+          "credits": 900
+        },
+        "time": 35,
+        "requires": [
+          "sci_war_1"
+        ],
+        "minEra": 2,
+        "effects": {
+          "damage": 1.08,
+          "range": 1.05
+        }
+      },
+      {
+        "id": "sci_war_3",
+        "branch": "warfare",
+        "tier": 3,
+        "name": "Plasma Weaponry",
+        "cost": {
+          "credits": 1800,
+          "starfall_ore": 100
+        },
+        "time": 50,
+        "requires": [
+          "sci_war_2"
+        ],
+        "minEra": 3,
+        "effects": {
+          "damage": 1.12,
+          "armourIgnore": 0.1
+        }
+      },
+      {
+        "id": "sci_hull_1",
+        "branch": "hull",
+        "tier": 1,
+        "name": "Reinforced Plating",
+        "cost": {
+          "credits": 400
+        },
+        "time": 20,
+        "requires": [],
+        "minEra": 1,
+        "effects": {
+          "unitHp": 1.1
+        }
+      },
+      {
+        "id": "sci_hull_2",
+        "branch": "hull",
+        "tier": 2,
+        "name": "Shield Lattice",
+        "cost": {
+          "credits": 900
+        },
+        "time": 35,
+        "requires": [
+          "sci_hull_1"
+        ],
+        "minEra": 2,
+        "effects": {
+          "vehicleAirShieldFraction": 0.1
+        }
+      },
+      {
+        "id": "sci_hull_3",
+        "branch": "hull",
+        "tier": 3,
+        "name": "Nano-Repair",
+        "cost": {
+          "credits": 1700,
+          "starfall_ore": 100
+        },
+        "time": 50,
+        "requires": [
+          "sci_hull_2"
+        ],
+        "minEra": 3,
+        "effects": {
+          "regenOutOfCombatPerSec": 0.005
+        }
+      },
+      {
+        "id": "sci_eco_1",
+        "branch": "economy",
+        "tier": 1,
+        "name": "Irrigation",
+        "cost": {
+          "credits": 350
+        },
+        "time": 20,
+        "requires": [],
+        "minEra": 1,
+        "effects": {
+          "biofarmBiomass": 1.2
+        }
+      },
+      {
+        "id": "sci_eco_2",
+        "branch": "economy",
+        "tier": 2,
+        "name": "Automated Harvesting",
+        "cost": {
+          "credits": 800
+        },
+        "time": 35,
+        "requires": [
+          "sci_eco_1"
+        ],
+        "minEra": 2,
+        "effects": {
+          "harvest": 1.15,
+          "convoyIncome": 1.1
+        }
+      },
+      {
+        "id": "sci_eco_3",
+        "branch": "economy",
+        "tier": 3,
+        "name": "Orbital Logistics",
+        "cost": {
+          "credits": 1500,
+          "starfall_ore": 80
+        },
+        "time": 50,
+        "requires": [
+          "sci_eco_2"
+        ],
+        "minEra": 3,
+        "effects": {
+          "tradePostIncome": 1.2,
+          "housingPerBiofarm": 5
+        }
+      },
+      {
+        "id": "sci_space_1",
+        "branch": "space",
+        "tier": 1,
+        "name": "Ion Thrusters",
+        "cost": {
+          "credits": 450
+        },
+        "time": 20,
+        "requires": [],
+        "minEra": 1,
+        "effects": {
+          "airSpeed": 1.1
+        }
+      },
+      {
+        "id": "sci_space_2",
+        "branch": "space",
+        "tier": 2,
+        "name": "Starfighter Doctrine",
+        "cost": {
+          "credits": 1000
+        },
+        "time": 35,
+        "requires": [
+          "sci_space_1"
+        ],
+        "minEra": 2,
+        "effects": {
+          "unlock": "starfighter_mk2",
+          "airHp": 1.1
+        }
+      },
+      {
+        "id": "sci_space_3",
+        "branch": "space",
+        "tier": 3,
+        "name": "Drop-Pod Guidance",
+        "cost": {
+          "credits": 1800,
+          "starfall_ore": 120
+        },
+        "time": 50,
+        "requires": [
+          "sci_space_2"
+        ],
+        "minEra": 3,
+        "effects": {
+          "dropPodLandTime": 0.7,
+          "extractionCountdownSec": -5
+        }
+      }
+    ]
+  },
+  "fringeScience": {
+    "unlockEra": 2,
+    "requiresBuilding": "sciencelab",
+    "researchTime": 30,
+    "maxNodesPerRacePerMatch": 2,
+    "sacrificeAppliedOn": "confirm",
+    "aiPolicy": {
+      "difficulty": "hard",
+      "maxNodes": 1
+    },
+    "tierCost": {
+      "1": {
+        "credits": 1200,
+        "starfall_ore": 150
+      },
+      "2": {
+        "credits": 2200,
+        "starfall_ore": 350
+      }
+    },
+    "forbiddenAccent": {
+      "violet": "#8b3dff",
+      "green": "#9dff3d"
+    },
+    "confirmModal": {
+      "root": "#fringeModal",
+      "role": "alertdialog",
+      "holdButton": "#fringeHoldBtn",
+      "holdSec": 2,
+      "holdKeys": [
+        "Enter",
+        "Space"
+      ],
+      "cancelKey": "Esc",
+      "cancelDefaultFocus": true,
+      "backdropClickCloses": false,
+      "pauseInSinglePlayer": true,
+      "pauseInMultiplayer": false,
+      "lockInSequenceSec": 3.2,
+      "reducedMotionSec": 1.2
+    },
+    "nodes": [
+      {
+        "id": "fringe_avian_severed_sky",
+        "race": "BlueAvian",
+        "tier": 1,
+        "name": "Severed Sky",
+        "irreversible": true,
+        "minEra": 2,
+        "cost": {
+          "credits": 1200,
+          "starfall_ore": 150
+        },
+        "sacrifices": [
+          {
+            "type": "ability",
+            "target": "orb",
+            "what": "shield regeneration",
+            "detail": "Orb Glider shield becomes one-time ablative plating"
+          }
+        ],
+        "grants": [
+          {
+            "type": "upgrade",
+            "target": "orb",
+            "name": "Sky Reavers",
+            "effects": {
+              "diveBomb": true,
+              "damage": 1.35,
+              "speed": 1.15
+            }
+          }
+        ]
+      },
+      {
+        "id": "fringe_avian_blind_choir",
+        "race": "BlueAvian",
+        "tier": 1,
+        "name": "Blind Choir",
+        "irreversible": true,
+        "minEra": 2,
+        "cost": {
+          "credits": 1200,
+          "starfall_ore": 150
+        },
+        "sacrifices": [
+          {
+            "type": "race_perk",
+            "target": "BlueAvian",
+            "what": "+4 sight bonus"
+          }
+        ],
+        "grants": [
+          {
+            "type": "ability",
+            "name": "Choir of Echoes",
+            "effects": {
+              "revealPulseEverySec": 20,
+              "revealDurationSec": 4,
+              "range": 1.1
+            }
+          }
+        ]
+      },
+      {
+        "id": "fringe_avian_fallen_wings",
+        "race": "BlueAvian",
+        "tier": 2,
+        "name": "Fallen Wings",
+        "irreversible": true,
+        "minEra": 3,
+        "cost": {
+          "credits": 2200,
+          "starfall_ore": 350
+        },
+        "sacrifices": [
+          {
+            "type": "mobility",
+            "target": "orb",
+            "what": "flight",
+            "detail": "Orb Gliders become ground hover units and lose air status"
+          }
+        ],
+        "grants": [
+          {
+            "type": "super_unit",
+            "id": "seraph_engine",
+            "name": "Seraph Engine",
+            "effects": {
+              "gravityWellRadius": 10,
+              "enemySpeedMult": 0.4,
+              "pullsAircraftDown": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "fringe_rept_cold_blood",
+        "race": "Reptilian",
+        "tier": 1,
+        "name": "Cold Blood",
+        "irreversible": true,
+        "minEra": 2,
+        "cost": {
+          "credits": 1200,
+          "starfall_ore": 150
+        },
+        "sacrifices": [
+          {
+            "type": "race_perk",
+            "target": "Reptilian",
+            "what": "unit regeneration 1.5% HP/s"
+          }
+        ],
+        "grants": [
+          {
+            "type": "upgrade",
+            "name": "Acid Brood",
+            "effects": {
+              "acidDps": 6,
+              "acidDurationSec": 4,
+              "targetBuildingArmourReduction": 0.15
+            }
+          }
+        ]
+      },
+      {
+        "id": "fringe_rept_true_face",
+        "race": "Reptilian",
+        "tier": 1,
+        "name": "True Face",
+        "irreversible": true,
+        "minEra": 2,
+        "cost": {
+          "credits": 1200,
+          "starfall_ore": 150
+        },
+        "sacrifices": [
+          {
+            "type": "ability",
+            "target": "shifter",
+            "what": "disguise and ambush bonus"
+          }
+        ],
+        "grants": [
+          {
+            "type": "upgrade",
+            "target": "shifter",
+            "name": "Trueform Tyrants",
+            "effects": {
+              "hp": 1.8,
+              "damage": 1.4,
+              "meleeCleave": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "fringe_rept_molted_stone",
+        "race": "Reptilian",
+        "tier": 2,
+        "name": "Molted Stone",
+        "irreversible": true,
+        "minEra": 3,
+        "cost": {
+          "credits": 2200,
+          "starfall_ore": 350
+        },
+        "sacrifices": [
+          {
+            "type": "race_perk",
+            "target": "Reptilian",
+            "what": "building regeneration 0.5% HP/s"
+          }
+        ],
+        "grants": [
+          {
+            "type": "super_unit",
+            "id": "world_serpent",
+            "name": "World Serpent",
+            "effects": {
+              "hp": 1200,
+              "burrows": true,
+              "emergesUnderEnemyBases": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "fringe_nordic_forsaken_plunder",
+        "race": "Nordic",
+        "tier": 1,
+        "name": "Forsaken Plunder",
+        "irreversible": true,
+        "minEra": 2,
+        "cost": {
+          "credits": 1200,
+          "starfall_ore": 150
+        },
+        "sacrifices": [
+          {
+            "type": "race_perk",
+            "target": "Nordic",
+            "what": "raid credit-stealing perk"
+          }
+        ],
+        "grants": [
+          {
+            "type": "unit",
+            "id": "rune_cannon",
+            "name": "Rune Cannon",
+            "effects": {
+              "range": 22,
+              "splash": true,
+              "damageVsBuildings": 1.5
+            }
+          }
+        ]
+      },
+      {
+        "id": "fringe_nordic_blood_oath",
+        "race": "Nordic",
+        "tier": 1,
+        "name": "Blood Oath",
+        "irreversible": true,
+        "minEra": 2,
+        "cost": {
+          "credits": 1200,
+          "starfall_ore": 150
+        },
+        "sacrifices": [
+          {
+            "type": "race_perk",
+            "target": "Nordic",
+            "what": "+15% infantry HP bonus",
+            "appliesTo": "berserker"
+          }
+        ],
+        "grants": [
+          {
+            "type": "upgrade",
+            "target": "berserker",
+            "name": "Oathsworn Einherjar",
+            "effects": {
+              "lifesteal": 0.25,
+              "attackSpeed": 1.3
+            }
+          }
+        ]
+      },
+      {
+        "id": "fringe_nordic_burned_fleet",
+        "race": "Nordic",
+        "tier": 2,
+        "name": "Burned Fleet",
+        "irreversible": true,
+        "minEra": 3,
+        "cost": {
+          "credits": 2200,
+          "starfall_ore": 350
+        },
+        "sacrifices": [
+          {
+            "type": "production_line",
+            "target": [
+              "starfighter",
+              "tradepost"
+            ],
+            "what": "cannot build starfighters or Trade Posts"
+          }
+        ],
+        "grants": [
+          {
+            "type": "call_in",
+            "id": "starfall_longship",
+            "name": "Starfall Longship",
+            "effects": {
+              "cooldownSec": 150,
+              "radius": 18,
+              "orbitalBombardment": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "fringe_mantis_culled_swarm",
+        "race": "Mantis",
+        "tier": 1,
+        "name": "Culled Swarm",
+        "irreversible": true,
+        "minEra": 2,
+        "cost": {
+          "credits": 1200,
+          "starfall_ore": 150
+        },
+        "sacrifices": [
+          {
+            "type": "production_line",
+            "target": "swarmling",
+            "what": "Swarmling production line closed"
+          }
+        ],
+        "grants": [
+          {
+            "type": "unit",
+            "id": "praetorian",
+            "name": "Praetorian Mantis",
+            "effects": {
+              "hpVsSwarmling": 2.2,
+              "rangedSpineVolley": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "fringe_mantis_silent_queen",
+        "race": "Mantis",
+        "tier": 1,
+        "name": "Silent Queen",
+        "irreversible": true,
+        "minEra": 2,
+        "cost": {
+          "credits": 1200,
+          "starfall_ore": 150
+        },
+        "sacrifices": [
+          {
+            "type": "ability",
+            "target": "queen",
+            "what": "birth and heal the swarm"
+          }
+        ],
+        "grants": [
+          {
+            "type": "upgrade",
+            "target": "queen",
+            "name": "Psionic Queen",
+            "effects": {
+              "mindLanceRange": 14,
+              "chainTargets": 3,
+              "hiveDamageAura": 1.1
+            }
+          }
+        ]
+      },
+      {
+        "id": "fringe_mantis_stilled_hive",
+        "race": "Mantis",
+        "tier": 2,
+        "name": "Stilled Hive",
+        "irreversible": true,
+        "minEra": 3,
+        "cost": {
+          "credits": 2200,
+          "starfall_ore": 350
+        },
+        "sacrifices": [
+          {
+            "type": "race_perk",
+            "target": "Mantis",
+            "what": "15% faster production perk"
+          }
+        ],
+        "grants": [
+          {
+            "type": "super_unit",
+            "id": "chrysalis_titan",
+            "name": "Chrysalis Titan",
+            "effects": {
+              "hp": 4000,
+              "limit": 1,
+              "spawnsPraetoriansWhenDamaged": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "evolution": {
+    "appliesTo": "biological combat units; mechanical units (tank, harvester, starfighters, buildings) excluded",
+    "dnaSources": {
+      "killingBlow": 12,
+      "assist": 4,
+      "survivedQuarterMaxHpDamage": 3,
+      "wonEngagement": 8,
+      "perMinuteAliveInCombat": 2,
+      "heroKill": 20
+    },
+    "warLegacy": {
+      "newUnitStartDnaFraction": 0.05,
+      "newUnitStartDnaCap": 40,
+      "campaignCarryFraction": 0.1
+    },
+    "morph": {
+      "requiresOutOfCombatSec": 2,
+      "durationSec": 1.6,
+      "canAttackDuring": false
+    },
+    "tiers": [
+      {
+        "tier": 1,
+        "name": "Base",
+        "dnaRequired": 0,
+        "minEra": 0
+      },
+      {
+        "tier": 2,
+        "name": "Battle-Hardened",
+        "dnaRequired": 60,
+        "minEra": 1
+      },
+      {
+        "tier": 3,
+        "name": "Apex Evolved",
+        "dnaRequired": 180,
+        "minEra": 3,
+        "bankedDnaAppliesOnReachingEra": true
+      }
+    ],
+    "races": {
+      "Reptilian": {
+        "2": {
+          "silhouette": "small horn ridge, thicker tail",
+          "appendages": "thickened dorsal scales",
+          "scale": 1.04,
+          "emissive": "#ffb347",
+          "effects": {
+            "hp": 1.1,
+            "regenAddPerSec": 0.003
+          }
+        },
+        "3": {
+          "silhouette": "full crest/frill, twin back spines",
+          "appendages": "enlarged clawed forearms",
+          "scale": 1.12,
+          "emissive": "#ff6a1a",
+          "effects": {
+            "hp": 1.2,
+            "damage": 1.15,
+            "regenAddPerSec": 0.006
+          }
+        }
+      },
+      "Mantis": {
+        "2": {
+          "silhouette": "swept-back antennae, thicker carapace",
+          "appendages": "scythes lengthened 20%",
+          "scale": 1.03,
+          "emissive": "#b6ff4a",
+          "effects": {
+            "damage": 1.08,
+            "speed": 1.08
+          }
+        },
+        "3": {
+          "silhouette": "crown spikes, open wing-case",
+          "appendages": "serrated double-scythes, short hops",
+          "scale": 1.1,
+          "emissive": "#9dff3d",
+          "effects": {
+            "damage": 1.18,
+            "speed": 1.12,
+            "cleaveTargets": 2
+          }
+        }
+      },
+      "BlueAvian": {
+        "2": {
+          "silhouette": "lengthened crest feathers, faint wing-light halo",
+          "appendages": "brighter plumage",
+          "scale": 1.03,
+          "emissive": "#6fb6ff",
+          "effects": {
+            "range": 1.1,
+            "speed": 1.05
+          }
+        },
+        "3": {
+          "silhouette": "luminous six-feather crest, radiant wing-mantle",
+          "appendages": "gold-tipped radiant feathers",
+          "scale": 1.08,
+          "emissive": "#eaf6ff",
+          "effects": {
+            "range": 1.15,
+            "hp": 1.1,
+            "revealStealthRadius": 8
+          }
+        }
+      },
+      "Nordic": {
+        "2": {
+          "silhouette": "fur mantle, braided war-paint",
+          "appendages": "glowing etched runes on armour",
+          "scale": 1.03,
+          "emissive": "#9fd8ff",
+          "effects": {
+            "hp": 1.08,
+            "damage": 1.08
+          }
+        },
+        "3": {
+          "silhouette": "horned helm, orbiting rune shards",
+          "appendages": "full rune-plate",
+          "scale": 1.1,
+          "emissive": "#ffe9a8",
+          "effects": {
+            "hp": 1.18,
+            "damage": 1.15,
+            "fearPulse": {
+              "radius": 8,
+              "enemySpeedMult": 0.9,
+              "durationSec": 3
+            }
+          }
+        }
+      }
+    },
+    "ui": {
+      "selectionAttr": "data-evo-tier",
+      "anchor": "#selPanel",
+      "tierChevrons": [
+        "",
+        "▲",
+        "▲▲"
+      ]
+    },
+    "event": "sf:evolution-tier"
+  },
+  "galaxyEvents": [
+    {
+      "id": "starfall_drop",
+      "name": "Starfall Meteor Drop",
+      "damaging": false,
+      "firstAtSec": [
+        240,
+        300
+      ],
+      "intervalSec": [
+        240,
+        360
+      ],
+      "warningSec": 12,
+      "hotspotRadius": 14,
+      "minDistFromBases": 25,
+      "crystals": [
+        3,
+        6
+      ],
+      "orePerCrystal": 150,
+      "harvestRate": 20,
+      "fragmentOre": 25,
+      "events": [
+        "sf:starfall-warning",
+        "sf:starfall-impact"
+      ]
+    },
+    {
+      "id": "ion_storm",
+      "name": "Ion Storm",
+      "firstAfterSec": 360,
+      "intervalSec": [
+        360,
+        480
+      ],
+      "warningSec": 10,
+      "durationSec": 35,
+      "radius": 45,
+      "effects": {
+        "minimapEnemyBlipsHidden": true,
+        "sightMult": 0.7,
+        "shieldRegenDisabled": true,
+        "directControlHudFlicker": true
+      },
+      "events": [
+        "sf:ion-storm-start",
+        "sf:ion-storm-end"
+      ]
+    },
+    {
+      "id": "drop_pod",
+      "name": "Orbital Drop-Pods",
+      "playerCallIn": true,
+      "minEra": 3,
+      "blackMarketMercPodsEra": 2,
+      "enemyWarningSec": 3,
+      "payload": {
+        "infantry": 4,
+        "vehicles": 1
+      },
+      "landingStunSec": 2,
+      "cooldownSec": 180,
+      "podsInvulnerableWhileFalling": true,
+      "events": [
+        "sf:drop-pod"
+      ]
+    },
+    {
+      "id": "salvage",
+      "name": "Battlefield Salvage",
+      "continuous": true,
+      "see": "dirtyWarfare.salvage"
+    },
+    {
+      "id": "black_market",
+      "name": "Neutral Black Market",
+      "alwaysPresent": true,
+      "perMap": [
+        1,
+        2
+      ],
+      "see": "dirtyWarfare.black_market"
+    }
+  ],
+  "heroes": {
+    "recruitAt": "sciencelab",
+    "minEra": 2,
+    "cost": 1200,
+    "limit": 1,
+    "respawnSec": 120,
+    "aura": {
+      "radius": 12,
+      "damageBonus": 0.1
+    },
+    "capturableWhenDownedSec": 15,
+    "ranks": [
+      {
+        "rank": 1,
+        "name": "Recruit",
+        "xp": 0,
+        "effects": {}
+      },
+      {
+        "rank": 2,
+        "name": "Veteran",
+        "xp": 150,
+        "effects": {
+          "hp": 1.1,
+          "auraRadius": 14
+        }
+      },
+      {
+        "rank": 3,
+        "name": "Elite",
+        "xp": 400,
+        "effects": {
+          "activeAbility1": true
+        }
+      },
+      {
+        "rank": 4,
+        "name": "Legendary",
+        "xp": 800,
+        "effects": {
+          "damage": 1.15,
+          "auraDamageBonus": 0.15,
+          "cooldownMult": 0.75
+        }
+      },
+      {
+        "rank": 5,
+        "name": "Ascendant",
+        "xp": 1400,
+        "effects": {
+          "tier3VisualsRegardlessOfEra": true,
+          "activeAbility2": "orbital_strike_beacon",
+          "ability2MinEra": 3
+        }
+      }
+    ],
+    "abilities": {
+      "BlueAvian": "Solar Flare (blind 6 s)",
+      "Reptilian": "Acid Nova",
+      "Nordic": "Rally Cry (+25% speed/damage 8 s)",
+      "Mantis": "Summon Swarm (6 Swarmlings; 2 Praetorians if Swarmlings culled by Fringe)"
+    },
+    "xpBonusVipRescue": 25,
+    "event": "sf:hero-rank-up"
+  },
+  "handoffEvents": [
+    {
+      "name": "sf:era-progress",
+      "detail": [
+        "team",
+        "era",
+        "reqs"
+      ]
+    },
+    {
+      "name": "sf:era-advance",
+      "detail": [
+        "team",
+        "era",
+        "eraName",
+        "legacyName",
+        "race",
+        "isLocal"
+      ]
+    },
+    {
+      "name": "sf:biomass-warning",
+      "detail": [
+        "team",
+        "biomass",
+        "starving"
+      ]
+    },
+    {
+      "name": "sf:diplo-open",
+      "detail": []
+    },
+    {
+      "name": "sf:diplo-change",
+      "detail": [
+        "a",
+        "b",
+        "from",
+        "to",
+        "cause"
+      ]
+    },
+    {
+      "name": "sf:convoy-depart",
+      "detail": [
+        "convoyId",
+        "owner",
+        "partner",
+        "cargo",
+        "pos"
+      ]
+    },
+    {
+      "name": "sf:convoy-arrive",
+      "detail": [
+        "convoyId",
+        "owner",
+        "partner",
+        "cargo",
+        "pos"
+      ]
+    },
+    {
+      "name": "sf:convoy-destroyed",
+      "detail": [
+        "convoyId",
+        "owner",
+        "partner",
+        "cargo",
+        "pos"
+      ]
+    },
+    {
+      "name": "sf:pillage",
+      "detail": [
+        "team",
+        "targetId",
+        "targetType",
+        "loot"
+      ]
+    },
+    {
+      "name": "sf:sabotage-planted",
+      "detail": [
+        "team",
+        "targetId",
+        "kind",
+        "remaining"
+      ]
+    },
+    {
+      "name": "sf:sabotage-detonated",
+      "detail": [
+        "team",
+        "targetId",
+        "kind",
+        "remaining"
+      ]
+    },
+    {
+      "name": "sf:sabotage-defused",
+      "detail": [
+        "team",
+        "targetId",
+        "kind"
+      ]
+    },
+    {
+      "name": "sf:blackmarket-open",
+      "detail": [
+        "team"
+      ]
+    },
+    {
+      "name": "sf:blackmarket-buy",
+      "detail": [
+        "team",
+        "itemId",
+        "price"
+      ]
+    },
+    {
+      "name": "sf:vault-breach",
+      "detail": [
+        "raider",
+        "owner",
+        "storageId",
+        "storageType"
+      ]
+    },
+    {
+      "name": "sf:loot-grabbed",
+      "detail": [
+        "carrierId",
+        "lootId",
+        "category",
+        "owner"
+      ]
+    },
+    {
+      "name": "sf:extraction-start",
+      "detail": [
+        "beaconId",
+        "team",
+        "pos",
+        "duration",
+        "loot",
+        "view"
+      ]
+    },
+    {
+      "name": "sf:extraction-tick",
+      "detail": [
+        "beaconId",
+        "remaining",
+        "loaded"
+      ]
+    },
+    {
+      "name": "sf:extraction-success",
+      "detail": [
+        "beaconId",
+        "team",
+        "loot"
+      ]
+    },
+    {
+      "name": "sf:extraction-failed",
+      "detail": [
+        "beaconId",
+        "team",
+        "loot",
+        "reason",
+        "dropPos"
+      ]
+    },
+    {
+      "name": "sf:hostage-taken",
+      "detail": [
+        "captor",
+        "victim",
+        "vipType",
+        "vipId"
+      ]
+    },
+    {
+      "name": "sf:ransom-offer",
+      "detail": [
+        "captor",
+        "victim",
+        "vipId",
+        "amount"
+      ]
+    },
+    {
+      "name": "sf:ransom-paid",
+      "detail": [
+        "captor",
+        "victim",
+        "vipId",
+        "amount"
+      ]
+    },
+    {
+      "name": "sf:hostage-rescued",
+      "detail": [
+        "captor",
+        "victim",
+        "vipId"
+      ]
+    },
+    {
+      "name": "sf:science-complete",
+      "detail": [
+        "team",
+        "nodeId",
+        "branch",
+        "tier"
+      ]
+    },
+    {
+      "name": "sf:fringe-confirm-open",
+      "detail": [
+        "nodeId",
+        "race"
+      ]
+    },
+    {
+      "name": "sf:fringe-hold-progress",
+      "detail": [
+        "nodeId",
+        "progress"
+      ]
+    },
+    {
+      "name": "sf:fringe-cancel",
+      "detail": [
+        "nodeId"
+      ]
+    },
+    {
+      "name": "sf:fringe-lockin",
+      "detail": [
+        "team",
+        "race",
+        "nodeId",
+        "sacrifices",
+        "grants"
+      ]
+    },
+    {
+      "name": "sf:evolution-tier",
+      "detail": [
+        "unitId",
+        "team",
+        "race",
+        "fromTier",
+        "toTier",
+        "pos",
+        "isLocal"
+      ]
+    },
+    {
+      "name": "sf:starfall-warning",
+      "detail": [
+        "pos",
+        "crystals",
+        "eta"
+      ]
+    },
+    {
+      "name": "sf:starfall-impact",
+      "detail": [
+        "pos",
+        "crystals"
+      ]
+    },
+    {
+      "name": "sf:ion-storm-start",
+      "detail": [
+        "pos",
+        "radius",
+        "duration"
+      ]
+    },
+    {
+      "name": "sf:ion-storm-end",
+      "detail": []
+    },
+    {
+      "name": "sf:drop-pod",
+      "detail": [
+        "team",
+        "pos",
+        "payload"
+      ]
+    },
+    {
+      "name": "sf:hero-rank-up",
+      "detail": [
+        "heroId",
+        "team",
+        "rank",
+        "rankName"
+      ]
+    }
+  ]
+}

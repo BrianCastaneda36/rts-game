@@ -1,0 +1,29 @@
+== CUT_RaceIntro_BlueAvian_02.mp4
+stream|codec_name=h264|profile=High|width=1920|height=1080|pix_fmt=yuv420p|r_frame_rate=30/1|nb_frames=240
+stream|codec_name=aac|profile=LC|sample_rate=48000|channels=2|r_frame_rate=0/0|nb_frames=376
+format|duration=8.000000
+atom order: moov-first (faststart)
+blackdetect: black_start:0 black_end:0.0333333 black_duration:0.0333333 
+audio md5 _01 vs _02: MD5=25facd958ac1e15fd9d800da1d071c91 MD5=25facd958ac1e15fd9d800da1d071c91 
+== CUT_RaceIntro_Reptilian_02.mp4
+stream|codec_name=h264|profile=High|width=1920|height=1080|pix_fmt=yuv420p|r_frame_rate=30/1|nb_frames=240
+stream|codec_name=aac|profile=LC|sample_rate=48000|channels=2|r_frame_rate=0/0|nb_frames=376
+format|duration=8.000000
+atom order: moov-first (faststart)
+blackdetect: black_start:0 black_end:0.0666667 black_duration:0.0666667 black_start:7.933333 black_end:7.966667 black_duration:0.0333333 
+audio md5 _01 vs _02: MD5=d3556bceb137637685d04d27d7bd9086 MD5=d3556bceb137637685d04d27d7bd9086 
+== CUT_RaceIntro_Nordic_02.mp4
+stream|codec_name=h264|profile=High|width=1920|height=1080|pix_fmt=yuv420p|r_frame_rate=30/1|nb_frames=240
+stream|codec_name=aac|profile=LC|sample_rate=48000|channels=2|r_frame_rate=0/0|nb_frames=376
+format|duration=8.000000
+atom order: moov-first (faststart)
+blackdetect: black_start:0 black_end:0.2 black_duration:0.2 black_start:7.933333 black_end:7.966667 black_duration:0.0333333 
+audio md5 _01 vs _02: MD5=611d4c7dcf3a457772ef6649fad432cf MD5=611d4c7dcf3a457772ef6649fad432cf 
+== CUT_RaceIntro_Mantis_02.mp4
+stream|codec_name=h264|profile=High|width=1920|height=1080|pix_fmt=yuv420p|r_frame_rate=30/1|nb_frames=240
+stream|codec_name=aac|profile=LC|sample_rate=48000|channels=2|r_frame_rate=0/0|nb_frames=376
+format|duration=8.000000
+atom order: moov-first (faststart)
+blackdetect: black_start:0 black_end:0.0666667 black_duration:0.0666667 black_start:7.933333 black_end:7.966667 black_duration:0.0333333 
+audio md5 _01 vs _02: MD5=516bb98d07274cd0d6932850b0c4ff93 MD5=516bb98d07274cd0d6932850b0c4ff93 
+contact sheet: /workspace/renders/race_intro/contact.png

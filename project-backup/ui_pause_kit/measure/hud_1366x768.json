@@ -1,0 +1,112 @@
+{
+ "s": "0.711",
+ "vw": 1366,
+ "vh": 768,
+ "#sidebar": {
+  "w": 321.4,
+  "h": 276.3,
+  "fs": "16px",
+  "ff": "Rajdhani, \"Exo 2\", s"
+ },
+ "#sidebar .pbtn": {
+  "w": 40.8,
+  "h": 40.8,
+  "fs": "12px",
+  "ff": "Rajdhani, \"Exo 2\", s"
+ },
+ ".pbtn .name": {
+  "w": 40.8,
+  "h": 41.2,
+  "fs": "11px",
+  "ff": "Rajdhani"
+ },
+ ".pbtn .cost": {
+  "w": 38,
+  "h": 14,
+  "fs": "11px",
+  "ff": "Rajdhani, \"Exo 2\", s"
+ },
+ "#sidebar .hdr": {
+  "w": 265.9,
+  "h": 15,
+  "fs": "12px",
+  "ff": "Rajdhani, \"Exo 2\", s"
+ },
+ "#selPanel": {
+  "w": 540.4,
+  "h": 167.8,
+  "fs": "14px",
+  "ff": "Rajdhani, \"Exo 2\", s"
+ },
+ "#selinfo": {
+  "w": 497.7,
+  "h": 130.8,
+  "fs": "14px",
+  "ff": "Rajdhani, \"Exo 2\", s"
+ },
+ ".selmain h2": null,
+ ".stats": null,
+ ".role": null,
+ "#res": {
+  "w": 202,
+  "h": 39.8,
+  "fs": "18px",
+  "ff": "Rajdhani, \"Exo 2\", s"
+ },
+ "#crest": {
+  "w": 234.6,
+  "h": 61.1,
+  "fs": "15px",
+  "ff": "Rajdhani, \"Exo 2\", s"
+ },
+ "#crest .title": {
+  "w": 106.3,
+  "h": 17,
+  "fs": "14px",
+  "ff": "Orbitron, Rajdhani, "
+ },
+ "#ageBox": {
+  "w": 284.4,
+  "h": 39.8,
+  "fs": "15px",
+  "ff": "Rajdhani, \"Exo 2\", s"
+ },
+ "#ageName": {
+  "w": 123.2,
+  "h": 17,
+  "fs": "14px",
+  "ff": "Orbitron, sans-serif"
+ },
+ "#mmPanel": {
+  "w": 213.3,
+  "h": 213.3,
+  "fs": "16px",
+  "ff": "Rajdhani, \"Exo 2\", s"
+ },
+ "#tip": {
+  "w": 241.7,
+  "h": 25.6,
+  "fs": "14px",
+  "ff": "Rajdhani, \"Exo 2\", s"
+ },
+ "#alerts": {
+  "w": 270.2,
+  "h": 0,
+  "fs": "16px",
+  "ff": "Rajdhani, \"Exo 2\", s"
+ },
+ "#toast": {
+  "w": 30,
+  "h": 14,
+  "fs": "16px",
+  "ff": "Rajdhani, sans-serif"
+ },
+ "#dbgline": {
+  "w": 0,
+  "h": 0,
+  "fs": "12px",
+  "ff": "\"Exo 2\", sans-serif"
+ },
+ ".multi .mu": null,
+ "n": 18
+}

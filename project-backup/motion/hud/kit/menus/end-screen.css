@@ -1,0 +1,99 @@
+/* end-screen.css — STARFALL VICTORY / DEFEAT screen. Needs pause-menu.css (tokens + .sf-btn). Built by SfEndScreen.show() in pause-menu.js.
+   Reveal is pure CSS transitions on .is-open (independent of the game loop); transform/opacity only, except the title's letter-spacing
+   tracking (the same banner exception as the age-up banner, runs once) and one text-clipped sheen (background-position, 900ms, once). */
+.sf-endscreen{position:fixed;inset:0;z-index:540;display:grid;place-items:center;box-sizing:border-box;padding:calc(24*var(--sf-u));overflow:hidden;text-align:center;
+  --sf-g:linear-gradient(180deg,#fff7d6 0%,#ffe08a 26%,#f4b73c 49%,#8a560c 50%,#d89a2c 68%,#ffd978 100%);   /* victory: gold, hard bevel split at 50% */
+  --sf-glow:255,176,60;--sf-scrim:rgba(40,24,4,.5);--sf-edge-c:rgba(255,196,90,.55);visibility:hidden;pointer-events:none;transition:visibility 0s linear .4s}
+.sf-endscreen.is-defeat{--sf-g:linear-gradient(180deg,#ffd9dc 0%,#ff7482 27%,#d92b3d 49%,#4a0b14 50%,#9c1c2c 68%,#ff6676 100%);--sf-glow:255,60,80;--sf-scrim:rgba(40,4,10,.55);--sf-edge-c:rgba(255,77,94,.5)}
+.sf-endscreen.is-neutral{--sf-g:linear-gradient(180deg,#fff 0%,var(--sf-acc-hi) 26%,var(--sf-acc) 49%,#27323d 50%,color-mix(in srgb,var(--sf-acc) 60%,#27323d) 68%,var(--sf-acc-hi) 100%);--sf-glow:120,190,255;--sf-scrim:rgba(4,12,22,.5);--sf-edge-c:var(--sf-acc)}
+.sf-endscreen.is-open{visibility:visible;pointer-events:auto;transition-delay:0s}
+
+/* scrim + vignette */
+.sf-endscreen::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 240ms var(--sf-ease-in);
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0 1px,transparent 1px calc(3*var(--sf-u))),radial-gradient(ellipse 75% 65% at 50% 48%,var(--sf-scrim),rgba(2,4,8,.9) 78%);
+  -webkit-backdrop-filter:blur(calc(5*var(--sf-u))) saturate(.7) brightness(.72);backdrop-filter:blur(calc(5*var(--sf-u))) saturate(.7) brightness(.72)}
+.sf-endscreen.is-defeat::before{-webkit-backdrop-filter:blur(calc(5*var(--sf-u))) saturate(.35) brightness(.6);backdrop-filter:blur(calc(5*var(--sf-u))) saturate(.35) brightness(.6)}
+.sf-endscreen.is-open::before{opacity:1;transition:opacity 480ms var(--sf-ease-out)}
+.sf-lowfx .sf-endscreen::before{-webkit-backdrop-filter:none;backdrop-filter:none;background-color:rgba(2,4,8,.5)}
+
+/* god-rays (victory) / red pulse (defeat): one big layer, transform+opacity only */
+.sf-end-rays{position:absolute;left:50%;top:46%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;pointer-events:none;opacity:0;scale:.8;
+  -webkit-mask:radial-gradient(circle,#000 0,rgba(0,0,0,.5) 14%,transparent 40%);mask:radial-gradient(circle,#000 0,rgba(0,0,0,.5) 14%,transparent 40%);
+  background:repeating-conic-gradient(from 0deg,transparent 0deg,rgba(var(--sf-glow),.30) 4.5deg,transparent 9deg 22.5deg);transition:opacity 300ms var(--sf-ease-in),scale 300ms var(--sf-ease-in)}
+.sf-endscreen.is-open .sf-end-rays{opacity:.6;scale:1;transition:opacity 1100ms var(--sf-ease-out) 120ms,scale 1400ms var(--sf-ease-out) 120ms;animation:sf-rays-spin 90s linear 1.4s infinite}
+@keyframes sf-rays-spin{to{rotate:360deg}}
+.sf-endscreen.is-defeat .sf-end-rays{background:radial-gradient(circle,rgba(var(--sf-glow),.34),transparent 55%);-webkit-mask:none;mask:none;animation:none}
+.sf-endscreen.is-defeat.is-open .sf-end-rays{opacity:1;animation:sf-defeat-pulse 2.6s ease-in-out 1.2s infinite alternate}
+@keyframes sf-defeat-pulse{from{opacity:1}to{opacity:.55}}
+.sf-endscreen.is-neutral .sf-end-rays{display:none}
+
+.sf-end-stage{position:relative;display:flex;flex-direction:column;align-items:center;width:min(100%,calc(1100*var(--sf-u)))}
+.sf-end-stage>*{opacity:0;translate:0 calc(-10*var(--sf-u));transition:opacity 140ms var(--sf-ease-in),translate 140ms var(--sf-ease-in)}
+.sf-endscreen.is-open .sf-end-stage>*{opacity:1;translate:none;transition:opacity 420ms var(--sf-ease-out) var(--d,0ms),translate 420ms var(--sf-ease-out) var(--d,0ms)}
+.sf-end-logo{--d:0ms;width:min(60vw,calc(420*var(--sf-u)));margin:0 0 calc(10*var(--sf-u))}.sf-end-logo img{display:block;width:100%;height:auto}
+.sf-end-eyebrow{--d:140ms;margin:0 0 calc(4*var(--sf-u));font:700 max(14px,calc(20*var(--sf-u)))/1 Rajdhani,sans-serif;letter-spacing:.5em;text-transform:uppercase;color:var(--sf-acc-hi);padding-left:.5em;
+  text-shadow:0 0 calc(14*var(--sf-u)) rgba(var(--sf-glow),.6)}
+.sf-endscreen.is-victory .sf-end-eyebrow{color:#ffd97a}.sf-endscreen.is-defeat .sf-end-eyebrow{color:#ff8f9a}
+
+/* the title: gold / blood-red bevelled metal, tracks in 0.42em -> 0.12em over t-slow, then a text-clipped sheen */
+.sf-end-title{--d:200ms;position:relative;margin:0;padding:0 0 0 .12em;white-space:nowrap;
+  font:900 max(40px,calc(124*var(--sf-u)))/1.04 Orbitron,Rajdhani,sans-serif;letter-spacing:.12em;text-transform:uppercase;
+  background:var(--sf-g);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 calc(3*var(--sf-u)) 0 rgba(30,14,0,.85)) drop-shadow(0 0 calc(34*var(--sf-u)) rgba(var(--sf-glow),.5));
+  letter-spacing:.42em;scale:1.05}
+.sf-end-stage>.sf-end-title{transition:opacity 140ms var(--sf-ease-in),translate 140ms var(--sf-ease-in),scale 140ms var(--sf-ease-in),letter-spacing 140ms var(--sf-ease-in)}
+.sf-endscreen.is-open .sf-end-stage>.sf-end-title{letter-spacing:.12em;scale:1;transition:opacity 420ms var(--sf-ease-out) 200ms,translate 420ms var(--sf-ease-out) 200ms,scale 600ms var(--sf-ease-out) 200ms,letter-spacing 600ms var(--sf-ease-out) 200ms}
+.sf-end-title::before,.sf-end-title::after{content:attr(data-text);position:absolute;inset:0;padding-left:.12em;pointer-events:none;color:transparent;-webkit-text-fill-color:transparent;-webkit-background-clip:text;background-clip:text}
+.sf-end-title::after{background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.95) 50%,transparent 62%) 130% 0/250% 100% no-repeat;opacity:0}
+.sf-endscreen.is-open:not(.is-defeat) .sf-end-title::after{animation:sf-title-sheen 900ms cubic-bezier(.45,0,.55,1) 820ms both}
+@keyframes sf-title-sheen{0%{opacity:1;background-position:130% 0}100%{opacity:1;background-position:-30% 0}}
+/* defeat: slower, heavier settle + two short chromatic glitches (red/cyan ghost layers) */
+.sf-endscreen.is-defeat .sf-end-title{scale:1.1}
+.sf-endscreen.is-defeat.is-open .sf-end-stage>.sf-end-title{transition:opacity 700ms var(--sf-ease-out) 200ms,translate 700ms var(--sf-ease-out) 200ms,scale 1000ms var(--sf-ease-out) 200ms,letter-spacing 900ms var(--sf-ease-out) 200ms}
+.sf-endscreen.is-defeat .sf-end-title::before{-webkit-text-fill-color:#ff2a3d;color:#ff2a3d;-webkit-background-clip:border-box;background-clip:border-box;mix-blend-mode:screen;opacity:0}
+.sf-endscreen.is-defeat .sf-end-title::after{background:none;-webkit-text-fill-color:#2ad8ff;color:#2ad8ff;-webkit-background-clip:border-box;background-clip:border-box;mix-blend-mode:screen;opacity:0}
+.sf-endscreen.is-defeat.is-open .sf-end-title::before{animation:sf-glitch-a 360ms steps(1,end) 760ms forwards,sf-glitch-a 220ms steps(1,end) 1500ms forwards}
+.sf-endscreen.is-defeat.is-open .sf-end-title::after{animation:sf-glitch-b 360ms steps(1,end) 760ms forwards,sf-glitch-b 220ms steps(1,end) 1500ms forwards}
+@keyframes sf-glitch-a{0%{opacity:.5;translate:calc(-7*var(--sf-u)) 0}25%{opacity:.4;translate:calc(5*var(--sf-u)) calc(-2*var(--sf-u))}55%{opacity:.5;translate:calc(-4*var(--sf-u)) calc(2*var(--sf-u))}80%{opacity:.3;translate:calc(2*var(--sf-u)) 0}100%{opacity:0;translate:0 0}}
+@keyframes sf-glitch-b{0%{opacity:.5;translate:calc(7*var(--sf-u)) 0}30%{opacity:.4;translate:calc(-5*var(--sf-u)) calc(2*var(--sf-u))}60%{opacity:.5;translate:calc(4*var(--sf-u)) calc(-2*var(--sf-u))}85%{opacity:.3;translate:calc(-2*var(--sf-u)) 0}100%{opacity:0;translate:0 0}}
+
+/* rule with a diamond; wipes out from the centre */
+.sf-end-rule{--d:420ms;position:relative;width:min(70%,calc(640*var(--sf-u)));height:max(2px,calc(3*var(--sf-u)));margin:calc(14*var(--sf-u)) 0 calc(16*var(--sf-u))}
+.sf-end-rule::before{content:"";position:absolute;inset:0;transform:scaleX(0);background:linear-gradient(90deg,transparent,var(--sf-edge-c) 24%,#fff 50%,var(--sf-edge-c) 76%,transparent);box-shadow:0 0 calc(12*var(--sf-u)) rgba(var(--sf-glow),.7);transition:transform 160ms var(--sf-ease-in)}
+.sf-endscreen.is-open .sf-end-rule::before{transform:none;transition:transform 640ms var(--sf-ease-out) 420ms}
+.sf-end-rule i{position:absolute;left:50%;top:50%;width:calc(11*var(--sf-u));height:calc(11*var(--sf-u));margin:calc(-5.5*var(--sf-u)) 0 0 calc(-5.5*var(--sf-u));rotate:45deg;background:#fff;box-shadow:0 0 calc(14*var(--sf-u)) rgba(var(--sf-glow),.95)}
+.sf-end-sub{--d:560ms;margin:0;font:600 max(14px,calc(22*var(--sf-u)))/1.3 "Exo 2",Rajdhani,sans-serif;color:var(--sf-dim);letter-spacing:.03em}
+
+/* stat chips */
+.sf-end-stats{--d:660ms;display:flex;flex-wrap:wrap;justify-content:center;gap:calc(14*var(--sf-u));list-style:none;margin:calc(26*var(--sf-u)) 0 0;padding:0}
+.sf-end-stats li{--c:calc(10*var(--sf-u));position:relative;display:flex;flex-direction:column;align-items:center;gap:calc(6*var(--sf-u));min-width:calc(150*var(--sf-u));padding:calc(14*var(--sf-u)) calc(26*var(--sf-u)) calc(12*var(--sf-u));box-sizing:border-box;
+  background:linear-gradient(180deg,rgba(24,34,46,.82),rgba(12,18,26,.82));clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c));
+  box-shadow:inset 0 max(1px,calc(2*var(--sf-u))) 0 var(--sf-edge-c)}
+.sf-end-k{font:700 max(14px,calc(15*var(--sf-u)))/1 Rajdhani,sans-serif;letter-spacing:.26em;text-transform:uppercase;color:var(--sf-dim);padding-left:.26em}
+.sf-end-v{font:800 max(22px,calc(34*var(--sf-u)))/1 Orbitron,Rajdhani,sans-serif;letter-spacing:.04em;color:#F2FAFF;text-shadow:0 0 calc(14*var(--sf-u)) rgba(var(--sf-glow),.45)}
+
+/* buttons: same .sf-btn as the pause menu, laid out as a pair; locked briefly so match key-mashing can't hit them */
+.sf-end-actions{--d:900ms;display:flex;flex-wrap:wrap;justify-content:center;gap:calc(16*var(--sf-u));margin:calc(34*var(--sf-u)) 0 0;width:100%}
+.sf-end-actions .sf-btn{width:calc(270*var(--sf-u));max-width:100%;justify-content:center;padding:0 calc(26*var(--sf-u));opacity:0;translate:0 calc(10*var(--sf-u));
+  transition:opacity 140ms var(--sf-ease-in),translate 140ms var(--sf-ease-in),--sf-bd var(--sf-t-micro) var(--sf-ease-out),transform var(--sf-t-micro) var(--sf-ease-out),filter var(--sf-t-micro) var(--sf-ease-out),color var(--sf-t-micro) var(--sf-ease-out)}
+.sf-end-actions .sf-btn .sf-btn__label{flex:0 1 auto;padding-left:.16em}
+.sf-end-actions .sf-btn .sf-btn__chev{display:none}
+.sf-endscreen.is-open .sf-end-actions .sf-btn{opacity:1;translate:none;
+  transition:opacity 360ms var(--sf-ease-out) calc(var(--d,900ms) + var(--i,0)*80ms),translate 360ms var(--sf-ease-out) calc(var(--d,900ms) + var(--i,0)*80ms),--sf-bd var(--sf-t-micro) var(--sf-ease-out),transform var(--sf-t-micro) var(--sf-ease-out),filter var(--sf-t-micro) var(--sf-ease-out),color var(--sf-t-micro) var(--sf-ease-out)}
+.sf-end-actions .sf-btn.is-locked{filter:saturate(.55) brightness(.85);pointer-events:none}
+.sf-endscreen .sf-end-actions{--d:900ms}
+.sf-endscreen.is-open .sf-end-actions .sf-btn--primary .sf-btn__sheen{animation:sf-sheen 640ms cubic-bezier(.45,0,.55,1) 1500ms both}
+/* stage children: sub and stats use their own delay variable; stats count up from JS */
+.sf-end-stats li{opacity:0;translate:0 calc(8*var(--sf-u));transition:opacity 140ms var(--sf-ease-in),translate 140ms var(--sf-ease-in)}
+.sf-endscreen.is-open .sf-end-stats li{opacity:1;translate:none;transition:opacity 360ms var(--sf-ease-out) calc(700ms + var(--i,0)*60ms),translate 360ms var(--sf-ease-out) calc(700ms + var(--i,0)*60ms)}
+.sf-endscreen .sf-end-stage>.sf-end-stats,.sf-endscreen .sf-end-stage>.sf-end-actions{opacity:1!important;translate:none!important;transition:none!important}
+
+@media (prefers-reduced-motion:reduce){
+  .sf-endscreen::before,.sf-endscreen.is-open::before{transition:opacity 160ms linear}
+  .sf-end-stage>*,.sf-endscreen.is-open .sf-end-stage>*,.sf-end-stage>.sf-end-title,.sf-endscreen.is-open .sf-end-stage>.sf-end-title,.sf-endscreen.is-defeat.is-open .sf-end-stage>.sf-end-title{translate:none;scale:1;letter-spacing:.12em;transition:opacity 180ms linear}
+  .sf-end-rays,.sf-endscreen.is-open .sf-end-rays,.sf-endscreen.is-defeat.is-open .sf-end-rays{scale:1;animation:none;transition:opacity 200ms linear}
+  .sf-endscreen.is-open .sf-end-title::before,.sf-endscreen.is-open .sf-end-title::after{animation:none;opacity:0}
+  .sf-end-rule::before,.sf-endscreen.is-open .sf-end-rule::before{transform:none;transition:opacity 180ms linear}
+  .sf-end-stats li,.sf-endscreen.is-open .sf-end-stats li,.sf-end-actions .sf-btn,.sf-endscreen.is-open .sf-end-actions .sf-btn{translate:none;transition:opacity 180ms linear,--sf-bd 1ms,color 1ms}
+  .sf-endscreen.is-open .sf-end-actions .sf-btn--primary .sf-btn__sheen{animation:none}
+}

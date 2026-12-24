@@ -1,0 +1,1266 @@
+{
+  "total_cues": 37,
+  "total_files": 74,
+  "passed": 74,
+  "failed": 0,
+  "assets": [
+    {
+      "name": "SFX_DC_Dive_Whoosh_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Aerial RTS -> 1st/3rd-person transition swoosh",
+      "tight_onset": false,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.78,
+          "bytes": 21876,
+          "true_peak_dbtp": -3.0,
+          "lufs": -14.4,
+          "rms_db": -18.08,
+          "onset_ms": 9.9,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.78,
+          "bytes": 19508,
+          "true_peak_dbtp": -2.4,
+          "lufs": -14.3,
+          "rms_db": -18.08,
+          "onset_ms": 12.46,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_SnapBack_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Return to aerial RTS view",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.56,
+          "bytes": 17206,
+          "true_peak_dbtp": -4.5,
+          "lufs": -13.3,
+          "rms_db": -17.9,
+          "onset_ms": 2.19,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.56,
+          "bytes": 14358,
+          "true_peak_dbtp": -4.4,
+          "lufs": -13.1,
+          "rms_db": -17.9,
+          "onset_ms": 2.21,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_Rifle_Fire_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Punchy sci-fi ballistic/plasma fire #1",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.42,
+          "bytes": 12606,
+          "true_peak_dbtp": -1.9,
+          "lufs": -15.6,
+          "rms_db": -18.56,
+          "onset_ms": 0.17,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.42,
+          "bytes": 11708,
+          "true_peak_dbtp": -1.3,
+          "lufs": -15.5,
+          "rms_db": -18.63,
+          "onset_ms": 0.04,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_Rifle_Fire_02",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Punchy sci-fi ballistic/plasma fire #2",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.44,
+          "bytes": 13166,
+          "true_peak_dbtp": -2.3,
+          "lufs": -15.5,
+          "rms_db": -18.63,
+          "onset_ms": 0.12,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.44,
+          "bytes": 11579,
+          "true_peak_dbtp": -1.4,
+          "lufs": -16.5,
+          "rms_db": -19.59,
+          "onset_ms": 0.02,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_Rifle_Reload_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Tactile mag-out, mag-in, bolt/charge click",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.25,
+          "bytes": 27302,
+          "true_peak_dbtp": -2.3,
+          "lufs": -19.5,
+          "rms_db": -22.95,
+          "onset_ms": 2.35,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.25,
+          "bytes": 31627,
+          "true_peak_dbtp": -2.5,
+          "lufs": -19.5,
+          "rms_db": -22.99,
+          "onset_ms": 2.35,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_HitMarker_Hit_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Crisp Battlefield-style hit tick",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.11,
+          "bytes": 5971,
+          "true_peak_dbtp": -3.6,
+          "lufs": -70.0,
+          "rms_db": -22.19,
+          "onset_ms": 0.19,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.11,
+          "bytes": 4098,
+          "true_peak_dbtp": -3.3,
+          "lufs": -70.0,
+          "rms_db": -22.86,
+          "onset_ms": 0.19,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_HitMarker_Crit_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Armor-piercing crit crunch + ping",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.17,
+          "bytes": 6961,
+          "true_peak_dbtp": -2.4,
+          "lufs": -70.0,
+          "rms_db": -19.93,
+          "onset_ms": 0.21,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.17,
+          "bytes": 5511,
+          "true_peak_dbtp": -1.5,
+          "lufs": -70.0,
+          "rms_db": -19.99,
+          "onset_ms": 0.02,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_HitMarker_Kill_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Kill confirmation thump + resonance",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.28,
+          "bytes": 9540,
+          "true_peak_dbtp": -3.7,
+          "lufs": -70.0,
+          "rms_db": -17.37,
+          "onset_ms": 0.27,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.28,
+          "bytes": 8268,
+          "true_peak_dbtp": -4.1,
+          "lufs": -70.0,
+          "rms_db": -17.84,
+          "onset_ms": 0.19,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_Footstep_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Armored boot footstep #1",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.19,
+          "bytes": 7205,
+          "true_peak_dbtp": -6.8,
+          "lufs": -70.0,
+          "rms_db": -21.37,
+          "onset_ms": 0.29,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.19,
+          "bytes": 5867,
+          "true_peak_dbtp": -6.8,
+          "lufs": -70.0,
+          "rms_db": -21.48,
+          "onset_ms": 0.31,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_Footstep_02",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Armored boot footstep #2",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.2,
+          "bytes": 7295,
+          "true_peak_dbtp": -6.9,
+          "lufs": -70.0,
+          "rms_db": -21.58,
+          "onset_ms": 0.35,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.2,
+          "bytes": 6269,
+          "true_peak_dbtp": -6.7,
+          "lufs": -70.0,
+          "rms_db": -21.96,
+          "onset_ms": 0.35,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_Footstep_03",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Armored boot footstep #3",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.21,
+          "bytes": 7365,
+          "true_peak_dbtp": -5.6,
+          "lufs": -70.0,
+          "rms_db": -22.19,
+          "onset_ms": 0.31,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.21,
+          "bytes": 6367,
+          "true_peak_dbtp": -5.2,
+          "lufs": -70.0,
+          "rms_db": -22.13,
+          "onset_ms": 0.29,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_Sprint_Slide_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Tactical sprint slide + gear rustle",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.62,
+          "bytes": 18766,
+          "true_peak_dbtp": -2.6,
+          "lufs": -15.7,
+          "rms_db": -18.44,
+          "onset_ms": 0.62,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.62,
+          "bytes": 15647,
+          "true_peak_dbtp": -2.4,
+          "lufs": -15.5,
+          "rms_db": -18.51,
+          "onset_ms": 0.56,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_Space_Laser_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Starfighter cockpit laser cannon",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.48,
+          "bytes": 14643,
+          "true_peak_dbtp": -2.3,
+          "lufs": -13.6,
+          "rms_db": -17.03,
+          "onset_ms": 0.33,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.48,
+          "bytes": 12343,
+          "true_peak_dbtp": -2.4,
+          "lufs": -13.6,
+          "rms_db": -17.16,
+          "onset_ms": 0.17,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_Space_Thruster_Boost_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Cockpit afterburner thruster surge",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.35,
+          "bytes": 36434,
+          "true_peak_dbtp": -4.1,
+          "lufs": -13.4,
+          "rms_db": -15.2,
+          "onset_ms": 0.65,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.35,
+          "bytes": 34096,
+          "true_peak_dbtp": -4.0,
+          "lufs": -13.4,
+          "rms_db": -15.25,
+          "onset_ms": 0.67,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_Shield_Impact_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Directional incoming shield hit",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.55,
+          "bytes": 15409,
+          "true_peak_dbtp": -2.5,
+          "lufs": -16.4,
+          "rms_db": -17.68,
+          "onset_ms": 0.19,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.55,
+          "bytes": 14604,
+          "true_peak_dbtp": -2.1,
+          "lufs": -16.4,
+          "rms_db": -17.73,
+          "onset_ms": 0.12,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_DC_Concussion_Ring_01",
+      "pack": "Pack A \u2014 v45 Direct Control (Ground & Orbital Space)",
+      "description": "Muffled low-pass blast thump (no tinnitus whine)",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.4,
+          "bytes": 22979,
+          "true_peak_dbtp": -2.5,
+          "lufs": -19.9,
+          "rms_db": -17.89,
+          "onset_ms": 0.88,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.4,
+          "bytes": 36225,
+          "true_peak_dbtp": -2.4,
+          "lufs": -19.9,
+          "rms_db": -17.87,
+          "onset_ms": 0.83,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Demo_C4_Plant_01",
+      "pack": "Pack B \u2014 v46 Demolition & Rapier3D Physics Destruction",
+      "description": "Heavy magnetic thud + arming chirp",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.56,
+          "bytes": 14087,
+          "true_peak_dbtp": -3.7,
+          "lufs": -19.1,
+          "rms_db": -19.36,
+          "onset_ms": 0.56,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.56,
+          "bytes": 14252,
+          "true_peak_dbtp": -3.5,
+          "lufs": -19.1,
+          "rms_db": -19.56,
+          "onset_ms": 0.56,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Demo_C4_Beep_01",
+      "pack": "Pack B \u2014 v46 Demolition & Rapier3D Physics Destruction",
+      "description": "Short urgent countdown pip",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.14,
+          "bytes": 5835,
+          "true_peak_dbtp": -5.1,
+          "lufs": -70.0,
+          "rms_db": -18.31,
+          "onset_ms": 0.42,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.14,
+          "bytes": 4934,
+          "true_peak_dbtp": -5.0,
+          "lufs": -70.0,
+          "rms_db": -18.85,
+          "onset_ms": 0.5,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Demo_C4_Detonate_01",
+      "pack": "Pack B \u2014 v46 Demolition & Rapier3D Physics Destruction",
+      "description": "Massive layered sub-boom + crack + debris scatter",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 2.4,
+          "bytes": 50313,
+          "true_peak_dbtp": -1.5,
+          "lufs": -14.8,
+          "rms_db": -16.38,
+          "onset_ms": 0.17,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 2.4,
+          "bytes": 59236,
+          "true_peak_dbtp": -1.2,
+          "lufs": -17.9,
+          "rms_db": -19.53,
+          "onset_ms": 0.0,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Destruct_Groan_01",
+      "pack": "Pack B \u2014 v46 Demolition & Rapier3D Physics Destruction",
+      "description": "Twisting metal/stone structural failure groan",
+      "tight_onset": false,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.65,
+          "bytes": 38919,
+          "true_peak_dbtp": -2.7,
+          "lufs": -13.8,
+          "rms_db": -16.58,
+          "onset_ms": 10.79,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.65,
+          "bytes": 40948,
+          "true_peak_dbtp": -2.9,
+          "lufs": -13.8,
+          "rms_db": -16.63,
+          "onset_ms": 10.08,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Destruct_Collapse_01",
+      "pack": "Pack B \u2014 v46 Demolition & Rapier3D Physics Destruction",
+      "description": "Heavy building collapse rumble + cascading rubble",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 2.6,
+          "bytes": 51406,
+          "true_peak_dbtp": -2.8,
+          "lufs": -13.8,
+          "rms_db": -14.71,
+          "onset_ms": 0.67,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 2.6,
+          "bytes": 63512,
+          "true_peak_dbtp": -2.8,
+          "lufs": -13.9,
+          "rms_db": -14.75,
+          "onset_ms": 0.67,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Debris_Stone_01",
+      "pack": "Pack B \u2014 v46 Demolition & Rapier3D Physics Destruction",
+      "description": "Impulse-scaled stone/concrete chunk hit #1",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.32,
+          "bytes": 9536,
+          "true_peak_dbtp": -2.9,
+          "lufs": -70.0,
+          "rms_db": -20.44,
+          "onset_ms": 0.27,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.32,
+          "bytes": 9048,
+          "true_peak_dbtp": -2.9,
+          "lufs": -70.0,
+          "rms_db": -20.42,
+          "onset_ms": 0.27,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Debris_Stone_02",
+      "pack": "Pack B \u2014 v46 Demolition & Rapier3D Physics Destruction",
+      "description": "Impulse-scaled stone/concrete chunk hit #2",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.26,
+          "bytes": 8599,
+          "true_peak_dbtp": -2.4,
+          "lufs": -70.0,
+          "rms_db": -20.28,
+          "onset_ms": 0.21,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.26,
+          "bytes": 7794,
+          "true_peak_dbtp": -2.5,
+          "lufs": -70.0,
+          "rms_db": -20.49,
+          "onset_ms": 0.21,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Debris_Metal_01",
+      "pack": "Pack B \u2014 v46 Demolition & Rapier3D Physics Destruction",
+      "description": "Impulse-scaled hull/girder clang #1",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.55,
+          "bytes": 14112,
+          "true_peak_dbtp": -2.7,
+          "lufs": -15.3,
+          "rms_db": -17.35,
+          "onset_ms": 0.25,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.55,
+          "bytes": 14752,
+          "true_peak_dbtp": -3.1,
+          "lufs": -15.3,
+          "rms_db": -17.48,
+          "onset_ms": 0.25,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Debris_Metal_02",
+      "pack": "Pack B \u2014 v46 Demolition & Rapier3D Physics Destruction",
+      "description": "Impulse-scaled hull/girder clang #2",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.42,
+          "bytes": 12538,
+          "true_peak_dbtp": -2.1,
+          "lufs": -14.8,
+          "rms_db": -17.89,
+          "onset_ms": 0.35,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.42,
+          "bytes": 11731,
+          "true_peak_dbtp": -1.9,
+          "lufs": -14.9,
+          "rms_db": -18.04,
+          "onset_ms": 0.33,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Debris_Crystal_01",
+      "pack": "Pack B \u2014 v46 Demolition & Rapier3D Physics Destruction",
+      "description": "Alien energy/crystal shatter #1",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.58,
+          "bytes": 16856,
+          "true_peak_dbtp": -2.0,
+          "lufs": -13.6,
+          "rms_db": -18.8,
+          "onset_ms": 0.19,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.58,
+          "bytes": 15100,
+          "true_peak_dbtp": -1.2,
+          "lufs": -14.2,
+          "rms_db": -19.52,
+          "onset_ms": 0.02,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Debris_Crystal_02",
+      "pack": "Pack B \u2014 v46 Demolition & Rapier3D Physics Destruction",
+      "description": "Alien energy/crystal shatter #2",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.46,
+          "bytes": 14376,
+          "true_peak_dbtp": -2.2,
+          "lufs": -11.8,
+          "rms_db": -18.08,
+          "onset_ms": 0.12,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.46,
+          "bytes": 12740,
+          "true_peak_dbtp": -1.6,
+          "lufs": -13.0,
+          "rms_db": -19.38,
+          "onset_ms": 0.0,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Era_Advance_01",
+      "pack": "Pack C \u2014 v47 Living Faction Sandbox, Science & Evolution",
+      "description": "Epic generational era progression swell + impact",
+      "tight_onset": false,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 2.2,
+          "bytes": 34902,
+          "true_peak_dbtp": -2.5,
+          "lufs": -14.7,
+          "rms_db": -16.38,
+          "onset_ms": 56.02,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 2.2,
+          "bytes": 54311,
+          "true_peak_dbtp": -2.7,
+          "lufs": -14.7,
+          "rms_db": -16.45,
+          "onset_ms": 47.25,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Trade_Convoy_Deal_01",
+      "pack": "Pack C \u2014 v47 Living Faction Sandbox, Science & Evolution",
+      "description": "Satisfying trade payout / pact chime",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.78,
+          "bytes": 16846,
+          "true_peak_dbtp": -3.4,
+          "lufs": -13.0,
+          "rms_db": -17.0,
+          "onset_ms": 2.33,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.78,
+          "bytes": 19803,
+          "true_peak_dbtp": -3.2,
+          "lufs": -13.0,
+          "rms_db": -17.12,
+          "onset_ms": 2.33,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Raid_Vault_Breach_01",
+      "pack": "Pack C \u2014 v47 Living Faction Sandbox, Science & Evolution",
+      "description": "Heavy vault alarm + breach blast",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.48,
+          "bytes": 29871,
+          "true_peak_dbtp": -1.8,
+          "lufs": -15.0,
+          "rms_db": -16.45,
+          "onset_ms": 0.15,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.48,
+          "bytes": 37392,
+          "true_peak_dbtp": -1.4,
+          "lufs": -16.0,
+          "rms_db": -17.46,
+          "onset_ms": 0.0,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Raid_Extract_Countdown_01",
+      "pack": "Pack C \u2014 v47 Living Faction Sandbox, Science & Evolution",
+      "description": "Urgent extraction beacon pulse",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.65,
+          "bytes": 14515,
+          "true_peak_dbtp": -3.7,
+          "lufs": -18.1,
+          "rms_db": -18.06,
+          "onset_ms": 0.65,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.65,
+          "bytes": 17240,
+          "true_peak_dbtp": -3.8,
+          "lufs": -18.2,
+          "rms_db": -18.23,
+          "onset_ms": 0.65,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Raid_VIP_Abduct_01",
+      "pack": "Pack C \u2014 v47 Living Faction Sandbox, Science & Evolution",
+      "description": "Dramatic hostage capture alert",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.32,
+          "bytes": 22401,
+          "true_peak_dbtp": -4.9,
+          "lufs": -15.9,
+          "rms_db": -16.51,
+          "onset_ms": 2.27,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.32,
+          "bytes": 32572,
+          "true_peak_dbtp": -4.8,
+          "lufs": -16.0,
+          "rms_db": -16.59,
+          "onset_ms": 2.27,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Sci_Standard_Unlock_01",
+      "pack": "Pack C \u2014 v47 Living Faction Sandbox, Science & Evolution",
+      "description": "Clean futuristic research completion chime",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.98,
+          "bytes": 26454,
+          "true_peak_dbtp": -4.0,
+          "lufs": -13.6,
+          "rms_db": -17.38,
+          "onset_ms": 3.52,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 0.98,
+          "bytes": 24180,
+          "true_peak_dbtp": -3.9,
+          "lufs": -13.6,
+          "rms_db": -17.42,
+          "onset_ms": 3.52,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Sci_Fringe_LockIn_01",
+      "pack": "Pack C \u2014 v47 Living Faction Sandbox, Science & Evolution",
+      "description": "High-tension irreversible sacrifice lock-in + sub-drop",
+      "tight_onset": true,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.75,
+          "bytes": 24450,
+          "true_peak_dbtp": -4.5,
+          "lufs": -15.5,
+          "rms_db": -15.43,
+          "onset_ms": 0.56,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.75,
+          "bytes": 44828,
+          "true_peak_dbtp": -4.7,
+          "lufs": -15.5,
+          "rms_db": -15.52,
+          "onset_ms": 0.56,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Evo_Mutation_01",
+      "pack": "Pack C \u2014 v47 Living Faction Sandbox, Science & Evolution",
+      "description": "Visceral biological evolution surge + chitin/roar morph",
+      "tight_onset": false,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.65,
+          "bytes": 39932,
+          "true_peak_dbtp": -2.8,
+          "lufs": -13.0,
+          "rms_db": -15.64,
+          "onset_ms": 19.02,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 1.65,
+          "bytes": 40669,
+          "true_peak_dbtp": -2.5,
+          "lufs": -12.9,
+          "rms_db": -15.63,
+          "onset_ms": 19.02,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Event_Starfall_Meteor_01",
+      "pack": "Pack C \u2014 v47 Living Faction Sandbox, Science & Evolution",
+      "description": "Atmospheric entry shriek + distant meteor impact",
+      "tight_onset": false,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 2.35,
+          "bytes": 52681,
+          "true_peak_dbtp": -2.1,
+          "lufs": -13.3,
+          "rms_db": -15.25,
+          "onset_ms": 26.25,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 2.35,
+          "bytes": 57288,
+          "true_peak_dbtp": -2.2,
+          "lufs": -13.3,
+          "rms_db": -15.28,
+          "onset_ms": 26.25,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    },
+    {
+      "name": "SFX_Event_IonStorm_01",
+      "pack": "Pack C \u2014 v47 Living Faction Sandbox, Science & Evolution",
+      "description": "Crackling electromagnetic interference sweep",
+      "tight_onset": false,
+      "formats": {
+        "ogg": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 2.1,
+          "bytes": 55497,
+          "true_peak_dbtp": -2.2,
+          "lufs": -13.4,
+          "rms_db": -16.05,
+          "onset_ms": 16.9,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        },
+        "m4a": {
+          "sample_rate": 48000,
+          "channels": 2,
+          "duration_s": 2.1,
+          "bytes": 55011,
+          "true_peak_dbtp": -1.9,
+          "lufs": -13.3,
+          "rms_db": -16.08,
+          "onset_ms": 12.83,
+          "has_nan": false,
+          "silent": false,
+          "pass": true
+        }
+      }
+    }
+  ]
+}

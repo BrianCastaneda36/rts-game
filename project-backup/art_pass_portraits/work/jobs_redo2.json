@@ -1,0 +1,208 @@
+[
+ {
+  "glb": "/workspace/concepts/wave1_defenses/09b_nordic_gate.glb",
+  "accent": "#E8E2D8",
+  "azim": -34,
+  "elev": 20,
+  "rim": 0.8,
+  "light": 1.25,
+  "env": 0.12,
+  "out": "/workspace/art_pass_portraits/work/raw/portrait_09b_nordic_gate.png",
+  "w": 512,
+  "samples": 64,
+  "fit": 0.97,
+  "exposure": -0.6,
+  "props": {
+   "silver": {
+    "Roughness": 0.45
+   }
+  },
+  "basecol": {
+   "silver": [
+    0.3,
+    0.32,
+    0.37
+   ]
+  }
+ },
+ {
+  "glb": "/workspace/concepts/wave1_defenses/09b_nordic_gate.glb",
+  "accent": "#E8E2D8",
+  "azim": -34,
+  "elev": 28,
+  "rim": 0.8,
+  "light": 1.25,
+  "env": 0.12,
+  "out": "/workspace/art_pass_portraits/work/raw/icon_09b_nordic_gate.png",
+  "w": 256,
+  "samples": 32,
+  "fit": 1.0,
+  "exposure": -0.6,
+  "props": {
+   "silver": {
+    "Roughness": 0.45
+   }
+  },
+  "basecol": {
+   "silver": [
+    0.3,
+    0.32,
+    0.37
+   ]
+  }
+ },
+ {
+  "glb": "/workspace/concepts/wave1_defenses/10_nordic_wall.glb",
+  "accent": "#E8E2D8",
+  "azim": -34,
+  "elev": 20,
+  "rim": 0.8,
+  "light": 1.25,
+  "env": 0.12,
+  "out": "/workspace/art_pass_portraits/work/raw/portrait_10_nordic_wall.png",
+  "w": 512,
+  "samples": 64,
+  "fit": 0.97,
+  "exposure": -0.6,
+  "props": {
+   "silver": {
+    "Roughness": 0.45
+   }
+  },
+  "basecol": {
+   "silver": [
+    0.3,
+    0.32,
+    0.37
+   ]
+  }
+ },
+ {
+  "glb": "/workspace/concepts/wave1_defenses/10_nordic_wall.glb",
+  "accent": "#E8E2D8",
+  "azim": -34,
+  "elev": 28,
+  "rim": 0.8,
+  "light": 1.25,
+  "env": 0.12,
+  "out": "/workspace/art_pass_portraits/work/raw/icon_10_nordic_wall.png",
+  "w": 256,
+  "samples": 32,
+  "fit": 1.0,
+  "exposure": -0.6,
+  "props": {
+   "silver": {
+    "Roughness": 0.45
+   }
+  },
+  "basecol": {
+   "silver": [
+    0.3,
+    0.32,
+    0.37
+   ]
+  }
+ },
+ {
+  "glb": "/workspace/concepts/wave1_units/animated/raw/13_avian_orb_glider.glb",
+  "accent": "#2FB8FF",
+  "azim": 120,
+  "elev": 15,
+  "rim": 2.0,
+  "light": 1.25,
+  "fz": 0.5,
+  "out": "/workspace/art_pass_portraits/work/raw/portrait_13_avian_orb_glider.png",
+  "w": 512,
+  "samples": 64,
+  "fit": 0.86,
+  "emit_scale": {
+   "foil": 0.08,
+   "glow": 0.6
+  },
+  "exposure": -0.15,
+  "basecol": {
+   "foil": [
+    0.15,
+    0.35,
+    0.8
+   ]
+  }
+ },
+ {
+  "glb": "/workspace/concepts/wave1_units/animated/raw/13_avian_orb_glider.glb",
+  "accent": "#2FB8FF",
+  "azim": 120,
+  "elev": 22,
+  "rim": 2.0,
+  "light": 1.25,
+  "fz": 0.5,
+  "out": "/workspace/art_pass_portraits/work/raw/icon_13_avian_orb_glider.png",
+  "w": 256,
+  "samples": 32,
+  "fit": 0.92,
+  "emit_scale": {
+   "foil": 0.08,
+   "glow": 0.6
+  },
+  "exposure": -0.15,
+  "basecol": {
+   "foil": [
+    0.15,
+    0.35,
+    0.8
+   ]
+  }
+ },
+ {
+  "glb": "/workspace/concepts/wave1_units/animated/raw/15_nordic_berserker.glb",
+  "accent": "#E8E2D8",
+  "azim": -34,
+  "elev": 10,
+  "rim": 0.8,
+  "light": 1.25,
+  "fz": 0.55,
+  "out": "/workspace/art_pass_portraits/work/raw/portrait_15_nordic_berserker.png",
+  "w": 512,
+  "samples": 64,
+  "fit": 0.9,
+  "props": {
+   "silver": {
+    "Roughness": 0.32
+   }
+  },
+  "basecol": {
+   "silver": [
+    0.42,
+    0.44,
+    0.5
+   ]
+  },
+  "exposure": -0.7
+ },
+ {
+  "glb": "/workspace/concepts/wave1_units/animated/raw/15_nordic_berserker.glb",
+  "accent": "#E8E2D8",
+  "azim": -34,
+  "elev": 18,
+  "rim": 0.8,
+  "light": 1.25,
+  "fz": 0.55,
+  "out": "/workspace/art_pass_portraits/work/raw/icon_15_nordic_berserker.png",
+  "w": 256,
+  "samples": 32,
+  "fit": 0.96,
+  "props": {
+   "silver": {
+    "Roughness": 0.32
+   }
+  },
+  "basecol": {
+   "silver": [
+    0.42,
+    0.44,
+    0.5
+   ]
+  },
+  "exposure": -0.7
+ }
+]

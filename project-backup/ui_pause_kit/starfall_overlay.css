@@ -1,0 +1,50 @@
+/* starfall_overlay.css v3 (live-build skin; Game Designer Bot). CSS ONLY, no JS needed. Made against live v38 (fc4e458).
+   Skins, in place, the elements the live build already ships and keeps all of their logic and storage:
+     1. the AI-difficulty picker   #sfDiff  .sf-diff / .sf-diff__lbl / __seg / __opt / __hint   (js/menu.js: aria-checked, .is-selected, localStorage sf_diff)
+     2. the failed-action toast    #toast  (+ .show, + .sf-toast--error, data-variant)            (js/menu.js sfNotify / toast, css/hud.css)
+   NOT here: HUD scale (the live build already gives 62 px buttons and 13 px labels at 1366x768, so a second --u would double-scale),
+   and the pause panel / scrim / end screen (Motion Designer's). Nothing here styles #sfPause, .sf-pause*, .sf-panel, .sf-btn*, .sf-end*.
+   Load LAST, after css/hud.css, css/hud-motion.css and css/menu.css (it wins by order and by one extra class of specificity).
+   Class/ID names used: only the live ones above, plus private tokens --sfk-*. It defines no new class names. */
+
+/* ---------- tokens: race colours (same values as ui_kit/palette.json and hud-motion.css) ---------- */
+:root, html[data-race="avian"] { --sfk-acc: #2fb8ff; --sfk-acc-ink: #04121c; --sfk-plate: #0e1b29; --sfk-plate-hi: #17293b; --sfk-line: #2c7aa6; --sfk-stroke: transparent; }
+html[data-race="reptilian"] { --sfk-acc: #c6ff00; --sfk-acc-ink: #0a1002; --sfk-plate: #121a0b; --sfk-plate-hi: #1d2a11; --sfk-line: #6f8f1c; --sfk-stroke: transparent; }
+html[data-race="nordic"] { --sfk-acc: #e8e2d8; --sfk-acc-ink: #121316; --sfk-plate: #202226; --sfk-plate-hi: #2e3136; --sfk-line: #8a867e; --sfk-stroke: transparent; }
+html[data-race="mantis"] { --sfk-acc: #ff8a2a; --sfk-acc-ink: #1d130b; --sfk-plate: #1d130b; --sfk-plate-hi: #2d1d10; --sfk-line: #b8691f; --sfk-stroke: #ffc890; }
+/* main menu: there is no html[data-race] yet, so the picker follows the race card that is selected (CSS :has, Chrome 105+, Safari 15.4+, Firefox 121+; older browsers keep the Avian blue) */
+html:has(.race-card.is-selected[data-kit="reptilian"]) #sfDiff { --sfk-acc: #c6ff00; --sfk-acc-ink: #0a1002; --sfk-plate: #121a0b; --sfk-plate-hi: #1d2a11; --sfk-line: #6f8f1c; --sfk-stroke: transparent; }
+html:has(.race-card.is-selected[data-kit="nordic"]) #sfDiff { --sfk-acc: #e8e2d8; --sfk-acc-ink: #121316; --sfk-plate: #202226; --sfk-plate-hi: #2e3136; --sfk-line: #8a867e; --sfk-stroke: transparent; }
+html:has(.race-card.is-selected[data-kit="mantis"]) #sfDiff { --sfk-acc: #ff8a2a; --sfk-acc-ink: #1d130b; --sfk-plate: #1d130b; --sfk-plate-hi: #2d1d10; --sfk-line: #b8691f; --sfk-stroke: #ffc890; }
+:root {
+  --sfk-ink: #e9f2f8; --sfk-dim: #aebdcb; --sfk-focus: #ffffff;   /* --sfk-dim is 8.3:1 on the Nordic plate (the live --text-dim #9fb0bf is only 7.2:1) */
+  --sfk-danger: #ff4d5e; --sfk-plate-err: #1f0b10; --sfk-err-ink: #ffe8ea; --sfk-err-hi: #ff9ea8;
+  --sfk-font: Rajdhani, "Exo 2", sans-serif; --sfk-font-title: Orbitron, Rajdhani, sans-serif;
+}
+
+/* ---------- 1. difficulty picker: skin of #sfDiff (markup, click, arrow keys and storage stay in js/menu.js) ---------- */
+.sf-diff { margin: 8px 0 10px; font-family: var(--sfk-font); color: var(--sfk-ink); }
+.sf-diff .sf-diff__lbl { margin: 0 0 6px; font: 700 15px var(--sfk-font); letter-spacing: .14em; text-transform: uppercase; color: var(--sfk-dim); opacity: 1; }
+.sf-diff .sf-diff__seg { gap: 3px; padding: 3px; background: var(--sfk-plate); border: 1px solid var(--sfk-line); border-radius: 3px; box-shadow: inset 0 0 0 1px var(--sfk-stroke); }
+.sf-diff .sf-diff__opt { min-height: 48px; padding: 0 10px; margin: 0; border: 1px solid transparent; border-radius: 2px; background: var(--sfk-plate-hi); color: var(--sfk-ink);
+  font: 700 17px/1 var(--sfk-font); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out; }
+.sf-diff .sf-diff__opt:hover { border-color: var(--sfk-acc); color: var(--sfk-ink); filter: brightness(1.12); }
+.sf-diff .sf-diff__opt:active { filter: brightness(.9); }
+.sf-diff .sf-diff__opt:focus-visible { outline: 3px solid var(--sfk-focus); outline-offset: 2px; position: relative; z-index: 1; }
+.sf-diff .sf-diff__opt[aria-checked="true"] { background: var(--sfk-acc); color: var(--sfk-acc-ink); border-color: var(--sfk-acc); box-shadow: 0 0 12px color-mix(in srgb, var(--sfk-acc) 55%, transparent); }
+.sf-diff .sf-diff__opt[aria-checked="true"]:hover { color: var(--sfk-acc-ink); filter: brightness(1.06); }
+.sf-diff .sf-diff__opt:disabled { background: var(--sfk-plate); color: var(--sfk-dim); border: 1px dashed var(--sfk-line); cursor: not-allowed; filter: none; }
+.sf-diff .sf-diff__opt[aria-checked="true"]:disabled { background: var(--sfk-plate-hi); color: var(--sfk-ink); border: 1px solid var(--sfk-acc); box-shadow: none; }
+.sf-diff .sf-diff__hint { margin: 6px 0 0; min-height: 2.6em; font: 600 15px/1.3 var(--sfk-font); color: var(--sfk-dim); opacity: 1; }
+
+/* ---------- 2. failed-action toast: skin of the existing #toast (sfNotify sets textContent, .show, .sf-toast--error, data-variant) ----------
+   Position (top:96u, left:50%), the 2 s keyframes and z-index 45 stay as the live build has them. The icon is drawn by ::before, so the text node stays the only child. */
+#toast { --sfk-c: var(--sfk-acc); --sfk-ct: var(--sfk-acc); box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(calc(480 * var(--u, 1px)), calc(100vw - 24px)); min-height: max(48px, calc(52 * var(--u, 1px)));
+  padding: 8px 18px 8px 14px; background: var(--sfk-plate); color: var(--sfk-ink); border: 1px solid var(--sfk-c); border-radius: 3px; box-shadow: inset 4px 0 0 var(--sfk-c), 0 4px 18px rgba(0, 0, 0, .65);
+  font: 700 max(15px, calc(17 * var(--u, 1px))) / 1.2 var(--sfk-font); letter-spacing: .03em; text-align: left; overflow-wrap: anywhere; }
+#toast::before { content: "i"; flex: none; box-sizing: border-box; width: 1.5em; height: 1.5em; display: grid; place-items: center; margin-left: 6px; border: 2px solid var(--sfk-c); border-radius: 50%; color: var(--sfk-c); font: 800 .95em / 1 var(--sfk-font-title); }
+#toast.sf-toast--error { --sfk-c: var(--sfk-danger); --sfk-ct: var(--sfk-err-hi); background: var(--sfk-plate-err); color: var(--sfk-err-ink); border-color: var(--sfk-c); }
+#toast.sf-toast--error::before { content: "!"; }
+html[data-race="mantis"] #toast:not(.sf-toast--error) { box-shadow: inset 4px 0 0 var(--sfk-c), inset 0 0 0 1px var(--sfk-stroke), 0 4px 18px rgba(0, 0, 0, .65); }
+@keyframes sfk-toast-fade { 0% { opacity: 0 } 12%, 78% { opacity: 1 } 100% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { #toast.show { animation: sfk-toast-fade 2s; } .sf-diff .sf-diff__opt { transition: none; } }

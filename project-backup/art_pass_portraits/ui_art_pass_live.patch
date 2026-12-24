@@ -1,0 +1,31 @@
+diff --git a/js/ui.js b/js/ui.js
+index d06a5e1..7f8bb4f 100644
+--- a/js/ui.js
++++ b/js/ui.js
+@@ -11,6 +11,8 @@ export const KIT = { BlueAvian: 'avian', Reptilian: 'reptilian', Nordic: 'nordic
+ const KIT_ICON = { turret: r => ({ avian: '05_avian_turret_v2', reptilian: '07_reptilian_turret_v2', nordic: '09_nordic_turret_v2', mantis: '11_mantis_turret_v2' })[r],
+   gate: r => ({ avian: '05b_avian_gate', reptilian: '07b_reptilian_gate', nordic: '09b_nordic_gate', mantis: '11b_mantis_gate' })[r],
+   wall: r => ({ avian: '06_avian_wall', reptilian: '08_reptilian_wall', nordic: '10_nordic_wall', mantis: '12_mantis_wall' })[r],
++  aaturret: r => ({ avian: '18_avian_aa_turret', reptilian: '19_reptilian_aa_turret', nordic: '20_nordic_aa_turret', mantis: '21_mantis_aa_turret' })[r],
++  orb: () => '13_avian_orb_glider', shifter: () => '14_reptilian_shapeshifter', berserker: () => '15_nordic_berserker', swarmling: () => '16_mantis_swarmling', queen: () => '17_mantis_hive_queen', // wave 1 race units: static art, own team only (art_pass_portraits)
+   lm_planetfall: () => 'L1_planetfall_drop_beacon', lm_colony: () => 'L2_colony_dome_hub', lm_interstellar: () => 'L3_interstellar_orbital_spire', lm_dominion: () => 'L4_galactic_dominion_wonder_citadel', wonder: () => 'L4_galactic_dominion_wonder_citadel' };
+ const EMB = {}; // tinted minimap emblem sprites per team
+ function emblemSprite(kit, css, px) {
+@@ -78,7 +80,7 @@ export class UI {
+     const R = this.g.raceOf(this.g.me); this.unitTypes = ['rifle', 'rocket', 'tank', 'harvester', ...R.units]; this.bldTypes = ['power', 'refinery', 'barracks', 'factory', 'vault', 'turret', 'aaturret', 'wall', 'gate'];
+     const mk = (parent, type, def, onClick, onRight) => {
+       const b = document.createElement('div'); b.className = 'btn pbtn order';
+-      const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = ki ? `assets/ui/icons/${ki}.png` : this.portraits[type];
++      const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = ki ? `assets/ui/icons/${ki}.png?v=ap1` : this.portraits[type];
+       const img = src ? `<img src="${src}" alt="" draggable="false">` : ''; b.dataset.type = type; b.classList.add('hm-btn');
+       b.innerHTML = `${img}<div class="clock"></div><div class="hm-cooldown"></div><span class="name${def.name.length > 10 ? ' long' : ''}">${def.name.replace(/^Shapeshifter$/, 'Shape\u00ADshifter')}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
+       b.onclick = () => { const cost = (UNIT[type] ? this.g.tdefs[this.g.me].unit[type] : this.g.bdef(this.g.me, type)).cost; if (this.g.teams[this.g.me].credits < cost) { const K = HMK(); if (K) K.denyShake(b.querySelector('.cost')); audio.play('place_deny'); } onClick(); }; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
+@@ -146,7 +148,7 @@ export class UI {
+     for (const b of g.entities) { if (b.dead || b.team !== me || !b.isBuilding) continue; const was = this.hpSeen.get(b); this.hpSeen.set(b, b.hp);
+       if (was !== undefined && b.hp < was - 0.5 && g.time - this.atkT > 20 && !b.constructing) { this.atkT = g.time; this.alert('Base under attack', 'bad', b.pos); } }
+     const sel = [...g.selected].filter(e => !e.dead), sp = $('selPanel');
+-    const portrait = e => { const ki = e.isBuilding && KIT_ICON[e.type] && KIT_ICON[e.type](KIT[(g.slots[e.team] && g.slots[e.team].race)] || this.kit); return ki ? `assets/ui/portraits/${ki}.png` : (e.team === g.me ? this.portraits[e.type] : null); };
++    const portrait = e => { const ki = (e.isBuilding || e.team === g.me) && KIT_ICON[e.type] && KIT_ICON[e.type](KIT[(g.slots[e.team] && g.slots[e.team].race)] || this.kit); return ki ? `assets/ui/portraits/${ki}.png?v=ap1` : (e.team === g.me ? this.portraits[e.type] : null); };
+     let html = '';
+     if (sel.length === 1) {
+       const e = sel[0];

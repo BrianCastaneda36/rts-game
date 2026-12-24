@@ -1,0 +1,30 @@
+[
+ {
+  "glb": "/workspace/concepts/wave1_units/src_uncompressed/20_nordic_aa_turret.glb",
+  "accent": "#E8E2D8",
+  "azim": -34,
+  "elev": 20,
+  "rim": 1.1,
+  "light": 1.25,
+  "fit": 0.9,
+  "fz": 0.5,
+  "out": "/workspace/art_pass_portraits/work/raw/portrait_20_nordic_aa_turret.png",
+  "w": 512,
+  "samples": 64,
+  "exposure": -0.4
+ },
+ {
+  "glb": "/workspace/concepts/wave1_units/src_uncompressed/20_nordic_aa_turret.glb",
+  "accent": "#E8E2D8",
+  "azim": -34,
+  "elev": 26,
+  "rim": 1.1,
+  "light": 1.25,
+  "fit": 0.92,
+  "fz": 0.5,
+  "out": "/workspace/art_pass_portraits/work/raw/icon_20_nordic_aa_turret.png",
+  "w": 256,
+  "samples": 32,
+  "exposure": -0.4
+ }
+]

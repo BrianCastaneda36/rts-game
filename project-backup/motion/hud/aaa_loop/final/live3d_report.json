@@ -1,0 +1,31 @@
+{
+  "console_errors": [],
+  "bad_http": [],
+  "checks": {
+    "menu_loaded": true,
+    "match_started": true,
+    "pause_title": "PAUSED",
+    "options_live": {
+      "title": "OPTIONS",
+      "ambVol": 0.45,
+      "beforeDmg": true,
+      "afterDmg": false,
+      "restoredDmg": true,
+      "quality": "Med"
+    },
+    "back_title": "PAUSED",
+    "resumed": true,
+    "victory_live": {
+      "count": 0,
+      "badge": null,
+      "items": [],
+      "hasBad": false
+    },
+    "defeat_live": {
+      "count": 0,
+      "items": [],
+      "hasBad": false
+    }
+  },
+  "page_errs": []
+}

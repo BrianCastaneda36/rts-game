@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" data-race="avian"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STARFALL pause menu + end screen — demo</title>
+<!-- demo only: the game already declares these fonts in css/hud.css -->
+<style>
+@font-face{font-family:Rajdhani;src:url(../../fonts/Rajdhani-SemiBold.ttf);font-weight:600}
+@font-face{font-family:Rajdhani;src:url(../../fonts/Rajdhani-Bold.ttf);font-weight:700}
+@font-face{font-family:Orbitron;src:url(../../fonts/Orbitron-VariableFont_wght.ttf);font-weight:400 900}
+@font-face{font-family:"Exo 2";src:url(../../fonts/Exo2-VariableFont_wght.ttf);font-weight:100 900}
+html,body{margin:0;height:100%;background:#05080c;overflow:hidden}
+#game{position:fixed;inset:0;background:#0b1118 url(demo-bg.jpg) center/cover no-repeat}   /* stands in for canvas + HUD */
+/* demo-only picker that stands in for the teammate's difficulty picker (lives in .sf-slot) */
+.demo-diff{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(6*var(--sf-u,1px));padding:calc(5*var(--sf-u,1px));background:#0a1017;border:1px solid #2c3947}
+.demo-diff legend{grid-column:1/-1}
+.demo-diff label{display:block;text-align:center;padding:calc(9*var(--sf-u,1px)) 0;font:700 max(14px,calc(17*var(--sf-u,1px)))/1 Rajdhani;letter-spacing:.14em;text-transform:uppercase;color:#9FB0BF;cursor:pointer}
+.demo-diff input{position:absolute;opacity:0}
+.demo-diff label:has(input:checked){color:#05121c;background:var(--sf-acc)}
+.demo-cap{margin:0 0 calc(7*var(--sf-u,1px));font:700 max(14px,calc(14*var(--sf-u,1px)))/1 Rajdhani;letter-spacing:.3em;text-transform:uppercase;color:#9FB0BF}
+#bar{position:fixed;left:10px;bottom:10px;z-index:900;display:flex;flex-wrap:wrap;gap:6px;max-width:60vw;font:600 13px Rajdhani,sans-serif}
+#bar button{font:inherit;padding:6px 10px;color:#cfe;background:#0c1620e0;border:1px solid #2c4258;cursor:pointer}
+#bar button:hover{border-color:#6bd}
+body.clean #bar{display:none}
+</style>
+<link rel="stylesheet" href="pause-menu.css"><link rel="stylesheet" href="end-screen.css">
+</head><body>
+<div id="game"></div>
+
+<!-- What the game ships: bare markup is fine, pause-menu.js adds the classes/spans. Closed = hidden attribute. -->
+<div id="sfPause" hidden>
+  <h2>Paused</h2>
+  <div class="sf-slot"><p class="demo-cap">AI difficulty</p>
+    <div class="demo-diff" role="radiogroup" aria-label="AI difficulty"><label><input type="radio" name="d" value="easy">Easy</label><label><input type="radio" name="d" value="normal" checked>Normal</label><label><input type="radio" name="d" value="hard">Hard</label></div></div>
+  <button data-action="resume">Resume</button>
+  <button data-action="options">Options</button>
+  <button data-action="restart">Restart</button>
+  <button data-action="quit">Quit to menu</button>
+</div>
+
+<div id="bar">
+  <button data-t="pause">Pause (Esc / P)</button><button data-t="victory">Victory</button><button data-t="defeat">Defeat</button><button data-t="neutral">Spectator</button><button data-t="end-close">Hide end</button>
+  <span style="flex-basis:100%"></span>
+  <button data-r="avian">Avian</button><button data-r="reptilian">Reptilian</button><button data-r="nordic">Nordic</button><button data-r="mantis">Mantis</button>
+  <button data-m="hidden">signal: hidden attr</button><button data-m="event">signal: events</button><button data-m="class">signal: .is-open</button><span id="log" style="color:#8fb;align-self:center"></span>
+</div>
+
+<script src="pause-menu.js"></script>
+<script>
+/* ---- mock game: fires the same signals the real one will. ?mode=hidden|event|class  ?state=pause|victory|defeat|neutral  ?race=  ?clean=1 ---- */
+const q = new URLSearchParams(location.search), $ = s => document.querySelector(s), log = t => $('#log').textContent = ' ' + t;
+let mode = q.get('mode') || 'event', paused = false;
+if (q.get('clean')) document.body.classList.add('clean');
+if (q.get('race')) document.documentElement.dataset.race = q.get('race');
+function pauseGame(on){
+  paused = on; const el = $('#sfPause');
+  if (mode === 'hidden') el.hidden = !on;                           // game only toggles [hidden]; kit follows
+  else if (mode === 'class') el.classList.toggle('is-open', on);    // game only toggles .is-open
+  else { if (on) el.hidden = false; window.dispatchEvent(new CustomEvent(on ? 'sf:pause-open' : 'sf:pause-close')); if (!on) setTimeout(() => el.hidden = true, 0); }
+  log((on ? 'paused' : 'resumed') + ' via ' + mode);
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' || e.key.toLowerCase() === 'p') { if ($('#sfEnd')) return; pauseGame(!paused); } });
+$('#sfPause').addEventListener('click', e => { const b = e.target.closest('[data-sf-action]'); if (!b) return; const a = b.dataset.sfAction; log('select: ' + a); if (a === 'resume') pauseGame(false); });
+const END = {
+  victory: { result:'victory', sub:'Enemy command centre destroyed', stats:[{label:'Points',value:235,prefix:'+'},{label:'Kills',value:17},{label:'Time',value:0}]},
+  defeat:  { result:'defeat', sub:'Your last structure has fallen', stats:[{label:'Points',value:84,prefix:'+'},{label:'Kills',value:6}]},
+  neutral: { result:'neutral', title:'Reptilian wins', eyebrow:'Match over', sub:'Reptilian Hive', race:'reptilian', stats:[{label:'Duration',value:14}]}
+};
+END.victory.stats[2] = {label:'Minutes', value:14}; 
+function showEnd(k){ SfEndScreen.show(Object.assign({onSelect:id=>log('end select: '+id)}, END[k], {actions:[{id:'menu',label:'Main menu',primary:k!=='defeat'},{id:'restart',label:'Restart',primary:k==='defeat'}]})); }
+document.querySelectorAll('#bar [data-t]').forEach(b => b.onclick = () => { const t = b.dataset.t; if (t==='pause') pauseGame(!paused); else if (t==='end-close') SfEndScreen.hide(); else showEnd(t); b.blur(); });
+document.querySelectorAll('#bar [data-r]').forEach(b => b.onclick = () => { document.documentElement.dataset.race = b.dataset.r; const p=$('#sfPause'); p.dataset.race=b.dataset.r; const e=$('#sfEnd'); if(e) e.dataset.race=b.dataset.r; b.blur(); });
+document.querySelectorAll('#bar [data-m]').forEach(b => b.onclick = () => { mode = b.dataset.m; log('mode ' + mode); b.blur(); });
+const st = q.get('state'); if (st) setTimeout(() => st === 'pause' ? pauseGame(true) : showEnd(st), +q.get('delay') || 100);
+</script></body></html>

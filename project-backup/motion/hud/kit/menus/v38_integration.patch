@@ -1,0 +1,760 @@
+diff --git a/css/end-screen.css b/css/end-screen.css
+new file mode 100644
+index 0000000..b9f7475
+--- /dev/null
++++ b/css/end-screen.css
+@@ -0,0 +1,99 @@
++/* end-screen.css — STARFALL VICTORY / DEFEAT screen. Needs pause-menu.css (tokens + .sf-btn). Built by SfEndScreen.show() in pause-menu.js.
++   Reveal is pure CSS transitions on .is-open (independent of the game loop); transform/opacity only, except the title's letter-spacing
++   tracking (the same banner exception as the age-up banner, runs once) and one text-clipped sheen (background-position, 900ms, once). */
++.sf-endscreen{position:fixed;inset:0;z-index:540;display:grid;place-items:center;box-sizing:border-box;padding:calc(24*var(--sf-u));overflow:hidden;text-align:center;
++  --sf-g:linear-gradient(180deg,#fff7d6 0%,#ffe08a 26%,#f4b73c 49%,#8a560c 50%,#d89a2c 68%,#ffd978 100%);   /* victory: gold, hard bevel split at 50% */
++  --sf-glow:255,176,60;--sf-scrim:rgba(40,24,4,.5);--sf-edge-c:rgba(255,196,90,.55);visibility:hidden;pointer-events:none;transition:visibility 0s linear .4s}
++.sf-endscreen.is-defeat{--sf-g:linear-gradient(180deg,#ffd9dc 0%,#ff7482 27%,#d92b3d 49%,#4a0b14 50%,#9c1c2c 68%,#ff6676 100%);--sf-glow:255,60,80;--sf-scrim:rgba(40,4,10,.55);--sf-edge-c:rgba(255,77,94,.5)}
++.sf-endscreen.is-neutral{--sf-g:linear-gradient(180deg,#fff 0%,var(--sf-acc-hi) 26%,var(--sf-acc) 49%,#27323d 50%,color-mix(in srgb,var(--sf-acc) 60%,#27323d) 68%,var(--sf-acc-hi) 100%);--sf-glow:120,190,255;--sf-scrim:rgba(4,12,22,.5);--sf-edge-c:var(--sf-acc)}
++.sf-endscreen.is-open{visibility:visible;pointer-events:auto;transition-delay:0s}
++
++/* scrim + vignette */
++.sf-endscreen::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 240ms var(--sf-ease-in);
++  background:repeating-linear-gradient(0deg,rgba(255,255,255,.02) 0 1px,transparent 1px calc(3*var(--sf-u))),radial-gradient(ellipse 75% 65% at 50% 48%,var(--sf-scrim),rgba(2,4,8,.9) 78%);
++  -webkit-backdrop-filter:blur(calc(5*var(--sf-u))) saturate(.7) brightness(.72);backdrop-filter:blur(calc(5*var(--sf-u))) saturate(.7) brightness(.72)}
++.sf-endscreen.is-defeat::before{-webkit-backdrop-filter:blur(calc(5*var(--sf-u))) saturate(.35) brightness(.6);backdrop-filter:blur(calc(5*var(--sf-u))) saturate(.35) brightness(.6)}
++.sf-endscreen.is-open::before{opacity:1;transition:opacity 480ms var(--sf-ease-out)}
++.sf-lowfx .sf-endscreen::before{-webkit-backdrop-filter:none;backdrop-filter:none;background-color:rgba(2,4,8,.5)}
++
++/* god-rays (victory) / red pulse (defeat): one big layer, transform+opacity only */
++.sf-end-rays{position:absolute;left:50%;top:46%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;pointer-events:none;opacity:0;scale:.8;
++  -webkit-mask:radial-gradient(circle,#000 0,rgba(0,0,0,.5) 14%,transparent 40%);mask:radial-gradient(circle,#000 0,rgba(0,0,0,.5) 14%,transparent 40%);
++  background:repeating-conic-gradient(from 0deg,transparent 0deg,rgba(var(--sf-glow),.30) 4.5deg,transparent 9deg 22.5deg);transition:opacity 300ms var(--sf-ease-in),scale 300ms var(--sf-ease-in)}
++.sf-endscreen.is-open .sf-end-rays{opacity:.6;scale:1;transition:opacity 1100ms var(--sf-ease-out) 120ms,scale 1400ms var(--sf-ease-out) 120ms;animation:sf-rays-spin 90s linear 1.4s infinite}
++@keyframes sf-rays-spin{to{rotate:360deg}}
++.sf-endscreen.is-defeat .sf-end-rays{background:radial-gradient(circle,rgba(var(--sf-glow),.34),transparent 55%);-webkit-mask:none;mask:none;animation:none}
++.sf-endscreen.is-defeat.is-open .sf-end-rays{opacity:1;animation:sf-defeat-pulse 2.6s ease-in-out 1.2s infinite alternate}
++@keyframes sf-defeat-pulse{from{opacity:1}to{opacity:.55}}
++.sf-endscreen.is-neutral .sf-end-rays{display:none}
++
++.sf-end-stage{position:relative;display:flex;flex-direction:column;align-items:center;width:min(100%,calc(1100*var(--sf-u)))}
++.sf-end-stage>*{opacity:0;translate:0 calc(-10*var(--sf-u));transition:opacity 140ms var(--sf-ease-in),translate 140ms var(--sf-ease-in)}
++.sf-endscreen.is-open .sf-end-stage>*{opacity:1;translate:none;transition:opacity 420ms var(--sf-ease-out) var(--d,0ms),translate 420ms var(--sf-ease-out) var(--d,0ms)}
++.sf-end-logo{--d:0ms;width:min(60vw,calc(420*var(--sf-u)));margin:0 0 calc(10*var(--sf-u))}.sf-end-logo img{display:block;width:100%;height:auto}
++.sf-end-eyebrow{--d:140ms;margin:0 0 calc(4*var(--sf-u));font:700 max(14px,calc(20*var(--sf-u)))/1 Rajdhani,sans-serif;letter-spacing:.5em;text-transform:uppercase;color:var(--sf-acc-hi);padding-left:.5em;
++  text-shadow:0 0 calc(14*var(--sf-u)) rgba(var(--sf-glow),.6)}
++.sf-endscreen.is-victory .sf-end-eyebrow{color:#ffd97a}.sf-endscreen.is-defeat .sf-end-eyebrow{color:#ff8f9a}
++
++/* the title: gold / blood-red bevelled metal, tracks in 0.42em -> 0.12em over t-slow, then a text-clipped sheen */
++.sf-end-title{--d:200ms;position:relative;margin:0;padding:0 0 0 .12em;white-space:nowrap;
++  font:900 max(40px,calc(124*var(--sf-u)))/1.04 Orbitron,Rajdhani,sans-serif;letter-spacing:.12em;text-transform:uppercase;
++  background:var(--sf-g);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
++  filter:drop-shadow(0 calc(3*var(--sf-u)) 0 rgba(30,14,0,.85)) drop-shadow(0 0 calc(34*var(--sf-u)) rgba(var(--sf-glow),.5));
++  letter-spacing:.42em;scale:1.05}
++.sf-end-stage>.sf-end-title{transition:opacity 140ms var(--sf-ease-in),translate 140ms var(--sf-ease-in),scale 140ms var(--sf-ease-in),letter-spacing 140ms var(--sf-ease-in)}
++.sf-endscreen.is-open .sf-end-stage>.sf-end-title{letter-spacing:.12em;scale:1;transition:opacity 420ms var(--sf-ease-out) 200ms,translate 420ms var(--sf-ease-out) 200ms,scale 600ms var(--sf-ease-out) 200ms,letter-spacing 600ms var(--sf-ease-out) 200ms}
++.sf-end-title::before,.sf-end-title::after{content:attr(data-text);position:absolute;inset:0;padding-left:.12em;pointer-events:none;color:transparent;-webkit-text-fill-color:transparent;-webkit-background-clip:text;background-clip:text}
++.sf-end-title::after{background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.95) 50%,transparent 62%) 130% 0/250% 100% no-repeat;opacity:0}
++.sf-endscreen.is-open:not(.is-defeat) .sf-end-title::after{animation:sf-title-sheen 900ms cubic-bezier(.45,0,.55,1) 820ms both}
++@keyframes sf-title-sheen{0%{opacity:1;background-position:130% 0}100%{opacity:1;background-position:-30% 0}}
++/* defeat: slower, heavier settle + two short chromatic glitches (red/cyan ghost layers) */
++.sf-endscreen.is-defeat .sf-end-title{scale:1.1}
++.sf-endscreen.is-defeat.is-open .sf-end-stage>.sf-end-title{transition:opacity 700ms var(--sf-ease-out) 200ms,translate 700ms var(--sf-ease-out) 200ms,scale 1000ms var(--sf-ease-out) 200ms,letter-spacing 900ms var(--sf-ease-out) 200ms}
++.sf-endscreen.is-defeat .sf-end-title::before{-webkit-text-fill-color:#ff2a3d;color:#ff2a3d;-webkit-background-clip:border-box;background-clip:border-box;mix-blend-mode:screen;opacity:0}
++.sf-endscreen.is-defeat .sf-end-title::after{background:none;-webkit-text-fill-color:#2ad8ff;color:#2ad8ff;-webkit-background-clip:border-box;background-clip:border-box;mix-blend-mode:screen;opacity:0}
++.sf-endscreen.is-defeat.is-open .sf-end-title::before{animation:sf-glitch-a 360ms steps(1,end) 760ms forwards,sf-glitch-a 220ms steps(1,end) 1500ms forwards}
++.sf-endscreen.is-defeat.is-open .sf-end-title::after{animation:sf-glitch-b 360ms steps(1,end) 760ms forwards,sf-glitch-b 220ms steps(1,end) 1500ms forwards}
++@keyframes sf-glitch-a{0%{opacity:.5;translate:calc(-7*var(--sf-u)) 0}25%{opacity:.4;translate:calc(5*var(--sf-u)) calc(-2*var(--sf-u))}55%{opacity:.5;translate:calc(-4*var(--sf-u)) calc(2*var(--sf-u))}80%{opacity:.3;translate:calc(2*var(--sf-u)) 0}100%{opacity:0;translate:0 0}}
++@keyframes sf-glitch-b{0%{opacity:.5;translate:calc(7*var(--sf-u)) 0}30%{opacity:.4;translate:calc(-5*var(--sf-u)) calc(2*var(--sf-u))}60%{opacity:.5;translate:calc(4*var(--sf-u)) calc(-2*var(--sf-u))}85%{opacity:.3;translate:calc(-2*var(--sf-u)) 0}100%{opacity:0;translate:0 0}}
++
++/* rule with a diamond; wipes out from the centre */
++.sf-end-rule{--d:420ms;position:relative;width:min(70%,calc(640*var(--sf-u)));height:max(2px,calc(3*var(--sf-u)));margin:calc(14*var(--sf-u)) 0 calc(16*var(--sf-u))}
++.sf-end-rule::before{content:"";position:absolute;inset:0;transform:scaleX(0);background:linear-gradient(90deg,transparent,var(--sf-edge-c) 24%,#fff 50%,var(--sf-edge-c) 76%,transparent);box-shadow:0 0 calc(12*var(--sf-u)) rgba(var(--sf-glow),.7);transition:transform 160ms var(--sf-ease-in)}
++.sf-endscreen.is-open .sf-end-rule::before{transform:none;transition:transform 640ms var(--sf-ease-out) 420ms}
++.sf-end-rule i{position:absolute;left:50%;top:50%;width:calc(11*var(--sf-u));height:calc(11*var(--sf-u));margin:calc(-5.5*var(--sf-u)) 0 0 calc(-5.5*var(--sf-u));rotate:45deg;background:#fff;box-shadow:0 0 calc(14*var(--sf-u)) rgba(var(--sf-glow),.95)}
++.sf-end-sub{--d:560ms;margin:0;font:600 max(14px,calc(22*var(--sf-u)))/1.3 "Exo 2",Rajdhani,sans-serif;color:var(--sf-dim);letter-spacing:.03em}
++
++/* stat chips */
++.sf-end-stats{--d:660ms;display:flex;flex-wrap:wrap;justify-content:center;gap:calc(14*var(--sf-u));list-style:none;margin:calc(26*var(--sf-u)) 0 0;padding:0}
++.sf-end-stats li{--c:calc(10*var(--sf-u));position:relative;display:flex;flex-direction:column;align-items:center;gap:calc(6*var(--sf-u));min-width:calc(150*var(--sf-u));padding:calc(14*var(--sf-u)) calc(26*var(--sf-u)) calc(12*var(--sf-u));box-sizing:border-box;
++  background:linear-gradient(180deg,rgba(24,34,46,.82),rgba(12,18,26,.82));clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c));
++  box-shadow:inset 0 max(1px,calc(2*var(--sf-u))) 0 var(--sf-edge-c)}
++.sf-end-k{font:700 max(14px,calc(15*var(--sf-u)))/1 Rajdhani,sans-serif;letter-spacing:.26em;text-transform:uppercase;color:var(--sf-dim);padding-left:.26em}
++.sf-end-v{font:800 max(22px,calc(34*var(--sf-u)))/1 Orbitron,Rajdhani,sans-serif;letter-spacing:.04em;color:#F2FAFF;text-shadow:0 0 calc(14*var(--sf-u)) rgba(var(--sf-glow),.45)}
++
++/* buttons: same .sf-btn as the pause menu, laid out as a pair; locked briefly so match key-mashing can't hit them */
++.sf-end-actions{--d:900ms;display:flex;flex-wrap:wrap;justify-content:center;gap:calc(16*var(--sf-u));margin:calc(34*var(--sf-u)) 0 0;width:100%}
++.sf-end-actions .sf-btn{width:calc(270*var(--sf-u));max-width:100%;justify-content:center;padding:0 calc(26*var(--sf-u));opacity:0;translate:0 calc(10*var(--sf-u));
++  transition:opacity 140ms var(--sf-ease-in),translate 140ms var(--sf-ease-in),--sf-bd var(--sf-t-micro) var(--sf-ease-out),transform var(--sf-t-micro) var(--sf-ease-out),filter var(--sf-t-micro) var(--sf-ease-out),color var(--sf-t-micro) var(--sf-ease-out)}
++.sf-end-actions .sf-btn .sf-btn__label{flex:0 1 auto;padding-left:.16em}
++.sf-end-actions .sf-btn .sf-btn__chev{display:none}
++.sf-endscreen.is-open .sf-end-actions .sf-btn{opacity:1;translate:none;
++  transition:opacity 360ms var(--sf-ease-out) calc(var(--d,900ms) + var(--i,0)*80ms),translate 360ms var(--sf-ease-out) calc(var(--d,900ms) + var(--i,0)*80ms),--sf-bd var(--sf-t-micro) var(--sf-ease-out),transform var(--sf-t-micro) var(--sf-ease-out),filter var(--sf-t-micro) var(--sf-ease-out),color var(--sf-t-micro) var(--sf-ease-out)}
++.sf-end-actions .sf-btn.is-locked{filter:saturate(.55) brightness(.85);pointer-events:none}
++.sf-endscreen .sf-end-actions{--d:900ms}
++.sf-endscreen.is-open .sf-end-actions .sf-btn--primary .sf-btn__sheen{animation:sf-sheen 640ms cubic-bezier(.45,0,.55,1) 1500ms both}
++/* stage children: sub and stats use their own delay variable; stats count up from JS */
++.sf-end-stats li{opacity:0;translate:0 calc(8*var(--sf-u));transition:opacity 140ms var(--sf-ease-in),translate 140ms var(--sf-ease-in)}
++.sf-endscreen.is-open .sf-end-stats li{opacity:1;translate:none;transition:opacity 360ms var(--sf-ease-out) calc(700ms + var(--i,0)*60ms),translate 360ms var(--sf-ease-out) calc(700ms + var(--i,0)*60ms)}
++.sf-endscreen .sf-end-stage>.sf-end-stats,.sf-endscreen .sf-end-stage>.sf-end-actions{opacity:1!important;translate:none!important;transition:none!important}
++
++@media (prefers-reduced-motion:reduce){
++  .sf-endscreen::before,.sf-endscreen.is-open::before{transition:opacity 160ms linear}
++  .sf-end-stage>*,.sf-endscreen.is-open .sf-end-stage>*,.sf-end-stage>.sf-end-title,.sf-endscreen.is-open .sf-end-stage>.sf-end-title,.sf-endscreen.is-defeat.is-open .sf-end-stage>.sf-end-title{translate:none;scale:1;letter-spacing:.12em;transition:opacity 180ms linear}
++  .sf-end-rays,.sf-endscreen.is-open .sf-end-rays,.sf-endscreen.is-defeat.is-open .sf-end-rays{scale:1;animation:none;transition:opacity 200ms linear}
++  .sf-endscreen.is-open .sf-end-title::before,.sf-endscreen.is-open .sf-end-title::after{animation:none;opacity:0}
++  .sf-end-rule::before,.sf-endscreen.is-open .sf-end-rule::before{transform:none;transition:opacity 180ms linear}
++  .sf-end-stats li,.sf-endscreen.is-open .sf-end-stats li,.sf-end-actions .sf-btn,.sf-endscreen.is-open .sf-end-actions .sf-btn{translate:none;transition:opacity 180ms linear,--sf-bd 1ms,color 1ms}
++  .sf-endscreen.is-open .sf-end-actions .sf-btn--primary .sf-btn__sheen{animation:none}
++}
+diff --git a/css/pause-menu.css b/css/pause-menu.css
+new file mode 100644
+index 0000000..05a8cc2
+--- /dev/null
++++ b/css/pause-menu.css
+@@ -0,0 +1,254 @@
++/* pause-menu.css — STARFALL pause menu: look + motion (UI_MOTION_SPEC v1). Framework-free, no fonts, no images.
++   Contract: #sfPause carries class "sf-pause"; panel = .sf-panel; buttons = .sf-btn. pause-menu.js adds missing classes for you.
++   Motion is armed by .sf-armed (added by pause-menu.js) and driven by .is-open. Without JS the menu is simply styled, never hidden.
++   Animates transform/opacity only, apart from one registered colour property on button borders (--sf-bd, ~54px of paint). */
++@property --sf-bd{syntax:'<color>';inherits:false;initial-value:#34414f}
++
++.sf-pause,.sf-endscreen{
++  --sf-u:max(1px,min(.0732vw,.1302vh));              /* 1px @1366x768, 1.41px @1080p, 2.81px @4K. Override: --sf-u:var(--u) to follow the HUD scale */
++  --sf-acc:var(--accent,var(--acc,#2fb8ff)); --sf-acc-hi:var(--accent-2,#a6e1ff); --sf-stroke:transparent;
++  --sf-fill-a:#16202b; --sf-fill-b:#0c121a; --sf-edge:#2c3947;
++  --sf-ink:#E9F2F8; --sf-dim:#AEBDCB; --sf-danger:#FF4D5E; --sf-danger-hi:#ff9aa4;
++  --sf-ease-out:var(--ease-out,cubic-bezier(.16,1,.3,1)); --sf-ease-in:var(--ease-in,cubic-bezier(.7,0,.84,0)); --sf-ease-snap:var(--ease-snap,cubic-bezier(.34,1.56,.64,1));
++  --sf-t-micro:120ms; --sf-t-in:280ms; --sf-t-out:200ms; --sf-stagger:40ms;
++  font-family:Rajdhani,"Exo 2",system-ui,sans-serif; font-weight:600; color:var(--sf-ink); font-variant-numeric:tabular-nums;
++  -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
++}
++/* race accents (colour-blind tuned, same values as the HUD). Without data-race the HUD's body --accent is inherited. */
++:is(.sf-pause,.sf-endscreen):is([data-race="avian" i],[data-race="blueavian" i]){--sf-acc:#2fb8ff;--sf-acc-hi:#a6e1ff}
++:is(.sf-pause,.sf-endscreen)[data-race="reptilian" i]{--sf-acc:#c6ff00;--sf-acc-hi:#ecff9e}
++:is(.sf-pause,.sf-endscreen)[data-race="nordic" i]{--sf-acc:#e8e2d8;--sf-acc-hi:#fffaf0;--sf-fill-a:#252d37;--sf-fill-b:#161c24;--sf-edge:#3a3f46}
++:is(.sf-pause,.sf-endscreen)[data-race="mantis" i]{--sf-acc:#FF8A2A;--sf-acc-hi:#FFC890;--sf-stroke:#FFC890}
++
++/* ---------- root + scrim (::before) ---------- */
++.sf-pause{position:fixed;inset:0;z-index:520;display:grid;place-items:center;box-sizing:border-box;padding:calc(24*var(--sf-u));overflow:hidden}
++.sf-pause::before{content:"";position:absolute;inset:0;pointer-events:none;
++  background:
++    repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px calc(3*var(--sf-u))),
++    radial-gradient(ellipse 80% 70% at 50% 46%,rgba(5,10,17,.34),rgba(2,5,9,.82));
++  -webkit-backdrop-filter:blur(calc(7*var(--sf-u))) saturate(.8) brightness(.8);backdrop-filter:blur(calc(7*var(--sf-u))) saturate(.8) brightness(.8)}
++@supports not (backdrop-filter:blur(1px)) and (not (-webkit-backdrop-filter:blur(1px))){.sf-pause::before{background-color:rgba(2,5,9,.62)}}
++.sf-lowfx .sf-pause::before,.sf-pause[data-fx="low"]::before{-webkit-backdrop-filter:none;backdrop-filter:none;background-color:rgba(2,5,9,.56)}
++
++/* ---------- panel: 1.5px accent-gradient edge, cut corners (TL/BR), glow, corner ticks ---------- */
++.sf-panel{--c:calc(20*var(--sf-u));--bw:max(1px,calc(1.5*var(--sf-u)));--ci:calc(var(--c) - .414*var(--bw));
++  position:relative;isolation:isolate;box-sizing:border-box;width:min(calc(480*var(--sf-u)),100%);max-height:100%;overflow:visible;
++  padding:calc(30*var(--sf-u)) calc(34*var(--sf-u)) calc(24*var(--sf-u));
++  filter:drop-shadow(0 calc(22*var(--sf-u)) calc(36*var(--sf-u)) rgba(0,0,0,.6)) drop-shadow(0 0 calc(16*var(--sf-u)) color-mix(in srgb,var(--sf-acc) 22%,transparent))}
++.sf-panel::before,.sf-panel::after{content:"";position:absolute;z-index:-1;pointer-events:none}
++.sf-panel::before{inset:0;clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c));
++  background:linear-gradient(135deg,var(--sf-acc),color-mix(in srgb,var(--sf-acc) 26%,var(--sf-edge)) 34%,var(--sf-edge) 62%,color-mix(in srgb,var(--sf-acc) 60%,var(--sf-edge)))}
++.sf-panel::after{inset:var(--bw);clip-path:polygon(var(--ci) 0,100% 0,100% calc(100% - var(--ci)),calc(100% - var(--ci)) 100%,0 100%,0 var(--ci));
++  box-shadow:inset 0 0 0 1px var(--sf-stroke);
++  /* corner ticks (TR, BL) + top glow + fill + fine diagonal hatch */
++  --tk:calc(18*var(--sf-u)); --tw:max(1px,calc(2*var(--sf-u))); --ti:calc(9*var(--sf-u));
++  background:
++    linear-gradient(var(--sf-acc),var(--sf-acc)) calc(100% - var(--ti)) var(--ti)/var(--tk) var(--tw) no-repeat,
++    linear-gradient(var(--sf-acc),var(--sf-acc)) calc(100% - var(--ti)) var(--ti)/var(--tw) var(--tk) no-repeat,
++    linear-gradient(var(--sf-acc),var(--sf-acc)) var(--ti) calc(100% - var(--ti))/var(--tk) var(--tw) no-repeat,
++    linear-gradient(var(--sf-acc),var(--sf-acc)) var(--ti) calc(100% - var(--ti))/var(--tw) var(--tk) no-repeat,
++    radial-gradient(ellipse 90% 38% at 50% 0,color-mix(in srgb,var(--sf-acc) 17%,transparent),transparent),
++    repeating-linear-gradient(135deg,rgba(255,255,255,.018) 0 1px,transparent 1px calc(5*var(--sf-u))),
++    linear-gradient(180deg,var(--sf-fill-a),var(--sf-fill-b))}
++.sf-eyebrow{margin:0 0 calc(6*var(--sf-u));font:700 max(14px,calc(15*var(--sf-u)))/1 Rajdhani,sans-serif;letter-spacing:.34em;text-transform:uppercase;color:var(--sf-acc);text-align:center}
++.sf-title{position:relative;margin:0 0 calc(24*var(--sf-u));padding:0 0 calc(18*var(--sf-u)) .14em;text-align:center;
++  font:800 max(24px,calc(40*var(--sf-u)))/1.05 Orbitron,Rajdhani,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#F2FAFF;
++  text-shadow:0 0 calc(22*var(--sf-u)) color-mix(in srgb,var(--sf-acc) 55%,transparent),0 0 2px rgba(255,255,255,.55)}
++.sf-title::before,.sf-title::after{content:"";position:absolute;left:0;right:0;bottom:0;height:max(1px,calc(2*var(--sf-u)));pointer-events:none}
++.sf-title::after{background:linear-gradient(90deg,transparent,var(--sf-acc) 22%,#fff 50%,var(--sf-acc) 78%,transparent);box-shadow:0 0 calc(10*var(--sf-u)) var(--sf-acc)}
++.sf-title::before{left:0;right:auto;width:30%;z-index:1;background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent);mix-blend-mode:plus-lighter;opacity:0;translate:-120% 0}
++.sf-slot{margin:0 0 calc(18*var(--sf-u))}.sf-slot:empty{display:none}   /* difficulty picker drops in here */
++.sf-menu{display:grid;gap:calc(10*var(--sf-u))}
++
++/* ---------- buttons ---------- */
++.sf-btn{--b:var(--sf-btn-acc,var(--sf-acc));--bh:var(--sf-btn-acc-hi,var(--sf-acc-hi));--c:calc(11*var(--sf-u));--bw:max(1px,calc(1.5*var(--sf-u)));--ci:calc(var(--c) - .414*var(--bw));
++  position:relative;isolation:isolate;display:flex;align-items:center;gap:calc(12*var(--sf-u));box-sizing:border-box;width:100%;
++  min-height:max(48px,calc(54*var(--sf-u)));margin:0;padding:0 calc(26*var(--sf-u)) 0 calc(28*var(--sf-u));border:0;border-radius:0;cursor:pointer;text-align:left;
++  font:700 max(14px,calc(21*var(--sf-u)))/1 Rajdhani,"Exo 2",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#d6e3ee;-webkit-tap-highlight-color:transparent;
++  --sf-bd:#34414f;background:linear-gradient(135deg,var(--sf-bd),#26313d 55%,var(--sf-bd));
++  clip-path:polygon(0 0,calc(100% - var(--c)) 0,100% var(--c),100% 100%,var(--c) 100%,0 calc(100% - var(--c)));
++  transition:--sf-bd var(--sf-t-micro) var(--sf-ease-out),transform var(--sf-t-micro) var(--sf-ease-out),filter var(--sf-t-micro) var(--sf-ease-out),color var(--sf-t-micro) var(--sf-ease-out);
++  outline:none}
++.sf-btn::before,.sf-btn::after{content:"";position:absolute;pointer-events:none}
++.sf-btn::before{inset:var(--bw);z-index:-2;background:linear-gradient(180deg,#1b2733,#111922);
++  clip-path:polygon(0 0,calc(100% - var(--ci)) 0,100% var(--ci),100% 100%,var(--ci) 100%,0 calc(100% - var(--ci)))}
++.sf-btn::after{inset:var(--bw);z-index:-1;width:200%;translate:-50% 0;opacity:0;     /* hover fill sweeps in from the left */
++  background:linear-gradient(100deg,transparent 0 22%,color-mix(in srgb,var(--b) 24%,transparent) 50%,color-mix(in srgb,var(--b) 30%,transparent));
++  transition:translate var(--sf-t-micro) var(--sf-ease-out),opacity var(--sf-t-micro) var(--sf-ease-out)}
++.sf-btn__bar{position:absolute;left:0;top:18%;bottom:18%;width:max(2px,calc(4*var(--sf-u)));background:var(--b);box-shadow:0 0 calc(10*var(--sf-u)) var(--b);
++  transform:scaleY(.2);opacity:0;transition:transform var(--sf-t-micro) var(--sf-ease-snap),opacity var(--sf-t-micro) var(--sf-ease-out)}
++.sf-btn__label{flex:1 1 auto;min-width:0;white-space:nowrap}
++.sf-btn__key{flex:none;font:700 max(14px,calc(14*var(--sf-u)))/1 Rajdhani,sans-serif;letter-spacing:.12em;color:var(--sf-dim);padding:calc(3*var(--sf-u)) calc(7*var(--sf-u));border:1px solid #3a4a5c;background:#0c131b}
++.sf-btn__chev{flex:none;width:calc(9*var(--sf-u));height:calc(9*var(--sf-u));border:solid var(--bh);border-width:max(2px,calc(2.5*var(--sf-u))) max(2px,calc(2.5*var(--sf-u))) 0 0;rotate:45deg;
++  opacity:0;translate:calc(-8*var(--sf-u)) 0;transition:translate var(--sf-t-micro) var(--sf-ease-out),opacity var(--sf-t-micro) var(--sf-ease-out)}
++.sf-btn__sheen{position:absolute;top:-20%;bottom:-20%;left:0;width:34%;pointer-events:none;z-index:0;mix-blend-mode:plus-lighter;opacity:0;translate:-120% 0;
++  background:linear-gradient(100deg,transparent,rgba(190,235,255,.34) 50%,transparent)}
++
++.sf-btn--primary{--sf-bd:color-mix(in srgb,var(--b) 70%,#34414f);color:#F2FAFF}
++.sf-btn--primary::before{background:linear-gradient(180deg,color-mix(in srgb,var(--b) 24%,#17222d),color-mix(in srgb,var(--b) 10%,#0f1720))}
++.sf-btn--danger{--sf-btn-acc:var(--sf-danger);--sf-btn-acc-hi:var(--sf-danger-hi)}
++.sf-btn--danger .sf-btn__label{color:color-mix(in srgb,var(--sf-danger-hi) 60%,#d6e3ee)}
++
++.sf-btn:hover,.sf-btn:focus,.sf-btn.is-focus{--sf-bd:var(--b);color:#fff;transform:translateY(-1px);filter:brightness(1.08)}
++.sf-btn:hover::after,.sf-btn:focus::after,.sf-btn.is-focus::after{translate:0 0;opacity:1}
++.sf-btn:hover .sf-btn__bar,.sf-btn:focus .sf-btn__bar,.sf-btn.is-focus .sf-btn__bar{transform:none;opacity:1}
++.sf-btn:hover .sf-btn__chev,.sf-btn:focus .sf-btn__chev,.sf-btn.is-focus .sf-btn__chev{translate:0 0;opacity:1}
++.sf-btn:focus-visible{--sf-bd:var(--bh);filter:brightness(1.14)}           /* keyboard focus: brighter edge + stronger lift */
++.sf-btn:active{transform:translateY(-1px) scale(.96);transition-duration:80ms}
++.sf-btn[disabled],.sf-btn[aria-disabled="true"]{opacity:.4;pointer-events:none;filter:saturate(.4)}
++.sf-btn.is-armed-confirm{--sf-btn-acc:var(--sf-danger);--sf-btn-acc-hi:var(--sf-danger-hi);--sf-bd:var(--sf-danger);color:#fff}   /* second click needed (data-sf-confirm) */
++.sf-btn.is-armed-confirm .sf-btn__bar{transform:none;opacity:1}
++.sf-btn.is-armed-confirm .sf-btn__timer{position:absolute;left:0;right:0;bottom:0;height:max(2px,calc(3*var(--sf-u)));background:var(--sf-danger);transform-origin:0 50%;animation:sf-confirm-timer var(--sf-confirm-ms,3000ms) linear forwards}
++@keyframes sf-confirm-timer{to{transform:scaleX(0)}}   /* a countdown, not a motion tween */
++
++.sf-hints{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(6*var(--sf-u)) calc(18*var(--sf-u));margin:calc(20*var(--sf-u)) 0 0;padding:calc(14*var(--sf-u)) 0 0;border-top:1px solid rgba(159,176,191,.16);
++  font:600 max(14px,calc(14.5*var(--sf-u)))/1.1 Rajdhani,sans-serif;letter-spacing:.08em;color:var(--sf-dim);text-transform:uppercase}
++.sf-hints span{display:inline-flex;align-items:center;gap:calc(6*var(--sf-u))}
++.sf-hints kbd{font:700 .92em/1 Rajdhani,sans-serif;color:var(--sf-ink);padding:calc(3*var(--sf-u)) calc(7*var(--sf-u));border:1px solid #3a4a5c;border-bottom-width:max(2px,calc(2.5*var(--sf-u)));background:#0c131b;border-radius:2px}
++@media (pointer:coarse){.sf-hints{display:none}}
++
++/* ---------- motion: armed by .sf-armed (pause-menu.js), state by .is-open. Exits ≈70% of the enter. ---------- */
++.sf-pause.sf-armed{visibility:hidden;pointer-events:none;transition:visibility 0s linear var(--sf-t-in)}
++.sf-pause.sf-armed.is-open{visibility:visible;pointer-events:auto;transition-delay:0s}
++.sf-pause.sf-closing{display:grid!important}
++.sf-pause.sf-armed::before{opacity:0;transition:opacity 180ms var(--sf-ease-in)}
++.sf-pause.sf-armed.is-open::before{opacity:1;transition:opacity 240ms var(--sf-ease-out)}
++.sf-armed .sf-panel{opacity:0;transform:translateY(calc(12*var(--sf-u))) scale(.97);transition:opacity var(--sf-t-out) var(--sf-ease-in),transform var(--sf-t-out) var(--sf-ease-in)}
++.sf-armed.is-open .sf-panel{opacity:1;transform:none;transition:opacity var(--sf-t-in) var(--sf-ease-out) 30ms,transform var(--sf-t-in) var(--sf-ease-out) 30ms}
++/* children stagger in 40ms apart (max 8): `translate` for entrance, `transform` stays free for hover/press */
++.sf-armed .sf-panel>*,.sf-armed .sf-menu>*{--i:0;opacity:0;translate:calc(-12*var(--sf-u)) 0;transition:opacity 120ms var(--sf-ease-in),translate 120ms var(--sf-ease-in),transform var(--sf-t-micro) var(--sf-ease-out),filter var(--sf-t-micro) var(--sf-ease-out),--sf-bd var(--sf-t-micro) var(--sf-ease-out),color var(--sf-t-micro) var(--sf-ease-out)}
++.sf-armed .sf-panel>.sf-menu{opacity:1;translate:none}
++.sf-armed.is-open .sf-panel>*:not(.sf-menu),.sf-armed.is-open .sf-menu>*{opacity:1;translate:none;
++  transition:opacity 320ms var(--sf-ease-out) calc(70ms + var(--i)*var(--sf-stagger)),translate 320ms var(--sf-ease-out) calc(70ms + var(--i)*var(--sf-stagger)),transform var(--sf-t-micro) var(--sf-ease-out),filter var(--sf-t-micro) var(--sf-ease-out),--sf-bd var(--sf-t-micro) var(--sf-ease-out),color var(--sf-t-micro) var(--sf-ease-out)}
++.sf-panel>:nth-child(1){--i:0}.sf-panel>:nth-child(2){--i:1}.sf-panel>:nth-child(3){--i:2}.sf-panel>:nth-child(4){--i:3}
++.sf-menu>:nth-child(1){--i:3}.sf-menu>:nth-child(2){--i:4}.sf-menu>:nth-child(3){--i:5}.sf-menu>:nth-child(4){--i:6}.sf-menu>:nth-child(n+5){--i:7}
++.sf-armed.is-open .sf-title::after{animation:sf-rule-in 420ms var(--sf-ease-out) 120ms backwards}
++.sf-armed.is-open .sf-title::before{animation:sf-glint 760ms cubic-bezier(.45,0,.55,1) 380ms both}
++@keyframes sf-rule-in{from{transform:scaleX(0)}}
++@keyframes sf-glint{0%{opacity:0;translate:-60% 0}12%{opacity:1}80%{opacity:1}100%{opacity:0;translate:300% 0}}
++/* button sheen once when the menu lands (staggered by --i) */
++.sf-armed.is-open .sf-btn__sheen{animation:sf-sheen 640ms cubic-bezier(.45,0,.55,1) calc(560ms + var(--i)*70ms) both}
++@keyframes sf-sheen{0%{opacity:1;translate:-120% 0}100%{opacity:0;translate:340% 0}}
++.sf-btn:hover .sf-btn__sheen,.sf-btn:focus .sf-btn__sheen{animation:sf-sheen 520ms cubic-bezier(.45,0,.55,1) both}
++
++@media (prefers-reduced-motion:reduce){
++  .sf-pause.sf-armed::before,.sf-pause.sf-armed.is-open::before{transition:opacity 160ms linear}
++  .sf-armed .sf-panel,.sf-armed.is-open .sf-panel{transform:none;transition:opacity 160ms linear}
++  .sf-armed .sf-panel>*,.sf-armed.is-open .sf-panel>*:not(.sf-menu),.sf-armed .sf-menu>*,.sf-armed.is-open .sf-menu>*{translate:none;transition:opacity 160ms linear,--sf-bd 1ms,color 1ms}
++  .sf-armed.is-open .sf-title::before,.sf-armed.is-open .sf-title::after,.sf-armed.is-open .sf-btn__sheen,.sf-btn:hover .sf-btn__sheen,.sf-btn:focus .sf-btn__sheen{animation:none}
++  .sf-btn,.sf-btn:hover,.sf-btn:focus,.sf-btn:active,.sf-btn.is-focus{transform:none;transition:--sf-bd 1ms,color 1ms}
++  .sf-btn::after{translate:0 0;transition:opacity 120ms linear}
++  .sf-btn__bar{transform:none;transition:opacity 120ms linear}.sf-btn__chev{translate:none;transition:opacity 120ms linear}
++  .sf-btn.is-armed-confirm .sf-btn__timer{animation:none}
++}
++
++/* =====================================================================================================================
++   v38 INTEGRATION (real #sfPause markup): views (main / options / confirm), legacy-class compat, options sliders, drawn icons
++   ===================================================================================================================== */
++/* --- compat: the game's own menu.css/style.css still style #sfPause / .sf-pause-* by id; these are the same specificity and come later --- */
++#sfPause.sf-pause{display:grid;z-index:520;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
++#sfPause.sf-pause[hidden]{display:none}
++#sfPause.sf-pause.sf-closing{display:grid!important}
++#sfPause .sf-pause-card,#sfPause .sf-panel{width:min(calc(480*var(--sf-u)),100%)}
++#sfPause .sf-pause-title.sf-title{font-weight:800;letter-spacing:.14em;margin:0 0 calc(24*var(--sf-u));color:#F2FAFF}
++#sfPause .sf-pause-title.sf-title--note{margin-bottom:calc(12*var(--sf-u))}
++#sfPause .sf-note{margin:0 0 calc(22*var(--sf-u));text-align:center;font:600 max(14px,calc(15*var(--sf-u)))/1.2 Rajdhani,"Exo 2",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--sf-dim);opacity:1}
++#sfPause .sf-btn.sf-pause-quit,#sfPause .sf-btn.sf-pause-yes{background:linear-gradient(135deg,var(--sf-bd),#26313d 55%,var(--sf-bd));border-color:transparent}
++#sfPause .sf-confirm-text{margin:calc(4*var(--sf-u)) 0 calc(22*var(--sf-u));text-align:center;font:600 max(18px,calc(24*var(--sf-u)))/1.25 Rajdhani,"Exo 2",sans-serif;letter-spacing:.04em;color:var(--sf-ink)}
++.sf-panel .sf-note{display:block}
++
++/* --- views: only the one the game un-hides is shown; a view change slides in from the side it came from --- */
++.sf-view{display:block}.sf-view.sf-menu{display:grid}
++.sf-view[hidden]{display:none!important}
++.sf-menu--row{display:grid;grid-template-columns:1fr 1fr;gap:calc(10*var(--sf-u))}
++.sf-menu--row .sf-btn{padding-left:calc(24*var(--sf-u));padding-right:calc(20*var(--sf-u));justify-content:center}
++.sf-panel[data-sf-view]:not([data-sf-view="main"]) .sf-slot{display:none}
++.sf-panel.sf-resizing{overflow:hidden;transition:height 280ms var(--sf-ease-out)}
++.sf-view-in--fwd{--dx:1}.sf-view-in--back{--dx:-1}
++.sf-view-in--fwd,.sf-view-in--back{animation:sf-view-in 300ms var(--sf-ease-out) both}
++.sf-view-in--fwd :is(.sf-fields,.sf-menu,.sf-confirm-text)>*,.sf-view-in--back :is(.sf-fields,.sf-menu,.sf-confirm-text)>*,
++.sf-view-in--fwd>.sf-menu>*,.sf-view-in--back>.sf-menu>*,.sf-view-in--fwd.sf-menu>*,.sf-view-in--back.sf-menu>*,.sf-view-in--fwd>.sf-confirm-text,.sf-view-in--back>.sf-confirm-text,.sf-view-in--fwd>.sf-fields,.sf-view-in--back>.sf-fields{
++  animation:sf-view-kid 340ms var(--sf-ease-out) calc(30ms + var(--i,0)*36ms) both}
++.sf-view-in--fwd .sf-fields>*,.sf-view-in--back .sf-fields>*{--i:1}
++.sf-view-in--fwd .sf-fields>:nth-child(3),.sf-view-in--back .sf-fields>:nth-child(3){--i:2}
++.sf-view-in--fwd .sf-fields>:nth-child(4),.sf-view-in--back .sf-fields>:nth-child(4){--i:3}
++.sf-view-in--fwd .sf-menu>*,.sf-view-in--back .sf-menu>*,.sf-view-in--fwd.sf-menu>*,.sf-view-in--back.sf-menu>*{--i:4}
++.sf-view-in--fwd.sf-menu>:nth-child(2),.sf-view-in--back.sf-menu>:nth-child(2){--i:5}.sf-view-in--fwd.sf-menu>:nth-child(3),.sf-view-in--back.sf-menu>:nth-child(3){--i:6}.sf-view-in--fwd.sf-menu>:nth-child(4),.sf-view-in--back.sf-menu>:nth-child(4){--i:7}
++@keyframes sf-view-in{from{opacity:0;translate:calc(var(--dx)*26*var(--sf-u)) 0}}
++@keyframes sf-view-kid{from{opacity:0;translate:calc(var(--dx)*18*var(--sf-u)) 0}}
++
++/* --- drawn icons (replace the ▶ ⚙ ↻ ◀ pictographs of the game's labels; colour = currentColor, so they follow hover / danger) --- */
++.sf-btn__ic{display:none;flex:none}
++.sf-btn__ic[data-icon]{display:block;width:calc(20*var(--sf-u));height:calc(20*var(--sf-u));margin:0 calc(-2*var(--sf-u)) 0 calc(-4*var(--sf-u));background:currentColor;opacity:.9;
++  -webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat;transition:opacity var(--sf-t-micro) var(--sf-ease-out)}
++.sf-btn__ic:not([data-icon]):not(:empty){display:block;font-size:max(14px,calc(18*var(--sf-u)));line-height:1}
++.sf-btn:hover .sf-btn__ic,.sf-btn:focus .sf-btn__ic{opacity:1}
++.sf-btn__ic[data-icon="resume"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M7 4.5v15l12.5-7.5z' fill='%23000' stroke-width='1.2'/%3E%3C/svg%3E")}
++.sf-btn__ic[data-icon="options"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M3 7h10M19 7h2M3 12h6M15 12h6M3 17h2M11 17h10'/%3E%3Ccircle cx='16' cy='7' r='2.5'/%3E%3Ccircle cx='12' cy='12' r='2.5'/%3E%3Ccircle cx='8' cy='17' r='2.5'/%3E%3C/svg%3E")}
++.sf-btn__ic[data-icon="restart"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M20 12a8 8 0 1 1-2.7-6'/%3E%3Cpath d='M20.5 3.5v5.5H15'/%3E%3C/svg%3E")}
++.sf-btn__ic[data-icon="quit"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M10 4H4.5v16H10'/%3E%3Cpath d='M9 12h11.5M16 7.5l4.5 4.5-4.5 4.5'/%3E%3C/svg%3E")}
++.sf-btn__ic[data-icon="back"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M15.5 4.5L8 12l7.5 7.5'/%3E%3C/svg%3E")}
++.sf-btn__ic[data-icon="confirm-yes"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E")}
++.sf-btn__ic[data-icon="confirm-no"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='square' stroke-linejoin='miter'%3E%3Cpath d='M5 5l14 14M19 5L5 19'/%3E%3C/svg%3E")}
++
++/* --- options: sound sliders (custom track + thumb, name | slider | value), same cut-corner / accent language as the buttons --- */
++.sf-pause .sf-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0 0 calc(14*var(--sf-u));padding:calc(14*var(--sf-u)) calc(18*var(--sf-u)) calc(6*var(--sf-u));border:0;border-radius:0;
++  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012));box-shadow:inset 0 0 0 1px rgba(159,176,191,.16);
++  clip-path:polygon(0 0,calc(100% - 12*var(--sf-u)) 0,100% calc(12*var(--sf-u)),100% 100%,calc(12*var(--sf-u)) 100%,0 calc(100% - 12*var(--sf-u)))}
++.sf-pause .sf-view__hdr{grid-column:auto;margin:0 0 calc(2*var(--sf-u));font:700 max(14px,calc(15*var(--sf-u)))/1 Rajdhani,"Exo 2",sans-serif;letter-spacing:.34em;text-transform:uppercase;color:var(--sf-acc);opacity:1}
++.sf-pause .sf-field{--tw:calc(12*var(--sf-u));--th:calc(28*var(--sf-u));--trk:max(6px,calc(8*var(--sf-u)));position:relative;display:grid;grid-template-columns:calc(92*var(--sf-u)) minmax(0,1fr) calc(52*var(--sf-u));align-items:center;justify-content:normal;gap:calc(14*var(--sf-u));
++  min-height:max(48px,calc(54*var(--sf-u)));font:700 max(14px,calc(19*var(--sf-u)))/1 Rajdhani,"Exo 2",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#d6e3ee;cursor:pointer}
++.sf-field::before{content:"";position:absolute;left:calc(-18*var(--sf-u));top:22%;bottom:22%;width:max(2px,calc(4*var(--sf-u)));background:var(--sf-acc);box-shadow:0 0 calc(10*var(--sf-u)) var(--sf-acc);transform:scaleY(.2);opacity:0;
++  transition:transform var(--sf-t-micro) var(--sf-ease-snap),opacity var(--sf-t-micro) var(--sf-ease-out)}
++.sf-field:hover::before,.sf-field:focus-within::before{transform:none;opacity:1}
++.sf-field:hover .sf-field__name,.sf-field:focus-within .sf-field__name{color:#fff}
++.sf-field__name{white-space:nowrap;transition:color var(--sf-t-micro) var(--sf-ease-out)}
++.sf-field__val{text-align:right;color:var(--sf-dim);font-variant-numeric:tabular-nums;letter-spacing:.06em}
++.sf-field:focus-within .sf-field__val{color:var(--sf-acc-hi)}
++.sf-pause .sf-range{--p:.5;-webkit-appearance:none;appearance:none;display:block;width:100%;height:max(48px,calc(54*var(--sf-u)));margin:0;padding:0;background:transparent;cursor:pointer;outline:none;accent-color:auto;border:0}
++.sf-range::-webkit-slider-runnable-track{height:var(--trk);border:0;border-radius:0;
++  background:
++    linear-gradient(90deg,color-mix(in srgb,var(--sf-acc) 70%,#06202e),var(--sf-acc)) 0 0/calc(var(--tw)/2 + (100% - var(--tw))*var(--p)) 100% no-repeat,
++    repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),rgba(255,255,255,.16) calc(25% - 1px) 25%),
++    linear-gradient(180deg,#0b1118,#18222d);
++  box-shadow:inset 0 0 0 1px #34414f,0 0 calc(12*var(--sf-u)) color-mix(in srgb,var(--sf-acc) calc(var(--p)*28%),transparent)}
++.sf-range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:var(--tw);height:var(--th);margin-top:calc((var(--trk) - var(--th))/2);border:max(1px,calc(2*var(--sf-u))) solid var(--sf-acc-hi);border-radius:0;
++  background:linear-gradient(180deg,#fff,#cfe6f5 55%,var(--sf-acc-hi));box-shadow:0 0 0 max(1px,calc(2*var(--sf-u))) rgba(2,5,9,.8),0 0 calc(14*var(--sf-u)) color-mix(in srgb,var(--sf-acc) 70%,transparent);
++  transition:transform var(--sf-t-micro) var(--sf-ease-out),box-shadow var(--sf-t-micro) var(--sf-ease-out)}
++.sf-range:hover::-webkit-slider-thumb,.sf-range:focus-visible::-webkit-slider-thumb{transform:scaleY(1.14)}
++.sf-range:active::-webkit-slider-thumb{transform:scale(1.08,1.14);box-shadow:0 0 0 max(1px,calc(2*var(--sf-u))) rgba(2,5,9,.8),0 0 calc(22*var(--sf-u)) var(--sf-acc)}
++.sf-range:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 max(1px,calc(2*var(--sf-u))) rgba(2,5,9,.8),0 0 0 max(2px,calc(4*var(--sf-u))) var(--sf-acc),0 0 calc(18*var(--sf-u)) var(--sf-acc)}
++.sf-range::-moz-range-track{height:var(--trk);border:0;border-radius:0;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),rgba(255,255,255,.16) calc(25% - 1px) 25%),linear-gradient(180deg,#0b1118,#18222d);box-shadow:inset 0 0 0 1px #34414f}
++.sf-range::-moz-range-progress{height:var(--trk);background:var(--sf-acc)}
++.sf-range::-moz-range-thumb{box-sizing:border-box;width:var(--tw);height:var(--th);border:max(1px,calc(2*var(--sf-u))) solid var(--sf-acc-hi);border-radius:0;background:linear-gradient(180deg,#fff,var(--sf-acc-hi));box-shadow:0 0 calc(14*var(--sf-u)) color-mix(in srgb,var(--sf-acc) 70%,transparent)}
++.sf-range:focus-visible::-moz-range-thumb{box-shadow:0 0 0 max(2px,calc(4*var(--sf-u))) var(--sf-acc)}
++
++@media (prefers-reduced-motion:reduce){
++  .sf-view-in--fwd,.sf-view-in--back,.sf-view-in--fwd *,.sf-view-in--back *{animation:sf-view-fade 160ms linear both!important;translate:none!important}
++  @keyframes sf-view-fade{from{opacity:0}}
++  .sf-panel.sf-resizing{transition:none}
++  .sf-field::before{transform:none;transition:opacity 120ms linear}
++  .sf-range::-webkit-slider-thumb{transition:none}.sf-range:hover::-webkit-slider-thumb,.sf-range:focus-visible::-webkit-slider-thumb,.sf-range:active::-webkit-slider-thumb{transform:none}
++}
++
++/* --- v40-ready: [hidden] must win over .sf-btn{display:flex} (v40 hides "Try full graphics" unless safe graphics mode is on) --- */
++.sf-pause [hidden],.sf-pause .sf-btn[hidden]{display:none!important}
++
++/* --- v40-ready: Options "Try full graphics" (.sf-btn-fullgfx): same Options button, accent-tinted so it reads as the way out of safe mode --- */
++#sfPause .sf-btn.sf-btn-fullgfx{--sf-bd:color-mix(in srgb,var(--sf-acc) 45%,#34414f);margin-top:calc(10*var(--sf-u))}
++#sfPause .sf-btn.sf-btn-fullgfx .sf-btn__label{color:color-mix(in srgb,var(--sf-acc-hi) 55%,#d6e3ee)}
++.sf-btn__ic[data-icon="fullgfx"]{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='square' stroke-linejoin='miter'%3E%3Crect x='3' y='4.5' width='18' height='12'/%3E%3Cpath d='M8.5 20h7M12 16.5V20'/%3E%3C/svg%3E")}
++
++/* --- v40-ready: safe graphics mode note (.sf-safemode-note, appended to <body> by main.js with inline position only): small dim caption in the kit's plate style --- */
++.sf-safemode-note{--sf-u:max(1px,min(.0732vw,.1302vh));--sf-acc:var(--accent,#2fb8ff);display:flex;align-items:center;gap:calc(10*var(--sf-u));box-sizing:border-box;max-width:min(calc(520*var(--sf-u)),calc(100vw - 24px));
++  padding:calc(9*var(--sf-u)) calc(8*var(--sf-u)) calc(9*var(--sf-u)) calc(14*var(--sf-u));background:linear-gradient(180deg,rgba(22,32,43,.94),rgba(12,18,26,.94));color:#AEBDCB;
++  box-shadow:inset 0 0 0 1px #34414f,inset 3px 0 0 color-mix(in srgb,var(--sf-acc) 70%,#34414f),0 calc(8*var(--sf-u)) calc(24*var(--sf-u)) rgba(0,0,0,.45);
++  clip-path:polygon(0 0,calc(100% - 10*var(--sf-u)) 0,100% calc(10*var(--sf-u)),100% 100%,calc(10*var(--sf-u)) 100%,0 calc(100% - 10*var(--sf-u)));
++  font:600 max(14px,calc(15*var(--sf-u)))/1.3 Rajdhani,"Exo 2",sans-serif;letter-spacing:.04em;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
++  animation:sf-note-in 320ms cubic-bezier(.16,1,.3,1) both}
++.sf-safemode-note>span{flex:1 1 auto}
++.sf-safemode-note .sf-safemode-dismiss{flex:none;width:max(32px,calc(32*var(--sf-u)));height:max(32px,calc(32*var(--sf-u)));display:grid;place-items:center;margin:0;padding:0;border:1px solid #3a4a5c;border-radius:0;background:#0c131b;color:#AEBDCB;
++  font:700 max(14px,calc(15*var(--sf-u)))/1 Rajdhani,sans-serif;cursor:pointer;transition:color 120ms,border-color 120ms}
++.sf-safemode-note .sf-safemode-dismiss:hover,.sf-safemode-note .sf-safemode-dismiss:focus-visible{color:#fff;border-color:var(--sf-acc);outline:none}
++@keyframes sf-note-in{from{opacity:0;translate:0 calc(8*var(--sf-u))}}
++@media (prefers-reduced-motion:reduce){.sf-safemode-note{animation:sf-view-fade 160ms linear both}}
+diff --git a/index.html b/index.html
+index 7051b02..11a2fba 100644
+--- a/index.html
++++ b/index.html
+@@ -96,11 +96,12 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
+ <script>
+ // Stylesheets and hud-motion must not block first paint (upgrade or cold). media=print + onload is the non-blocking pattern.
+ (function () {
+-  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css'];
++  var hrefs = ['style.css', 'css/hud.css', 'css/hud-motion.css', 'css/menu.css', 'css/pause-menu.css', 'css/end-screen.css'];
+   for (var i = 0; i < hrefs.length; i++) {
+     document.write('<link rel="stylesheet" href="' + hrefs[i] + '" media="print" onload="this.media=\'all\'">');
+   }
+   document.write('<script src="js/hud-motion.js" defer><\/script>');
++  document.write('<script src="js/pause-menu.js" defer><\/script>');
+ })();
+ </script>
+ <script>
+diff --git a/js/pause-menu.js b/js/pause-menu.js
+new file mode 100644
+index 0000000..acdb6c3
+--- /dev/null
++++ b/js/pause-menu.js
+@@ -0,0 +1,334 @@
++/* pause-menu.js — STARFALL pause menu + end screen enhancer (framework-free, Web Animations not needed: CSS transitions do the motion,
++   so it keeps running while the game loop is paused). Safe to load before or after the game; the game never has to call it.
++
++   Pause menu  — hooks #sfPause:
++     opens when  : window event 'sf:pause-open' (dispatch on window, document or #sfPause), OR #sfPause gets .is-open, OR it becomes
++                   visible (hidden attr removed / aria-hidden != "true" / inline display not "none" / a class that un-hides it).
++     closes when : 'sf:pause-close', OR .is-open removed, OR it becomes hidden (the close animation still plays; see .sf-closing).
++   It adds .sf-armed (motion on), keeps .is-open in sync, upgrades markup (classes, label/bar/chevron spans, hints), and adds keyboard nav:
++     ↑/↓/Home/End move focus between .sf-btn, Tab/Shift+Tab are trapped inside, hover moves focus, focus returns to the opener on close.
++     Esc / P / Enter are NOT handled here (the game owns Esc/P; Enter/Space are native button clicks).
++   Optional API  — window.SfPauseMenu: {open, close, toggle, isOpen, setRace(r), setTitle(t), configure({confirm:['restart','quit']}), refresh()}.
++     (open/close just dispatch the same events and toggle .is-open; they are for the demo and tests.)
++   End screen    — window.SfEndScreen.show({result:'victory'|'defeat'|'neutral', title, eyebrow, sub, race, accent, stats:[{label,value,prefix,suffix}],
++                    actions:[{id,label,primary}], onSelect(id), inputDelay}) and .hide(). One call replaces the old #msg innerHTML. */
++(function (g) {
++  'use strict';
++  var doc = document, reduced = function () { return g.matchMedia && g.matchMedia('(prefers-reduced-motion: reduce)').matches; };
++  var cfg = { confirm: [], confirmMs: 3000, hints: true, eyebrow: 'STARFALL' };
++  var NAV = '.sf-btn:not([disabled]):not([aria-disabled="true"]),[data-sf-nav]';
++  var FOCUSABLE = 'button:not([disabled]),[href],input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
++  var OWN_ARROWS = 'input,select,textarea,[role=radio],[role=slider],[role=tab],[data-sf-own-arrows]';
++  var SKIP_BTN = '.sf-slot button,[role=radiogroup] button,[role=radio],[data-sf-skip],.sf-diff button,.sf-picker button';
++  var ACTION_RE = [['resume', /resume|continue|back to (game|match)/i], ['options', /option|setting/i], ['restart', /restart|retry|rematch|play again/i], ['quit', /quit|exit|leave|surrender|abandon|main menu/i]];
++
++  function visible(el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
++  function navItems(root) { return [].slice.call(root.querySelectorAll(NAV)).filter(visible); }
++  function el(tag, cls, txt) { var e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
++  function guessAction(b) {
++    var a = b.getAttribute('data-sf-action') || b.getAttribute('data-action'); if (a) return a.toLowerCase();
++    var s = (b.id + ' ' + b.textContent).trim();
++    for (var i = 0; i < ACTION_RE.length; i++) if (ACTION_RE[i][1].test(s)) return ACTION_RE[i][0];
++    return '';
++  }
++  /** Give a bare <button> the .sf-btn inner structure (idempotent). Keeps the original node, so game listeners survive.
++   *  v38: a <small> hint inside the label ("(Esc / P)") becomes the key-cap, a leading pictograph (▶ ⚙ ↻ ◀) becomes a drawn icon, and the
++   *  legacy menu classes (.big from style.css) are dropped so they cannot out-rank .sf-btn. */
++  var ICON_ACTIONS = { resume: 1, options: 1, restart: 1, quit: 1, back: 1, 'confirm-yes': 1, 'confirm-no': 1, menu: 'quit', 'main-menu': 'quit', fullgfx: 1 };
++  function upgradeButton(b, action, keyHint) {
++    b.classList.add('sf-btn'); b.classList.remove('big');
++    if (!b.hasAttribute('type')) b.setAttribute('type', 'button');
++    if (action && !b.hasAttribute('data-sf-action')) b.setAttribute('data-sf-action', action);
++    if (b.querySelector('.sf-btn__label')) return;
++    var small = b.querySelector('small'); if (small) { keyHint = small.textContent.replace(/[()]/g, '').trim(); small.parentNode.removeChild(small); }
++    var label = el('span', 'sf-btn__label'); while (b.firstChild) label.appendChild(b.firstChild);
++    var ic = null, f = label.firstChild;
++    var act = (b.getAttribute('data-sf-action') || action || '').toLowerCase(), key = ICON_ACTIONS[act];
++    if (f && f.nodeType === 3) { var m = /^\s*(\p{So}[\uFE0E\uFE0F]?)\s*/u.exec(f.nodeValue); if (m) f.nodeValue = f.nodeValue.slice(m[0].length); else if (!key) key = 0; if (m || key) { ic = el('i', 'sf-btn__ic'); ic.setAttribute('aria-hidden', 'true'); if (key) ic.setAttribute('data-icon', key === 1 ? act : key); else ic.textContent = m[1]; } }
++    else if (key) { ic = el('i', 'sf-btn__ic'); ic.setAttribute('aria-hidden', 'true'); ic.setAttribute('data-icon', key === 1 ? act : key); }
++    else if (!f || f.nodeType !== 3) { /* label starts with an element: leave as is */ }
++    b.appendChild(el('i', 'sf-btn__bar')); if (ic) b.appendChild(ic); b.appendChild(label);
++    if (keyHint) b.appendChild(el('kbd', 'sf-btn__key', keyHint));
++    b.appendChild(el('i', 'sf-btn__chev')); b.appendChild(el('i', 'sf-btn__sheen')); b.appendChild(el('i', 'sf-btn__timer'));
++    ['bar', 'chev', 'sheen', 'timer'].forEach(function (n) { var n_ = b.querySelector('.sf-btn__' + n); if (n_) n_.setAttribute('aria-hidden', 'true'); });
++  }
++
++  /* ======================================================= keyboard nav shared by pause + end screen */
++  function onNavKey(e, root, axis) {
++    var items = navItems(root); if (!items.length) return;
++    var a = doc.activeElement, i = items.indexOf(a), t = e.target;
++    if (e.key === 'Tab') {                                    // focus trap (WAI-ARIA APG modal dialog)
++      var f = [].slice.call(root.querySelectorAll(FOCUSABLE)).filter(visible); if (!f.length) return;
++      var first = f[0], last = f[f.length - 1];
++      if (!root.contains(a)) { e.preventDefault(); first.focus({ preventScroll: true }); }
++      else if (e.shiftKey && a === first) { e.preventDefault(); last.focus({ preventScroll: true }); }
++      else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus({ preventScroll: true }); }
++      e.stopPropagation(); return;
++    }
++    var next = null, k = e.key, isRange = !!(t && t.matches && t.matches('input[type=range]'));
++    var row = a && a.closest && a.closest('.sf-menu--row'); if (row) axis = 'both';   // Yes / No sit side by side: Left/Right move too
++    if (isRange && (k === 'Home' || k === 'End' || k === 'PageUp' || k === 'PageDown')) return;           // native: jump to min / max / step
++    if (t && t.matches && t.matches(OWN_ARROWS) && !(isRange && (k === 'ArrowUp' || k === 'ArrowDown')) && (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight')) return;   // a slider keeps Left/Right, gives Up/Down to the menu
++    if ((k === 'Home' || k === 'End') && t && t.matches && t.matches('input,select,textarea')) return;
++    var fwd = k === 'ArrowDown' || (axis === 'x' && k === 'ArrowRight') || (axis === 'both' && k === 'ArrowRight');
++    var back = k === 'ArrowUp' || (axis === 'x' && k === 'ArrowLeft') || (axis === 'both' && k === 'ArrowLeft');
++    if (fwd) next = items[(i + 1) % items.length]; else if (back) next = items[(i - 1 + items.length) % items.length];
++    else if (k === 'Home') next = items[0]; else if (k === 'End') next = items[items.length - 1];
++    if (!next) return;
++    e.preventDefault(); e.stopPropagation(); next.focus({ preventScroll: true });
++  }
++  function hoverFocus(root) {
++    root.addEventListener('pointerover', function (e) {
++      if (e.pointerType && e.pointerType !== 'mouse') return;
++      var b = e.target.closest && e.target.closest('.sf-btn'); if (b && root.contains(b) && doc.activeElement !== b && !b.disabled) b.focus({ preventScroll: true });
++    });
++  }
++
++  /* ======================================================= PAUSE MENU */
++  var P = { root: null, panel: null, on: false, opener: null, closingTimer: 0, mo: null, confirmBtn: null, confirmTimer: 0, internal: false };
++  function displayed(root) { return g.getComputedStyle(root).display !== 'none'; }
++  var VIEW_SEL = ':scope > .sf-pause-view, :scope > [data-sf-view]';
++  var VIEW_ORDER = ['main'];
++  var HINTS = {
++    main: '<span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>Enter</kbd> Select</span><span><kbd>Esc</kbd> Resume</span>',
++    opts: '<span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span><span><kbd>←</kbd><kbd>→</kbd> Adjust</span><span><kbd>Esc</kbd> Back</span>',
++    confirm: '<span><kbd>←</kbd><kbd>→</kbd> Choose</span><span><kbd>Enter</kbd> Select</span><span><kbd>Esc</kbd> Cancel</span>'
++  };
++  var VIEW_EYEBROW = { opts: 'Options', confirm: 'Confirm' };
++  function viewName(v, i) { var n = v.getAttribute('data-sf-view'); if (!n) n = (v.id || '').replace(/^sfpause/i, '').toLowerCase() || ('v' + i); return n; }
++  function currentView() { return P.panel && P.panel.querySelector(':scope > .sf-view:not([hidden])'); }
++  function setHints(name) { var h = P.panel && P.panel.querySelector('.sf-hints'); if (h && h.getAttribute('data-v') !== name) { h.innerHTML = HINTS[name] || HINTS.main; h.setAttribute('data-v', name); } }
++  /** Make one group of buttons a .sf-menu and upgrade them. host = the panel (legacy flat markup) or one view. */
++  function groupMenu(host, isView) {
++    var btns = [].slice.call(host.querySelectorAll('button')).filter(function (b) { return !b.matches(SKIP_BTN); });
++    if (!btns.length) return;
++    var menu = isView && host.classList.contains('sf-menu') ? host : (isView ? host.querySelector(':scope > .sf-menu') : host.querySelector('.sf-menu'));
++    if (!menu) {
++      var p0 = btns[0].parentElement, same = btns.every(function (b) { return b.parentElement === p0; });
++      if (same && p0 !== host) { menu = p0; menu.classList.add('sf-menu'); }
++      else if (same && isView && [].every.call(host.children, function (c) { return c.tagName === 'BUTTON'; })) { menu = host; menu.classList.add('sf-menu'); }
++      else { menu = el('div', 'sf-menu'); btns[0].parentNode.insertBefore(menu, btns[0]); btns.forEach(function (b) { menu.appendChild(b); }); }
++    }
++    if (menu.classList.contains('menu-row') || menu.classList.contains('two')) menu.classList.add('sf-menu--row');
++    btns.forEach(function (b, i) {
++      var act = guessAction(b);
++      upgradeButton(b, act, act === 'resume' ? 'ESC' : '');
++      if (!/\bsf-btn--/.test(b.className)) { if (act === 'resume' || act === 'confirm-no') b.classList.add('sf-btn--primary'); else if (act === 'quit' || act === 'confirm-yes') b.classList.add('sf-btn--danger'); }
++      b.style.setProperty('--i', String(Math.min(3 + i, 7)));
++    });
++  }
++  /** <label>Master<input type=range></label> -> name | slider | value read-out. Nodes stay, so the game's oninput handlers keep working. */
++  function upgradeFields(v) {
++    [].forEach.call(v.querySelectorAll('.menu-vol,.sf-pause-vol'), function (g_) { g_.classList.add('sf-fields'); var h = g_.querySelector('.vol-hdr'); if (h && !h.classList.contains('sf-view__hdr')) { h.classList.add('sf-view__hdr'); h.textContent = h.textContent.replace(/^[^\p{L}\p{N}]+/u, ''); } });
++    [].forEach.call(v.querySelectorAll('label'), function (l) {
++      var r = l.querySelector('input[type=range]'); if (!r || l.classList.contains('sf-field')) return;
++      l.classList.add('sf-field'); r.classList.add('sf-range'); r.setAttribute('data-sf-nav', '');
++      var nm = el('span', 'sf-field__name'); [].slice.call(l.childNodes).forEach(function (n) { if (n !== r) nm.appendChild(n); }); l.insertBefore(nm, r);
++      var out = el('output', 'sf-field__val'); out.setAttribute('aria-hidden', 'true'); l.appendChild(out);
++      r.addEventListener('input', function () { syncRange(r); }); r.addEventListener('change', function () { syncRange(r); });
++    });
++    refreshRanges(v);
++  }
++  function syncRange(r) {
++    var min = +r.min || 0, max = r.max === '' ? 100 : +r.max, p = max > min ? Math.max(0, Math.min(1, (+r.value - min) / (max - min))) : 0, out = r.parentNode && r.parentNode.querySelector('.sf-field__val');
++    r.style.setProperty('--p', String(p)); if (out) { var txt = Math.round(+r.value) + (max === 100 && min === 0 ? '%' : ''); if (out.textContent !== txt) out.textContent = txt; }   // re-writing identical text still mutates the DOM and would re-trigger the child observer
++  }
++  function refreshRanges(v) { [].forEach.call((v || P.panel).querySelectorAll('input.sf-range'), syncRange); }
++  function normalize() {
++    var root = P.root; if (!root) return; P.internal = true;
++    root.classList.add('sf-pause');
++    if (!root.hasAttribute('role')) root.setAttribute('role', 'dialog');
++    root.setAttribute('aria-modal', 'true');
++    var panel = root.querySelector('.sf-panel');
++    if (!panel) {                                              // pick the container that holds the buttons, else wrap the children
++      var b0 = root.querySelector('button'); var host = b0 && b0.parentElement;
++      while (host && host.parentElement !== root && host !== root) host = host.parentElement;
++      if (host && host !== root && host.querySelectorAll('button').length >= 2 && root.children.length === 1) { panel = host; }
++      else { panel = el('div', 'sf-panel'); while (root.firstChild) panel.appendChild(root.firstChild); root.appendChild(panel); }
++      panel.classList.add('sf-panel');
++    }
++    P.panel = panel; panel.classList.remove('menu-card');      // v38: .menu-card (style.css) paints its own box under the kit's frame
++    var title = panel.querySelector('.sf-title') || panel.querySelector('h1,h2,h3,h4'); if (title) { title.classList.add('sf-title'); if (!title.id) title.id = 'sfPauseTitle'; root.setAttribute('aria-labelledby', title.id); }
++    if (cfg.eyebrow && !panel.querySelector('.sf-eyebrow')) { var ey = el('p', 'sf-eyebrow', cfg.eyebrow); ey.setAttribute('aria-hidden', 'true'); panel.insertBefore(ey, panel.firstChild); }
++    var note = panel.querySelector(':scope > .sf-pause-note,:scope > [data-sf-note]'); if (note) { note.classList.add('sf-note'); if (title) title.classList.add('sf-title--note'); if (!note.hasAttribute('aria-live')) note.setAttribute('aria-live', 'polite'); }
++    var views = [].slice.call(panel.querySelectorAll(VIEW_SEL));
++    if (views.length) {
++      views.forEach(function (v, i) {
++        v.classList.add('sf-view'); v.setAttribute('data-sf-view', viewName(v, i)); groupMenu(v, true); upgradeFields(v);
++        var cf = v.querySelector('.sf-pause-confirm-text'); if (cf) cf.classList.add('sf-confirm-text');
++      });
++    } else groupMenu(panel, false);
++    var slot = panel.querySelector('.sf-slot');
++    if (!slot) { slot = el('div', 'sf-slot'); slot.setAttribute('data-sf-slot', ''); var first = views[0] || panel.querySelector('.sf-menu'); panel.insertBefore(slot, first ? (first.parentNode === panel ? first : first.parentNode) : null); }
++    else if (views.length && (slot.compareDocumentPosition(views[0]) & 2)) panel.insertBefore(slot, views[0]);   // the picker sits ABOVE the buttons
++    if (cfg.hints && !panel.querySelector('.sf-hints') && root.getAttribute('data-sf-hints') !== 'off') {
++      var h = el('div', 'sf-hints'); h.setAttribute('aria-hidden', 'true'); panel.appendChild(h); setHints('main');
++    }
++    var cv = currentView(); if (cv) { P.view = viewName(cv, 0); panel.setAttribute('data-sf-view', P.view); setHints(P.view); }
++    P.internal = false;
++  }
++  /** The game swaps views by toggling [hidden] (main / opts / confirm). Follow it: state attribute, hints, read-outs, slide, height, focus. */
++  function viewChanged() {
++    var v = currentView(); if (!v || !P.panel) return; var name = viewName(v, 0), prev = P.view; if (name === prev) return;
++    var h0 = P.lastH; P.view = name; P.panel.setAttribute('data-sf-view', name); setHints(name); refreshRanges(v);
++    var ey = P.panel.querySelector('.sf-eyebrow'); if (ey) ey.textContent = cfg.eyebrow + (VIEW_EYEBROW[name] ? ' \u00B7 ' + VIEW_EYEBROW[name] : '');
++    var live = P.on && prev && P.openedAt && (performance.now() - P.openedAt > 450);
++    if (live) {
++      var dir = name === 'main' ? 'back' : 'fwd'; v.classList.remove('sf-view-in--fwd', 'sf-view-in--back'); void v.offsetWidth; v.classList.add('sf-view-in--' + dir);
++      clearTimeout(v.__sfT); v.__sfT = setTimeout(function () { v.classList.remove('sf-view-in--fwd', 'sf-view-in--back'); }, 700);
++      animateHeight(h0);
++    }
++    var ae = doc.activeElement;
++    if (live || !(ae && v.contains(ae) && visible(ae))) {   // after a real view change, always land on the view's own first control (a hover may have focused a button that is now hidden)               // focus was on a button that just disappeared
++      var f = name === 'main' ? (P.trigger && P.trigger.isConnected && visible(P.trigger) ? P.trigger : v.querySelector('.sf-btn--primary')) : (v.querySelector('[data-sf-initial]') || navItems(v)[0]);
++      if (f) f.focus({ preventScroll: true });
++    }
++  }
++  function animateHeight(h0) {
++    var p = P.panel, h1 = p.offsetHeight; if (!h0 || Math.abs(h1 - h0) < 3 || reduced()) return;
++    p.classList.add('sf-resizing'); p.style.height = h0 + 'px'; void p.offsetHeight; p.style.height = h1 + 'px'; P.resizing = true;
++    clearTimeout(P.rt); P.rt = setTimeout(function () { p.style.height = ''; p.classList.remove('sf-resizing'); P.resizing = false; P.lastH = p.offsetHeight; }, 330);
++  }
++  function autoRace() { var r = P.root.getAttribute('data-race') ? null : (doc.body.getAttribute('data-race') || doc.documentElement.getAttribute('data-race')); if (r) P.root.setAttribute('data-race', r); }
++  function setOn(on, opts) {
++    var root = P.root; if (!root) return; opts = opts || {};
++    if (on) {
++      clearTimeout(P.closingTimer); root.classList.remove('sf-closing');
++      if (P.on && !opts.replay && root.classList.contains('is-open')) return;
++      P.on = true; autoRace(); normalize();
++      P.openedAt = performance.now();
++      var ae = doc.activeElement; if (ae && !root.contains(ae) && ae !== doc.body) P.opener = ae;
++      P.internal = true; root.classList.remove('is-open'); void root.offsetWidth; root.classList.add('is-open'); P.lastCls = true; P.lastHidden = gameHidden(); P.internal = false;
++      doc.documentElement.classList.add('sf-menu-open');
++      var cv = currentView() || root, f = cv.querySelector('[data-sf-initial]') || cv.querySelector('.sf-btn--primary') || navItems(cv)[0];
++      if (f) f.focus({ preventScroll: true });
++      root.dispatchEvent(new CustomEvent('sf:menu-shown', { bubbles: true }));
++    } else {
++      if (!P.on) return; P.on = false; disarmConfirm();
++      P.internal = true;
++      if (opts.instant) root.classList.remove('sf-closing');
++      else { root.classList.add('sf-closing'); clearTimeout(P.closingTimer); P.closingTimer = setTimeout(function () { root.classList.remove('sf-closing'); P.lastHidden = gameHidden(); }, reduced() ? 200 : 300); }
++      root.classList.remove('is-open'); P.lastCls = false; P.internal = false;
++      doc.documentElement.classList.remove('sf-menu-open');
++      var o = P.opener; P.opener = null; if (root.contains(doc.activeElement) || doc.activeElement === doc.body) { if (o && o.isConnected && o.focus) o.focus({ preventScroll: true }); else if (doc.activeElement && doc.activeElement.blur) doc.activeElement.blur(); }
++      root.dispatchEvent(new CustomEvent('sf:menu-hidden', { bubbles: true }));
++    }
++  }
++  function gameHidden() { var r = P.root; return r.hidden || r.style.display === 'none' || r.getAttribute('aria-hidden') === 'true' || (!r.classList.contains('sf-closing') && displayed(r) === false); }
++  /** Follow what the game does to #sfPause: .is-open toggled, or hidden / aria-hidden / inline display / its own CSS un-hiding it. */
++  function sync() {
++    var root = P.root; if (!root || P.internal || root.classList.contains('sf-closing')) return;
++    var cls = root.classList.contains('is-open');
++    if (cls !== P.lastCls) { P.lastCls = cls; if (cls && !P.on) setOn(true, { replay: true }); else if (!cls && P.on) setOn(false); P.lastHidden = gameHidden(); return; }
++    var h = gameHidden(); if (h === P.lastHidden) return; P.lastHidden = h;
++    if (!h) setOn(true, { replay: true }); else if (P.on) setOn(false);
++  }
++  function disarmConfirm() { clearTimeout(P.confirmTimer); var b = P.confirmBtn; if (b) { b.classList.remove('is-armed-confirm'); var l = b.querySelector('.sf-btn__label'); if (l && b.__sfLabel) l.textContent = b.__sfLabel; b.removeAttribute('aria-live'); } P.confirmBtn = null; }
++  function onClickCapture(e) {                                 // optional "press twice" guard for destructive buttons (off by default)
++    var root = P.root; if (!root || !P.on) return; var b = e.target.closest && e.target.closest('.sf-btn'); if (!b || !root.contains(b)) return;
++    var act = b.getAttribute('data-sf-action') || guessAction(b), want = cfg.confirm.indexOf(act) > -1 || b.hasAttribute('data-sf-confirm');
++    if (!want) { if (P.confirmBtn && P.confirmBtn !== b) disarmConfirm(); return; }
++    if (P.confirmBtn === b) { disarmConfirm(); return; }       // second click: let it through
++    e.stopImmediatePropagation(); e.preventDefault(); disarmConfirm();
++    var l = b.querySelector('.sf-btn__label'); b.__sfLabel = l ? l.textContent : ''; if (l) l.textContent = b.getAttribute('data-sf-confirm-label') || 'Confirm ' + (b.__sfLabel || act) + '?';
++    b.classList.add('is-armed-confirm'); b.setAttribute('aria-live', 'polite'); P.confirmBtn = b;
++    b.style.setProperty('--sf-confirm-ms', cfg.confirmMs + 'ms'); var tm = b.querySelector('.sf-btn__timer'); if (tm) { tm.style.animation = 'none'; void tm.offsetWidth; tm.style.animation = ''; }
++    P.confirmTimer = setTimeout(disarmConfirm, cfg.confirmMs);
++  }
++  function onKeyCapture(e) {
++    if (!P.on || !P.root) return;
++    if (e.key === 'Escape' && P.confirmBtn) { disarmConfirm(); e.stopImmediatePropagation(); e.preventDefault(); return; }   // Esc cancels a pending confirm first
++    onNavKey(e, P.root, 'y');
++    if (e.key.indexOf('Arrow') === 0) e.stopPropagation();   // the game scrolls the camera on arrows; a paused menu (and its sliders) must not move it
++  }
++  function attach(root) {
++    if (P.root === root) return; P.root = root; normalize();
++    root.addEventListener('pointerover', function () {}, { passive: true }); hoverFocus(root);
++    P.mo = new MutationObserver(function () { sync(); }); P.mo.observe(root, { attributes: true, attributeFilter: ['class', 'hidden', 'style', 'aria-hidden'] });
++    P.vo = new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) if (ms[i].target.classList && ms[i].target.classList.contains('sf-view')) { viewChanged(); return; } });
++    P.vo.observe(root, { attributes: true, attributeFilter: ['hidden'], subtree: true });
++    if (g.ResizeObserver && P.panel) { P.ro = new g.ResizeObserver(function () { if (!P.resizing && P.panel) P.lastH = P.panel.offsetHeight; }); P.ro.observe(P.panel); }
++    root.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.sf-btn'); if (b && b.closest('.sf-view[data-sf-view="main"]')) P.trigger = b; }, true);   // Back / Esc returns focus here
++    new MutationObserver(function () { if (!P.internal) { P.internal = true; normalize(); P.internal = false; } }).observe(root, { childList: true, subtree: true });
++    var initiallyOpen = root.classList.contains('is-open') || root.getAttribute('data-sf-open') === 'true';
++    P.lastHidden = gameHidden(); P.lastCls = false; root.classList.add('sf-armed');
++    if (initiallyOpen) { root.classList.remove('is-open'); setOn(true); }
++    root.setAttribute('data-sf-kit', '1');
++  }
++  function findRoot() { return doc.getElementById('sfPause') || doc.querySelector('.sf-pause'); }
++  function init() {
++    var r = findRoot(); if (r) { attach(r); return true; } return false;
++  }
++  g.addEventListener('sf:pause-open', function () { if (!P.root) init(); if (P.root) { if (!P.on) setOn(true); } }, true);
++  g.addEventListener('sf:pause-close', function () { if (P.root) setOn(false); }, true);
++  g.addEventListener('keydown', onKeyCapture, true);
++  g.addEventListener('click', onClickCapture, true);
++  if (!init()) {                                               // #sfPause may be injected later by the game
++    var wait = new MutationObserver(function () { if (init()) wait.disconnect(); }); wait.observe(doc.documentElement, { childList: true, subtree: true });
++    doc.addEventListener('DOMContentLoaded', function () { init(); });
++  }
++  function ev(name) { var t = P.root || g; t.dispatchEvent(new CustomEvent(name, { bubbles: true })); }
++  g.SfPauseMenu = {
++    open: function () { if (!P.root) init(); ev('sf:pause-open'); if (P.root && !P.on) setOn(true); },
++    close: function () { ev('sf:pause-close'); setOn(false); },
++    toggle: function () { P.on ? g.SfPauseMenu.close() : g.SfPauseMenu.open(); },
++    get isOpen() { return P.on; },
++    setRace: function (r) { if (P.root) P.root.setAttribute('data-race', r); },
++    setTitle: function (t, eyebrow) { var x = P.panel && P.panel.querySelector('.sf-title'); if (x) x.textContent = t; var y = P.panel && P.panel.querySelector('.sf-eyebrow'); if (y && eyebrow != null) y.textContent = eyebrow; },
++    get slot() { return P.panel && P.panel.querySelector('.sf-slot'); },
++    configure: function (o) { for (var k in o) cfg[k] = o[k]; },
++    refresh: function () { normalize(); },
++    get root() { return P.root; }
++  };
++
++  /* ======================================================= END SCREEN */
++  var E = { root: null, timer: 0, kd: null, show: 0 };
++  var EYEBROW = { victory: 'Mission complete', defeat: 'Base lost', neutral: 'Match over' };
++  function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
++  function countUp(node, to, pre, suf, delay) {
++    if (reduced()) { node.textContent = (pre || '') + fmt(to) + (suf || ''); return; }
++    node.textContent = (pre || '') + '0' + (suf || '');
++    var id = E.show; setTimeout(function () {
++      var s = performance.now(), D = 600; (function tick(now) {
++        if (id !== E.show) return; var p = Math.min(1, (now - s) / D), v = 1 - Math.pow(1 - p, 4); node.textContent = (pre || '') + fmt(to * v) + (suf || ''); if (p < 1) requestAnimationFrame(tick);
++      })(s);
++    }, delay);
++  }
++  function hideEnd(instant) {
++    var r = E.root; if (!r) return; clearTimeout(E.timer); E.show++; r.classList.remove('is-open'); r.setAttribute('aria-hidden', 'true');
++    if (E.kd) { g.removeEventListener('keydown', E.kd, true); E.kd = null; }
++    if (instant) { r.remove(); E.root = null; } else { var rr = r; setTimeout(function () { if (rr !== E.root) rr.remove(); }, 400); }
++  }
++  g.SfEndScreen = {
++    show: function (o) {
++      o = o || {}; if (E.root) { E.root.remove(); E.root = null; clearTimeout(E.timer); if (E.kd) g.removeEventListener('keydown', E.kd, true); }
++      E.show++; var res = o.result || 'neutral', r = el('div', 'sf-endscreen is-' + res); r.id = 'sfEnd'; r.setAttribute('role', 'dialog'); r.setAttribute('aria-modal', 'true'); r.setAttribute('aria-labelledby', 'sfEndTitle');
++      var race = o.race || doc.body.getAttribute('data-race') || doc.documentElement.getAttribute('data-race'); if (race) r.setAttribute('data-race', race);
++      if (o.accent) r.style.setProperty('--sf-acc', o.accent), r.style.setProperty('--sf-acc-hi', o.accentHi || o.accent);
++      var title = String(o.title || (res === 'victory' ? 'Victory' : res === 'defeat' ? 'Defeat' : 'Match over')).toUpperCase();
++      r.appendChild(el('div', 'sf-end-rays')); var st = el('div', 'sf-end-stage'); r.appendChild(st);
++      if (o.logoHtml) { var lg = el('div', 'sf-end-logo'); lg.innerHTML = o.logoHtml; st.appendChild(lg); }
++      st.appendChild(el('p', 'sf-end-eyebrow', o.eyebrow != null ? o.eyebrow : EYEBROW[res]));
++      var h = el('h1', 'sf-end-title', title); h.id = 'sfEndTitle'; h.setAttribute('data-text', title); st.appendChild(h);
++      var rule = el('div', 'sf-end-rule'); rule.appendChild(el('i')); st.appendChild(rule);
++      if (o.sub) st.appendChild(el('p', 'sf-end-sub', o.sub));
++      var vals = [];
++      if (o.stats && o.stats.length) { var ul = el('ul', 'sf-end-stats');
++        o.stats.forEach(function (s, i) { var li = el('li'); li.style.setProperty('--i', i); li.appendChild(el('span', 'sf-end-k', s.label)); var v = el('b', 'sf-end-v'); li.appendChild(v); ul.appendChild(li); vals.push([v, s, i]); }); st.appendChild(ul); }
++      var acts = o.actions || [{ id: 'menu', label: 'Main menu', primary: true }, { id: 'restart', label: 'Restart' }], bar = el('div', 'sf-end-actions'), btns = [];
++      acts.forEach(function (a, i) { var b = el('button', 'sf-btn' + (a.primary ? ' sf-btn--primary' : '') + (a.danger ? ' sf-btn--danger' : ''), a.label); b.type = 'button'; b.setAttribute('data-sf-action', a.id); b.style.setProperty('--i', i); upgradeButton(b, a.id);
++        b.classList.add('is-locked'); b.setAttribute('aria-disabled', 'true'); bar.appendChild(b); btns.push(b);
++        b.addEventListener('click', function (e) { if (b.getAttribute('aria-disabled') === 'true') { e.preventDefault(); e.stopImmediatePropagation(); return; }
++          r.dispatchEvent(new CustomEvent('sf:end-select', { bubbles: true, detail: { id: a.id } })); if (o.onSelect) o.onSelect(a.id, b); }); });
++      st.appendChild(bar); hoverFocus(r); doc.body.appendChild(r); E.root = r;
++      var delay = o.inputDelay != null ? o.inputDelay : (reduced() ? 150 : 1100);   // ignore stray key-mashing from the match for a beat
++      E.kd = function (e) { onNavKey(e, r, 'both'); }; g.addEventListener('keydown', E.kd, true);
++      void r.offsetWidth; r.classList.add('is-open');
++      vals.forEach(function (x) { countUp(x[0], x[1].value, x[1].prefix, x[1].suffix, reduced() ? 0 : 760 + x[2] * 60); });
++      E.timer = setTimeout(function () { btns.forEach(function (b) { b.classList.remove('is-locked'); b.removeAttribute('aria-disabled'); }); var p = r.querySelector('.sf-btn--primary') || btns[0]; if (p) p.focus({ preventScroll: true }); }, delay);
++      return r;
++    },
++    hide: function (instant) { hideEnd(instant); },
++    get root() { return E.root; }
++  };
++})(window);
+diff --git a/js/ui.js b/js/ui.js
+index d06a5e1..6ad8920 100644
+--- a/js/ui.js
++++ b/js/ui.js
+@@ -218,15 +218,25 @@ export class UI {
+     if (g.drag) { const d = g.drag; c.strokeStyle = '#6f6'; c.lineWidth = 1; c.strokeRect(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0); }
+   }
+   showEnd(win, pts = 0, winner = -1) {
+-    const m = $('msg'); m.style.display = 'block';
+-    if (win === null) { // local player did not take part (AI-only / spectator): name the winning race instead of VICTORY/DEFEAT
+-      const sl = this.g.slots[winner], R = sl && RACES[sl.race];
+-      m.style.color = winner >= 0 ? TEAM_CSS[winner] : '#ddd';
+-      m.innerHTML = SF_LOGO + (winner >= 0 ? `${(R ? R.name : this.g.teamName(winner)).toUpperCase()} WINS` : 'DRAW') + `<div class="endpts">${winner >= 0 ? this.g.teamName(winner) : 'No team left standing'}</div><button class="big sf-end-btn" id="sfEndMenu" data-sf-action="main-menu" onclick="location.reload()">&#9664; Main menu</button>`;
++    // Motion Designer's end-screen kit (js/pause-menu.js -> window.SfEndScreen). Restart is offered only where it is wired: a single-player match (same path as the pause menu's Restart).
++    const g = this.g, neutral = win === null, sl = g.slots[winner], R = sl && RACES[sl.race];
++    const restart = () => { const f = id => document.getElementById(id) || {}; try { sessionStorage.setItem('sf_autostart', 'sp'); sessionStorage.setItem('sf_autoopts', JSON.stringify({ race: f('raceSel').value, aiCount: f('aiCount').value, disasters: !!f('disastersOn').checked, name: f('playerName').value })); } catch (e) {} location.reload(); };
++    const canRestart = g.mode === 'sp' && !!document.getElementById('raceSel');
++    if (!window.SfEndScreen) { // kit failed to load: never leave the player without a way out
++      const m = $('msg'); m.style.display = 'block'; m.style.color = neutral ? '#ddd' : win ? '#7f7' : '#f66';
++      m.innerHTML = SF_LOGO + (neutral ? (winner >= 0 ? `${(R ? R.name : g.teamName(winner)).toUpperCase()} WINS` : 'DRAW') : win ? 'VICTORY' : 'DEFEAT') + '<button class="big sf-end-btn" id="sfEndMenu" data-sf-action="main-menu" onclick="location.reload()">&#9664; Main menu</button>';
+       return;
+     }
+-    m.style.color = win ? '#7f7' : '#f66';
+-    m.innerHTML = SF_LOGO + (win ? 'VICTORY' : 'DEFEAT') + `<div class="endpts">+${pts} points earned · ${this.g.kills} kills</div><button class="big sf-end-btn" id="sfEndMenu" data-sf-action="main-menu" onclick="location.reload()">&#9664; Main menu</button>`;
++    window.SfEndScreen.show({
++      result: neutral ? 'neutral' : win ? 'victory' : 'defeat',
++      title: neutral ? (winner >= 0 ? (R ? R.name : g.teamName(winner)) + ' wins' : 'Draw') : undefined,
++      accent: neutral && winner >= 0 ? TEAM_CSS[winner] : undefined,
++      sub: neutral ? (winner >= 0 ? g.teamName(winner) : 'No team left standing') : undefined,
++      stats: neutral ? [] : [{ label: 'Points', value: pts, prefix: '+' }, { label: 'Kills', value: g.kills }],
++      logoHtml: SF_LOGO,
++      actions: [{ id: 'menu', label: 'Main menu', primary: win !== false }].concat(canRestart ? [{ id: 'restart', label: 'Restart', primary: win === false }] : []),
++      onSelect: id => id === 'restart' ? restart() : location.reload(),
++    });
+   }
+ 
+ }

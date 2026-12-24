@@ -1,0 +1,7 @@
+avian errs [{'t': 36742, 'kind': 'warm', 'msg': 'staged warm-up still running after 6 s; drawing anyway'}] console []
+WAIT fail Shapeshifter Page.wait_for_function: Timeout 90000ms exceeded.
+reptilian errs [] console []
+WAIT fail Shapeshifter Page.wait_for_function: Timeout 90000ms exceeded.
+nordic errs [] console []
+WAIT fail Shapeshifter Page.wait_for_function: Timeout 90000ms exceeded.
+mantis errs [] console []
