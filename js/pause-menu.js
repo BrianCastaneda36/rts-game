@@ -312,9 +312,10 @@
       st.appendChild(el('p', 'sf-end-eyebrow', o.eyebrow != null ? o.eyebrow : EYEBROW[res]));
       var h = el('h1', 'sf-end-title', title); h.id = 'sfEndTitle'; h.setAttribute('data-text', title); st.appendChild(h);
       var rule = el('div', 'sf-end-rule'); rule.appendChild(el('i')); st.appendChild(rule);
+      if (o.badge) st.appendChild(el('div', 'sf-end-badge', o.badge));
       if (o.sub) st.appendChild(el('p', 'sf-end-sub', o.sub));
       var vals = [];
-      if (o.stats && o.stats.length) { var ul = el('ul', 'sf-end-stats');
+      if (o.stats && o.stats.length) { var ul = el('ul', 'sf-end-stats'); ul.setAttribute('data-count', String(o.stats.length));
         o.stats.forEach(function (s, i) { var li = el('li'); li.style.setProperty('--i', i); li.appendChild(el('span', 'sf-end-k', s.label)); var v = el('b', 'sf-end-v'); li.appendChild(v); ul.appendChild(li); vals.push([v, s, i]); }); st.appendChild(ul); }
       var acts = o.actions || [{ id: 'menu', label: 'Main menu', primary: true }, { id: 'restart', label: 'Restart' }], bar = el('div', 'sf-end-actions'), btns = [];
       acts.forEach(function (a, i) { var b = el('button', 'sf-btn' + (a.primary ? ' sf-btn--primary' : '') + (a.danger ? ' sf-btn--danger' : ''), a.label); b.type = 'button'; b.setAttribute('data-sf-action', a.id); b.style.setProperty('--i', i); upgradeButton(b, a.id);

@@ -150,7 +150,7 @@ export class Menu {
       const n = i + 1, done = d.available ? n < d.day : n <= d.day, cur = d.available && n === d.day;
       return `<div class="day ${done ? 'done' : ''} ${cur ? 'cur' : ''}"><small>Day ${n}</small><b>★${r}</b>${done ? '✓' : ''}</div>`;
     }).join('');
-    this.modal(`<h2>🎁 Daily login reward</h2>
+    this.modal(`<h2><svg class="sf-daily-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="6" width="12" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M1.5 4h13v2.4h-13z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4v10M8 4C6.5 1.2 3.6 1.6 4.2 3.2 4.6 4.2 6.6 4.2 8 4zm0 0c1.5-2.8 4.4-2.4 3.8-.8C11.4 4.2 9.4 4.2 8 4z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>Daily login reward</h2>
       <p>${d.available ? (d.broken ? 'Your streak was reset - welcome back!' : `Day ${d.day} of your streak!`) : 'Already claimed today. Come back tomorrow!'}</p>
       <div class="days">${days}</div>
       <p class="small">Streak: <b>${d.streak}</b> day${d.streak === 1 ? '' : 's'} · rewards escalate for 7 days, then repeat with +100 bonus per week.</p>

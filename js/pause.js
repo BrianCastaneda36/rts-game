@@ -4,6 +4,7 @@ import { audio } from './audio.js';
 export const OPTS_KEY = 'starfall-options-v1'; // new key (the existing irondom-audio key is left as is)
 const $ = id => document.getElementById(id);
 export function initPause(game) {
+  try { const o = JSON.parse(localStorage.getItem(OPTS_KEY) || '{}'); if (typeof o.showDmg === 'boolean') { game.showDmg = o.showDmg; const d = $('dmgToggle'); if (d) d.textContent = o.showDmg ? 'on' : 'off'; } } catch (e) {} // v44: restore Damage Numbers
   const root = $('sfPause'); if (!root) return null;
   const syncTitle = v => {
     const t = $('sfPauseTitle'), n = $('sfPauseNote');
@@ -82,6 +83,7 @@ export function initPause(game) {
   if (dGrp) dGrp.onclick = e => {
     const b = e.target.closest('.sf-seg-btn'); if (!b) return;
     game.showDmg = b.dataset.dmg === '1';
+    try { const o = JSON.parse(localStorage.getItem(OPTS_KEY) || '{}'); o.showDmg = game.showDmg; localStorage.setItem(OPTS_KEY, JSON.stringify(o)); } catch (err) {} // v44: remember the Damage Numbers choice
     const el = $('dmgToggle'); if (el) el.textContent = game.showDmg ? 'on' : 'off';
     syncOptsUI();
   };

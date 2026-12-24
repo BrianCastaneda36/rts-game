@@ -1,0 +1,194 @@
+/* ==========================================================================
+   css/starfall_aaa_ui.css — STARFALL v44 AAA UI Loop 2 polish layer (loaded last).
+   Adapted from Game Designer Bot's Pass 4 css/starfall_aaa_ui.css (faction tokens, race surface
+   textures, luminous top beam, corner brackets, selection telemetry) and resolved against v43's
+   css/hud.css / css/menu.css / css/starfall_overlay.css: it ADDS surface + edge treatment on top of the
+   existing 9-slice kit frames (no layout, size or position changes), so v43's geometry is kept.
+   ========================================================================== */
+
+/* ---------- 1. faction design tokens ---------- */
+:root, body[data-race="BlueAvian"] {
+  --aaa-acc: #38c0ff; --aaa-acc-hi: #94e3ff; --aaa-glow: rgba(56, 192, 255, .34);
+  --aaa-tex: repeating-linear-gradient(0deg, rgba(56, 192, 255, .035) 0 1px, transparent 1px 4px);
+  --aaa-beam: linear-gradient(90deg, transparent 0%, #38c0ff 18%, #94e3ff 50%, #38c0ff 82%, transparent 100%);
+}
+body[data-race="Reptilian"] {
+  --aaa-acc: #c6ff00; --aaa-acc-hi: #e4ff7a; --aaa-glow: rgba(198, 255, 0, .30);
+  --aaa-tex: radial-gradient(rgba(198, 255, 0, .07) 1px, transparent 1.4px) 0 0 / 7px 7px;
+  --aaa-beam: linear-gradient(90deg, transparent 0%, #c6ff00 18%, #e4ff7a 50%, #c6ff00 82%, transparent 100%);
+}
+body[data-race="Nordic"] {
+  --aaa-acc: #e8e2d8; --aaa-acc-hi: #fffaf0; --aaa-glow: rgba(232, 226, 216, .26);
+  --aaa-tex: repeating-linear-gradient(115deg, rgba(255, 255, 255, .028) 0 2px, transparent 2px 9px);
+  --aaa-beam: linear-gradient(90deg, transparent 0%, #cfd6dc 18%, #fffaf0 50%, #cfd6dc 82%, transparent 100%);
+}
+body[data-race="Mantis"] {
+  --aaa-acc: #ff8a2a; --aaa-acc-hi: #ffc890; --aaa-glow: rgba(255, 138, 42, .32);
+  --aaa-tex: repeating-linear-gradient(60deg, rgba(255, 138, 42, .05) 0 1px, transparent 1px 6px), repeating-linear-gradient(-60deg, rgba(255, 138, 42, .05) 0 1px, transparent 1px 6px);
+  --aaa-beam: linear-gradient(90deg, transparent 0%, #ff8a2a 18%, #ffc890 50%, #ff8a2a 82%, transparent 100%);
+}
+
+/* ---------- 2. HUD console surfaces: faction texture + race-accented depth (keeps the kit 9-slice frames) ---------- */
+#hud .kp { background-image: var(--aaa-tex); }
+#hud .kp { box-shadow: 0 10px 30px rgba(0, 0, 0, .42), 0 0 18px color-mix(in srgb, var(--aaa-glow) 55%, transparent); }
+
+/* luminous top beam + bottom-right corner bracket, drawn on child-free overlays via outline? -> use background layers instead of pseudo-elements
+   (the kit frames own .kp::before / ::after), so the beam is painted as a background layer of the panel itself. */
+#hud .kp {
+  background-image: var(--aaa-beam), var(--aaa-tex);
+  background-repeat: no-repeat, repeat;
+  background-size: calc(100% - 28px) 2px, auto;
+  background-position: center 5px, 0 0;
+}
+
+/* ---------- 3. command card: beveled metallic build tiles ---------- */
+#sidebar .pbtn {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .07) 0, rgba(255, 255, 255, 0) 38%, rgba(0, 0, 0, .35) 100%),
+    linear-gradient(180deg, #101a26 0%, #070c13 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10), inset 0 -1px 0 rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(0, 0, 0, .6);
+}
+#sidebar .pbtn:not(.dis):hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 1px color-mix(in srgb, var(--aaa-acc) 55%, transparent), 0 0 12px var(--aaa-glow); }
+#sidebar .pbtn .cost {
+  border: 1px solid color-mix(in srgb, var(--warn) 38%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 1px 3px rgba(0, 0, 0, .6);
+  font-weight: 800;
+}
+#sidebar .hdr { text-shadow: 0 0 8px var(--aaa-glow); }
+
+/* build-queue badge: metallic chip with race rim */
+#sidebar .pbtn .q:not(:empty) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--aaa-acc) 30%, #0b1420), #070d15);
+  border: 1px solid var(--aaa-acc);
+  border-radius: 2px;
+  padding: 1px 5px;
+  color: #fff;
+  box-shadow: 0 0 8px var(--aaa-glow);
+}
+
+/* ---------- 4. selection dossier: segmented HP telemetry + portrait bevel ---------- */
+#selPanel .pf { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aaa-acc) 55%, transparent), inset 0 0 14px rgba(0, 0, 0, .7), 0 0 10px color-mix(in srgb, var(--aaa-glow) 60%, transparent); }
+#selPanel .hpbar { position: relative; overflow: hidden; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .8), 0 0 0 1px rgba(255, 255, 255, .08); }
+#selPanel .hpbar::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1.5px), rgba(4, 8, 14, .85) calc(10% - 1.5px) 10%);
+}
+#selPanel .hpbar i { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+#selPanel .stats span { background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(0, 0, 0, .25)); border-color: color-mix(in srgb, var(--aaa-acc) 26%, rgba(255, 255, 255, .08)); }
+#selPanel h2 { text-shadow: 0 0 10px var(--aaa-glow); }
+
+/* ---------- 5. minimap: beveled screen ---------- */
+#minimap { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .85), 0 0 0 1px color-mix(in srgb, var(--aaa-acc) 45%, transparent), 0 0 14px rgba(0, 0, 0, .6); }
+
+/* ---------- 6. top bar telemetry: tabular numerals, credits glow ---------- */
+#res b, #ageBox b, #crest b { font-variant-numeric: tabular-nums; }
+#res .cr b { text-shadow: 0 0 8px rgba(255, 214, 90, .35); }
+
+/* ---------- 7. main menu: keep icon + label on one line in every sub button (UPGRADES incl.) ---------- */
+#menu .sf-sub-btn, #menu .sf-settings-btn, #menu .sf-hero-cta, #menu .menu-row.join .big {
+  white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+#menu .sf-sub-btn .sf-ico, #menu .sf-hero-cta .sf-ico { flex: none; width: 14px; height: 14px; }
+#menu .sf-sub-btn > span { white-space: nowrap; }
+#menu .menu-card {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .7), 0 0 26px color-mix(in srgb, var(--accent, #2fb8ff) 14%, transparent), inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+
+/* ---------- 8. settings / multiplayer modals: metallic beveled card ---------- */
+.sf-menu-modal-card {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .05) 0, rgba(255, 255, 255, 0) 60px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .014) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, rgba(14, 24, 38, .98), rgba(6, 11, 19, .99));
+  border-color: color-mix(in srgb, var(--accent, #2fb8ff) 60%, rgba(255, 255, 255, .16));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .82), 0 0 28px color-mix(in srgb, var(--accent, #2fb8ff) 18%, transparent), inset 0 1px 0 rgba(255, 255, 255, .10);
+}
+.sf-menu-modal-hdr { position: relative; }
+.sf-menu-modal-hdr::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 64px; height: 2px; background: linear-gradient(90deg, var(--accent, #2fb8ff), transparent); box-shadow: 0 0 8px var(--accent, #2fb8ff); }
+.sf-menu-modal .menu-vol { padding: 10px 12px 8px; background: rgba(4, 9, 16, .55); border: 1px solid rgba(255, 255, 255, .08); }
+.sf-menu-modal .menu-vol label { grid-template-columns: 78px 1fr 44px; }
+.sf-menu-modal .menu-vol input[type=range] { accent-color: var(--accent, #2fb8ff); width: 100%; }
+.sf-menu-modal .sf-vol-val { font: 700 13px/1 Rajdhani, sans-serif; color: #e9f2f8; text-align: right; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.sf-menu-modal .sf-field input { box-shadow: inset 0 1px 3px rgba(0, 0, 0, .6); }
+.sf-menu-modal .sf-field input:focus { outline: none; border-color: var(--accent, #2fb8ff); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #2fb8ff) 30%, transparent); }
+
+/* =====================================================================================================================
+   v44 — step39 QA fixes: #selPanel command contrast, build-tile label plates, Options toggles legibility, Daily reward icon
+   ===================================================================================================================== */
+/* P2: selection-dossier commands — enabled buttons read bright and clearly clickable */
+#selPanel .sel-cmd-btn {
+  background: linear-gradient(180deg, rgba(30, 48, 70, .96), rgba(14, 24, 38, .96));
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, rgba(255, 255, 255, .2));
+  color: #f2f8fd;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10), 0 1px 3px rgba(0, 0, 0, .55);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
+}
+#selPanel .sel-cmd-btn .cmd-k { background: color-mix(in srgb, var(--accent) 22%, rgba(255, 255, 255, .06)); color: #fff; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+#selPanel .sel-cmd-btn:hover:not(:disabled) { background: linear-gradient(180deg, rgba(44, 70, 100, .98), rgba(22, 38, 58, .98)); border-color: var(--accent); color: #fff; }
+#selPanel .sel-cmd-btn.is-active { background: var(--accent); color: #05101a; border-color: var(--accent); text-shadow: none; }
+#selPanel .sel-cmd-btn.is-active .cmd-k { background: rgba(0, 0, 0, .22); color: #05101a; border-color: transparent; }
+#selPanel .sel-cmd-danger { border-color: rgba(255, 96, 110, .8); color: #ffe3e6; background: linear-gradient(180deg, rgba(78, 22, 30, .96), rgba(44, 12, 18, .96)); }
+#selPanel .sel-cmd-danger:hover:not(:disabled) { background: rgba(120, 24, 34, .96); border-color: #ff4d5e; color: #fff; }
+#selPanel .sel-cmd-btn .cmd-val { color: #ffd75a; font-weight: 800; }
+/* disabled (e.g. Repair at full HP): flat, no glow, muted-but-legible text, dashed rim so it reads "unavailable" not "faint" */
+#selPanel .sel-cmd-btn:disabled {
+  opacity: 1; cursor: default;
+  background: rgba(10, 15, 22, .85);
+  border: 1px dashed rgba(170, 190, 210, .38);
+  color: #a9bccf;
+  box-shadow: none; text-shadow: none;
+}
+#selPanel .sel-cmd-btn:disabled .cmd-val { color: #9fb3c6; }
+#selPanel .sel-cmd-note { color: #b4c8da; }
+
+/* P2: build-tile names sit on their own solid plate at the bottom; the art is inset above it so letters never cross the icon */
+#sidebar .pbtn img, #sidebar .pbtn canvas.sf-pt {
+  bottom: auto;
+  height: calc(100% - 9 * var(--u) - 17px);
+  object-fit: cover; object-position: center 35%;
+}
+#sidebar .pbtn .name {
+  left: 4px; right: 4px; bottom: 4px;
+  padding: 1px 2px 2px;
+  background: rgba(3, 6, 10, .94);
+  border-top: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 2px;
+  color: #f2f7fc;
+  text-shadow: 0 1px 2px #000;
+  line-height: 1.05;
+}
+#sidebar .pbtn.dis .name { color: #c3d3e2; }
+body[data-race=Mantis] #sidebar .pbtn .name, body[data-race=Mantis] #sidebar .pbtn .name.long { left: 4px; right: 4px; bottom: 4px; padding: 1px 2px 2px; background: rgba(3, 6, 10, .95); }
+
+/* P3: Options Graphics / Damage Numbers — larger, crisper segments and labels */
+#sfPauseOpts .sf-opt-grid { padding: 12px 16px; gap: 10px; }
+#sfPauseOpts .sf-opt-lbl { font-size: max(14px, calc(15 * var(--sf-u))); font-weight: 800; letter-spacing: .12em; color: #eef5fb; }
+#sfPauseOpts .sf-seg { gap: 6px; }
+#sfPauseOpts .sf-seg-btn {
+  font-size: max(14px, calc(14 * var(--sf-u))); font-weight: 800; letter-spacing: .08em;
+  min-height: max(34px, calc(32 * var(--sf-u))); min-width: max(58px, calc(54 * var(--sf-u)));
+  padding: 6px 14px;
+  color: #d6e5f2; border-color: rgba(170, 205, 240, .38);
+  background: linear-gradient(180deg, rgba(22, 34, 50, .95), rgba(10, 17, 26, .95));
+}
+#sfPauseOpts .sf-seg-btn.is-active { color: #06101a; font-weight: 800; }
+
+/* P3: Daily login reward heading — inline monochrome gift SVG instead of the OS emoji */
+#modal h2 .sf-daily-ico { width: 1.05em; height: 1.05em; vertical-align: -.16em; margin-right: .4em; color: var(--accent, #9dff3c); }
+
+/* v44b — Options segmented controls: fit all 3/2 segments (fixed 176px grid clipped HIGH at 1080p) and make the active segment bright */
+#sfPauseOpts .sf-opt-row { gap: 12px; }
+#sfPauseOpts .sf-seg, #sfPauseOpts .sf-seg.sf-seg-2 { width: auto; flex: none; grid-auto-columns: minmax(max(64px, calc(60 * var(--sf-u))), auto); }
+#sfPauseOpts .sf-seg { grid-template-columns: repeat(3, minmax(max(64px, calc(60 * var(--sf-u))), auto)); }
+#sfPauseOpts .sf-seg.sf-seg-2 { grid-template-columns: repeat(2, minmax(max(64px, calc(60 * var(--sf-u))), auto)); }
+#sfPauseOpts .sf-seg-btn { white-space: nowrap; overflow: visible; }
+#sfPauseOpts .sf-seg-btn.is-active {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sf-acc, #b6ff3c) 100%, #fff 12%), var(--sf-acc, #b6ff3c));
+  color: #07120a !important; border-color: var(--sf-acc, #b6ff3c);
+}
+
+/* v44b — build-tile label plate tall enough for two-line names; art ends above the plate */
+#sidebar .pbtn img, #sidebar .pbtn canvas.sf-pt { height: calc(100% - 9 * var(--u) - 30px); }
+#sidebar .pbtn .name { min-height: 26px; display: flex; align-items: center; justify-content: center; }

@@ -58,3 +58,75 @@
   .hm-ring{animation:none}
   .hm-sheen{display:none}
 }
+
+
+/* =====================================================================================================================
+   v44 — Motion Designer Loop 2 HUD motion & juice (from /workspace/motion/hud/aaa_loop/aaa_ui_v42_after_gd.patch),
+   resolved against v43: toast rules dropped (css/starfall_overlay.css owns the toast skin), radar sweep dropped (it would
+   replace the minimap's 9-slice ::after frame). Strictly additive, transform/opacity only.
+   ===================================================================================================================== */
+@keyframes hm-menu-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes hm-cta-sweep{0%,72%{transform:translateX(-140%) skewX(-18deg);opacity:0}82%{opacity:.65}100%{transform:translateX(260%) skewX(-18deg);opacity:0}}
+#menu:not(.hidden) .menu-card{animation:hm-menu-in 380ms var(--ease-out) both}
+#menu button.big{position:relative;overflow:hidden;transition:transform var(--t-micro) var(--ease-out),filter var(--t-micro) var(--ease-out),box-shadow var(--t-micro) var(--ease-out)}
+#menu button.big:hover{transform:translateY(-1px);filter:brightness(1.1)}
+#menu button.big:active{transform:translateY(0) scale(.975);transition-duration:75ms}
+#btnSP::after{
+  content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:36%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.32) 50%,transparent);
+  animation:hm-cta-sweep 5.2s var(--ease-out) 1.4s infinite;
+}
+
+/* low-power telemetry pulse */
+@keyframes hm-lowpow-pulse{
+  0%,100%{color:#ffcf3f;text-shadow:0 0 8px rgba(255,190,40,.65);filter:brightness(1)}
+  50%{color:#ff5a67;text-shadow:0 0 14px rgba(255,77,94,.9);filter:brightness(1.16)}
+}
+#hud[data-low-power="true"] #res .pw b{animation:hm-lowpow-pulse 1.15s ease-in-out infinite}
+
+/* build card hover sweep + tactile press */
+.pbtn.hm-btn{overflow:hidden}
+.pbtn.hm-btn::after{
+  content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:42%;pointer-events:none;opacity:0;z-index:3;
+  background:linear-gradient(105deg,transparent,rgba(255,255,255,.22) 50%,transparent);
+  transform:translateX(-140%);transition:transform 360ms var(--ease-out),opacity 180ms var(--ease-out);
+}
+.pbtn.hm-btn:not(.dis):not(:disabled):hover::after{transform:translateX(280%);opacity:1}
+.pbtn.hm-btn:not(.dis):active{transform:translateY(0) scale(.965);transition-duration:70ms}
+
+/* build-queue shimmer: a race-accented light travels along the progress bar of an item being built */
+@keyframes hm-queue-shimmer{from{background-position:-60px 0}to{background-position:120px 0}}
+#sidebar .pbtn.building .prog{
+  background-image:linear-gradient(90deg,var(--acc) 0%,#fff 50%,var(--acc) 100%);
+  background-size:60px 100%;background-repeat:no-repeat;background-color:color-mix(in srgb,var(--acc) 45%,transparent);
+  animation:hm-queue-shimmer 1.3s linear infinite;box-shadow:0 0 6px var(--acc);
+}
+@keyframes hm-queue-badge{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35)}}
+#sidebar .pbtn .q:not(:empty){animation:hm-queue-badge 1.6s ease-in-out infinite}
+
+/* selection card slide-up spring on selection change */
+@keyframes hm-sel-in{from{transform:translateY(14px) scale(.985)}to{transform:none}} /* v44: no opacity fade, see js/hud-motion.js */
+#selPanel.hm-sel-in{animation:hm-sel-in 320ms var(--ease-snap) both}
+
+/* panel / modal entrances (pause, options, settings, multiplayer) */
+@keyframes hm-modal-in{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+.sf-menu-modal:not([hidden]) .sf-menu-modal-card{animation:hm-modal-in 300ms var(--ease-snap) both}
+
+/* tactile press for HUD utility + selection command buttons */
+.hud-util-btn,.sel-cmd-btn,.sf-seg-btn{transition:transform var(--t-micro) var(--ease-out),filter var(--t-micro) var(--ease-out),border-color var(--t-micro) var(--ease-out),background var(--t-micro) var(--ease-out),color var(--t-micro) var(--ease-out)}
+.hud-util-btn:hover,.sel-cmd-btn:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.1)}
+.hud-util-btn:active,.sel-cmd-btn:active:not(:disabled),.sf-seg-btn:active{transform:translateY(0) scale(.95);transition-duration:70ms}
+
+.hm-delta{
+  z-index:260;font:800 15px/1 var(--font-hud);letter-spacing:.06em;
+  text-shadow:0 2px 8px rgba(0,0,0,.85),0 0 10px color-mix(in srgb,var(--acc) 55%,transparent);
+}
+.hm-delta.is-neg{text-shadow:0 2px 8px rgba(0,0,0,.85),0 0 10px rgba(255,77,94,.6)}
+
+/* floating combat damage numbers (canvas, drawn by game.drawDamageNumbers) — pop-in scale */
+
+@media (prefers-reduced-motion: reduce){
+  #menu:not(.hidden) .menu-card,#btnSP::after,#hud[data-low-power="true"] #res .pw b,#sidebar .pbtn.building .prog,#sidebar .pbtn .q:not(:empty),#selPanel.hm-sel-in,.sf-menu-modal:not([hidden]) .sf-menu-modal-card{animation:none!important}
+  #menu button.big:hover,#menu button.big:active,.hud-util-btn:hover,.hud-util-btn:active,.sel-cmd-btn:hover,.sel-cmd-btn:active{transform:none!important}
+  .pbtn.hm-btn::after{display:none}
+}

@@ -36,9 +36,13 @@
   /** Command card on selection change: card slides up 12px + fades (t-base), buttons stagger 40ms (diagonal wave for grids). */
   function slideUpCommandCard(el, {buttons = '.hm-btn', cols = 5} = {}){
     const btns = [...el.querySelectorAll(buttons)];
-    if (reduced()){ btns.forEach(b=>fadeOnly(b,0,1,D.fast())); return fadeOnly(el,0,1,D.fast()); }
+    // v44: #selPanel never fades from opacity 0. Its entrance animations can sit pending (currentTime 0) while the
+    // renderer is busy, which left the panel invisible (1080p Rifleman / Power Plant selections). Slide only.
+    const noFade = el && el.id === 'selPanel';
+    if (reduced()){ btns.forEach(b=>fadeOnly(b,0,1,D.fast())); return noFade ? null : fadeOnly(el,0,1,D.fast()); }
     btns.forEach((b, i) => b.animate([{opacity:0, transform:'translateY(10px) scale(.92)'},{opacity:1, transform:'none'}],
       {duration:D.base(), delay:20 + stagger(Math.floor(i/cols) + i%cols), easing:E.out(), fill:'backwards'}));
+    if (noFade) return el.animate([{transform:'translateY(12px)'},{transform:'none'}], {duration:D.base(), easing:E.out(), fill:'backwards'});
     return el.animate([{opacity:0, transform:'translateY(12px)'},{opacity:1, transform:'none'}], {duration:D.base(), easing:E.out(), fill:'backwards'});
   }
 
@@ -138,4 +142,53 @@
   }
 
   global.HudMotion = { hudBoot, slideUpCommandCard, countUp, denyShake, pingMinimap, alert, selectRing, ghostDrain, rimPulse, cooldown, ageBanner, swapPortrait, decode, reduced };
+  /* v44 (Motion Designer Loop 2): credit delta floaters under the credits readout + selection-card entrance */
+  function initLiveHudHooks(){
+    let lastCr = null, lastDeltaAt = 0;
+    const crEl = document.getElementById('credits');
+    if (crEl) {
+      const readCr = () => parseInt((crEl.textContent || '').replace(/[^0-9-]/g, ''), 10);
+      lastCr = readCr();
+      new MutationObserver(() => {
+        if (!document.body.classList.contains('ingame')) { lastCr = readCr(); return; }
+        const cur = readCr(), now = performance.now();
+        if (Number.isFinite(cur) && Number.isFinite(lastCr) && Math.abs(cur - lastCr) >= 25 && now - lastDeltaAt > 420) {
+          const diff = cur - lastCr;
+          lastDeltaAt = now;
+          const d = document.createElement('span');
+          d.className = 'hm-delta' + (diff < 0 ? ' is-neg' : '');
+          d.textContent = (diff > 0 ? '+' : '\u2212') + '$' + fmt(Math.abs(diff));
+          const r = crEl.getBoundingClientRect();
+          if (r.width > 0) {
+            Object.assign(d.style, { position: 'fixed', left: Math.round(r.left) + 'px', top: Math.round(r.bottom + 6) + 'px', pointerEvents: 'none' });
+            document.body.appendChild(d);
+            const a = reduced() ? fadeOnly(d, 1, 0, 500) : d.animate([{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(14px)' }], { duration: 680, easing: E.out(), fill: 'forwards' });
+            a.finished.then(() => d.remove(), () => d.remove());
+          }
+        }
+        lastCr = cur;
+      }).observe(crEl, { childList: true, characterData: true, subtree: true });
+    }
+    window.addEventListener('sf:selection-changed', ev => {
+      const sp = document.getElementById('selPanel');
+      if (!sp || !(ev.detail && ev.detail.count)) return;
+      sp.classList.remove('hm-sel-in'); void sp.offsetWidth; sp.classList.add('hm-sel-in');
+    });
+    /* Settings modal: live % read-outs beside the audio sliders */
+    const modal = document.getElementById('sfSettingsModal');
+    if (modal) {
+      modal.querySelectorAll('.menu-vol input[type=range]').forEach(inp => {
+        if (inp.nextElementSibling && inp.nextElementSibling.classList.contains('sf-vol-val')) return;
+        const v = document.createElement('span'); v.className = 'sf-vol-val'; v.setAttribute('aria-hidden', 'true');
+        const sync = () => { v.textContent = Math.round(Number(inp.value) || 0) + '%'; };
+        inp.insertAdjacentElement('afterend', v); sync();
+        inp.addEventListener('input', sync);
+      });
+      const open = document.getElementById('btnSettingsOpen');
+      if (open) open.addEventListener('click', () => setTimeout(() => modal.querySelectorAll('.menu-vol input[type=range]').forEach(inp => { inp.dispatchEvent(new Event('input', { bubbles: false })); }), 0));
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initLiveHudHooks, { once: true });
+  else initLiveHudHooks();
+
 })(window);
