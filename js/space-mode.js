@@ -6,50 +6,154 @@ import { RACES } from './races.js';
 
 const TEAM_COLORS = [0x38d9ff, 0xff5a45, 0x52e06b, 0xffc845];
 
+const SPACE_GLB_CACHE = {};
+let _spaceGltfPromise = null;
+function loadSpaceGLB(path) {
+  if (SPACE_GLB_CACHE[path]) return SPACE_GLB_CACHE[path];
+  if (!_spaceGltfPromise) {
+    _spaceGltfPromise = import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader()).catch(() => null);
+  }
+  SPACE_GLB_CACHE[path] = _spaceGltfPromise.then(loader => loader ? loader.loadAsync(path).then(g => g.scene).catch(() => null) : null);
+  return SPACE_GLB_CACHE[path];
+}
+
+function tintFactionGlow(root, hexColor) {
+  root.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    if (o.material.name === 'faction_glow') {
+      o.material = o.material.clone();
+      o.material.color.setHex(hexColor);
+      if (o.material.emissive) {
+        o.material.emissive.setHex(hexColor);
+        o.material.emissiveIntensity = 1.8;
+      }
+    }
+  });
+}
+
+let _starSpriteTex = null;
+function makeStarSpriteTexture() {
+  if (_starSpriteTex) return _starSpriteTex;
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 30);
+  g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  g.addColorStop(0.28, 'rgba(235,246,255,0.88)');
+  g.addColorStop(0.62, 'rgba(160,210,255,0.28)');
+  g.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+  _starSpriteTex = new THREE.CanvasTexture(cv);
+  _starSpriteTex.colorSpace = THREE.SRGBColorSpace;
+  return _starSpriteTex;
+}
+
 function makeSpaceBackdropTexture() {
   const cv = document.createElement('canvas');
-  cv.width = 1024; cv.height = 512;
+  cv.width = 2048; cv.height = 1024;
   const ctx = cv.getContext('2d');
-  // Deep void gradient
-  const bg = ctx.createLinearGradient(0, 0, 0, 512);
-  bg.addColorStop(0, '#030611');
-  bg.addColorStop(0.45, '#071126');
-  bg.addColorStop(0.6, '#0b1429');
-  bg.addColorStop(1, '#02040a');
+  const bg = ctx.createLinearGradient(0, 0, 0, 1024);
+  bg.addColorStop(0, '#020510');
+  bg.addColorStop(0.38, '#08142c');
+  bg.addColorStop(0.54, '#101835');
+  bg.addColorStop(0.72, '#070e22');
+  bg.addColorStop(1, '#020309');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1024, 512);
+  ctx.fillRect(0, 0, 2048, 1024);
 
-  // Soft nebula clouds (cyan, violet, amber rim)
   const clouds = [
-    [260, 210, 230, 'rgba(34, 140, 220, 0.24)'],
-    [710, 190, 260, 'rgba(130, 58, 210, 0.22)'],
-    [520, 280, 290, 'rgba(20, 180, 190, 0.14)'],
-    [820, 310, 190, 'rgba(235, 118, 52, 0.16)'],
-    [180, 310, 180, 'rgba(70, 95, 230, 0.16)'],
+    [460, 400, 480, 'rgba(28, 165, 240, 0.34)'],
+    [1380, 360, 520, 'rgba(155, 62, 235, 0.32)'],
+    [980, 540, 580, 'rgba(24, 210, 215, 0.22)'],
+    [1640, 600, 420, 'rgba(255, 132, 62, 0.26)'],
+    [320, 620, 390, 'rgba(85, 110, 250, 0.25)'],
+    [1120, 420, 340, 'rgba(235, 72, 168, 0.22)'],
+    [760, 480, 280, 'rgba(255, 210, 120, 0.14)'],
   ];
   for (const [x, y, r, col] of clouds) {
-    const g = ctx.createRadialGradient(x, y, r * 0.08, x, y, r);
+    const g = ctx.createRadialGradient(x, y, r * 0.05, x, y, r);
     g.addColorStop(0, col);
+    g.addColorStop(0.55, col.replace(/0\.\d+\)/, '0.08)'));
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  // Crisp starfield dots
   let seed = 13379;
   const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  for (let i = 0; i < 1400; i++) {
-    const x = rand() * 1024, y = rand() * 512;
-    const sz = rand() < 0.85 ? 1 : (rand() < 0.9 ? 1.8 : 2.6);
+  for (let i = 0; i < 3200; i++) {
+    const x = rand() * 2048, y = rand() * 1024;
+    const r0 = rand();
+    const sz = r0 < 0.80 ? 1.2 : (r0 < 0.94 ? 2.2 : 3.4);
     const tint = rand();
-    ctx.fillStyle = tint < 0.65 ? '#e8f3ff' : tint < 0.82 ? '#9cd8ff' : tint < 0.94 ? '#ffdca8' : '#ffb8d4';
+    ctx.fillStyle = tint < 0.58 ? '#eef6ff' : tint < 0.78 ? '#8fd4ff' : tint < 0.91 ? '#ffe0aa' : '#ffaad0';
     ctx.globalAlpha = 0.35 + rand() * 0.65;
     ctx.fillRect(x, y, sz, sz);
+    if (r0 > 0.985) {
+      const fg = ctx.createRadialGradient(x + 1.5, y + 1.5, 0.5, x + 1.5, y + 1.5, 11);
+      fg.addColorStop(0, 'rgba(255,255,255,0.85)');
+      fg.addColorStop(1, 'rgba(140,210,255,0)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(x - 10, y - 10, 23, 23);
+    }
   }
   ctx.globalAlpha = 1;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.mapping = THREE.EquirectangularReflectionMapping;
+  return tex;
+}
+
+function makeGasGiantTexture() {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
+  const ctx = cv.getContext('2d');
+  const bands = [
+    [0.00, '#13274a'], [0.14, '#1f457a'], [0.26, '#3973a8'], [0.36, '#84b7db'],
+    [0.45, '#2b598c'], [0.54, '#c2d8e8'], [0.64, '#4277ab'], [0.76, '#1f4370'],
+    [0.88, '#2f5f94'], [1.00, '#10213d'],
+  ];
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  for (const [stop, col] of bands) g.addColorStop(stop, col);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 256);
+  ctx.fillStyle = 'rgba(235, 245, 255, 0.16)';
+  for (let i = 0; i < 24; i++) ctx.fillRect(0, (i * 11) % 256, 512, 2 + (i % 3));
+  const st = ctx.createRadialGradient(290, 148, 4, 290, 148, 34);
+  st.addColorStop(0, 'rgba(255, 214, 165, 0.72)');
+  st.addColorStop(0.55, 'rgba(218, 134, 88, 0.35)');
+  st.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = st; ctx.beginPath(); ctx.ellipse(290, 148, 38, 18, 0, 0, Math.PI * 2); ctx.fill();
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeAtmosphereHaloTexture() {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 74, 128, 128, 126);
+  g.addColorStop(0.00, 'rgba(80, 195, 255, 0.0)');
+  g.addColorStop(0.42, 'rgba(110, 215, 255, 0.65)');
+  g.addColorStop(0.68, 'rgba(72, 168, 255, 0.34)');
+  g.addColorStop(1.00, 'rgba(30, 95, 210, 0.0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeRingTexture() {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+  const ctx = cv.getContext('2d');
+  const cx = 256, cy = 256;
+  // Concentric Cassini rings matching RingGeometry's planar [0..1] UVs (inner r ~ 0.647, outer r = 1.0)
+  for (let r = 162; r < 254; r++) {
+    const t = (r - 162) / (254 - 162);
+    const gap = (t > 0.52 && t < 0.59) || (t > 0.82 && t < 0.855);
+    const band = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 36)) * Math.sin(t * Math.PI);
+    const a = gap ? 0.03 : band * 0.72;
+    const R = Math.round(170 + t * 65), G = Math.round(205 + t * 25), B = 246;
+    ctx.strokeStyle = 'rgba(' + R + ',' + G + ',' + B + ',' + a.toFixed(3) + ')';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -102,11 +206,27 @@ function makeShipMesh(kind, team, raceKey) {
     gun.position.set(s * (isCorvette ? 1.05 : 0.78), -0.08, 0.65);
     g.add(gun);
 
-    // Thruster nozzle + glow
+    // Thruster nozzle + dual-layer additive plasma exhaust plume
     const thr = new THREE.Mesh(new THREE.CylinderGeometry(isCorvette ? 0.24 : 0.15, isCorvette ? 0.2 : 0.12, 0.55, 8), glowMat);
     thr.rotation.x = Math.PI / 2;
     thr.position.set(s * (isCorvette ? 0.42 : 0.28), 0, isCorvette ? -1.65 : -1.25);
     g.add(thr);
+    const plumeOuter = new THREE.Mesh(
+      new THREE.ConeGeometry(isCorvette ? 0.28 : 0.18, isCorvette ? 1.85 : 1.35, 8),
+      new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    plumeOuter.rotation.x = -Math.PI / 2;
+    plumeOuter.position.set(s * (isCorvette ? 0.42 : 0.28), 0, isCorvette ? -2.75 : -2.1);
+    g.add(plumeOuter);
+    const plumeCore = new THREE.Mesh(
+      new THREE.ConeGeometry(isCorvette ? 0.14 : 0.09, isCorvette ? 1.05 : 0.78, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    plumeCore.rotation.x = -Math.PI / 2;
+    plumeCore.position.set(s * (isCorvette ? 0.42 : 0.28), 0, isCorvette ? -2.35 : -1.8);
+    g.add(plumeCore);
+    if (!g.userData.plumes) g.userData.plumes = [];
+    g.userData.plumes.push(plumeOuter, plumeCore);
   }
 
   // Canopy dome
@@ -134,6 +254,18 @@ function makeShipMesh(kind, team, raceKey) {
   g.userData.ring = ring;
   g.userData.muzzle = muzzle;
   g.userData.isSpaceShip = true;
+
+  const glbPath = isCorvette ? 'assets/space/space_corvette.glb' : 'assets/space/space_interceptor.glb';
+  loadSpaceGLB(glbPath).then(src => {
+    if (!src) return;
+    const model = src.clone(true);
+    tintFactionGlow(model, accentHex);
+    const keep = new Set([ring, muzzle, ...(g.userData.plumes || [])]);
+    for (const ch of [...g.children]) { if (!keep.has(ch)) g.remove(ch); }
+    g.add(model);
+    const ma = model.getObjectByName('muzzle_anchor');
+    if (ma) g.userData.muzzle = ma;
+  });
   return g;
 }
 
@@ -173,8 +305,29 @@ function makeOrbitalStationMesh(team, raceKey) {
   ring.visible = false;
   g.add(ring);
 
+  const beacons = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const bMat = new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), bMat);
+    b.position.set(Math.cos(a) * 5.6, 0.75, Math.sin(a) * 5.6);
+    g.add(b);
+    beacons.push(b);
+  }
   g.userData.ring = ring;
   g.userData.habRing = habRing;
+  g.userData.beacons = beacons;
+
+  loadSpaceGLB('assets/space/space_station.glb').then(src => {
+    if (!src) return;
+    const model = src.clone(true);
+    tintFactionGlow(model, accentHex);
+    const keep = new Set([ring, ...beacons]);
+    for (const ch of [...g.children]) { if (!keep.has(ch)) g.remove(ch); }
+    g.add(model);
+    const hr = model.getObjectByName('hab_ring_group');
+    if (hr) { g.userData.habRing = hr; g.userData.habRingAxis = 'y'; }
+  });
   return g;
 }
 
@@ -194,12 +347,24 @@ export class SpaceArena {
 
   build() {
     const g = this.game, sc = g.scene;
-    // Deep-space background & remove daytime ground fog/terrain
+    // Deep-space background (instant procedural fallback + async 2048x1024 seamless WebP nebula)
     sc.background = makeSpaceBackdropTexture();
+    new THREE.TextureLoader().load('assets/env/orbital_nebula_2048.webp', tex => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      sc.background = tex;
+    }, undefined, () => {});
     sc.fog = new THREE.FogExp2(0x040814, 0.0022);
+    if (g.skyDome) g.skyDome.visible = false;
+    if (g.sunHalo) g.sunHalo.visible = false;
     if (g.terrain && g.terrain.mesh) g.terrain.mesh.visible = false;
     if (g.terrain && g.terrain.water) g.terrain.water.visible = false;
     if (g.terrain && g.terrain.props) g.terrain.props.visible = false;
+    if (g.terrain && g.terrain.outer) g.terrain.outer.visible = false;
+    if (g.terrain && g.terrain.v48Props) g.terrain.v48Props.visible = false;
+    if (g.terrain && g.terrain.instanced) for (const im of g.terrain.instanced) im.visible = false;
+    if (g.fog && g.fog.mesh) g.fog.mesh.visible = false;
+    if (g.fog && g.fog.wmesh) g.fog.wmesh.visible = false;
     if (g.pgrid && g.pgrid.mesh) g.pgrid.mesh.visible = false;
 
     // Dramatic orbital lighting
@@ -228,17 +393,32 @@ export class SpaceArena {
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     starGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    this.starPoints = new THREE.Points(starGeo, new THREE.PointsMaterial({ size: 1.45, vertexColors: true, transparent: true, opacity: 0.92 }));
+    this.starPoints = new THREE.Points(starGeo, new THREE.PointsMaterial({
+      size: 1.75, map: makeStarSpriteTexture(), vertexColors: true, transparent: true,
+      alphaTest: 0.03, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.88,
+    }));
     this.group.add(this.starPoints);
 
-    // Distant ringed gas giant planet for epic orbital scale
-    const planetMat = new THREE.MeshStandardMaterial({ color: 0x2a548a, roughness: 0.75, metalness: 0.1, emissive: 0x0b1c36, emissiveIntensity: 0.5 });
-    this.planet = new THREE.Mesh(new THREE.SphereGeometry(52, 28, 20), planetMat);
-    this.planet.position.set(-145, -35, -210);
+    // Distant ringed gas giant planet with banded storm clouds + Fresnel atmospheric rim halo + Cassini ring
+    const planetMat = new THREE.MeshStandardMaterial({ map: makeGasGiantTexture(), roughness: 0.78, metalness: 0.05, emissive: 0x061226, emissiveIntensity: 0.14 });
+    new THREE.TextureLoader().load('assets/env/planet_albedo_1024.webp', tex => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      planetMat.map = tex;
+      planetMat.needsUpdate = true;
+    }, undefined, () => {});
+    this.planet = new THREE.Mesh(new THREE.SphereGeometry(56, 36, 26), planetMat);
+    this.planet.position.set(-85, 24, -155);
     this.group.add(this.planet);
 
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0x7cb8e8, side: THREE.DoubleSide, transparent: true, opacity: 0.32 });
-    this.planetRing = new THREE.Mesh(new THREE.RingGeometry(66, 98, 48), ringMat);
+    const atmoHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeAtmosphereHaloTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    }));
+    atmoHalo.position.copy(this.planet.position);
+    atmoHalo.scale.set(148, 148, 1);
+    this.group.add(atmoHalo);
+
+    const ringMat = new THREE.MeshBasicMaterial({ map: makeRingTexture(), side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false });
+    this.planetRing = new THREE.Mesh(new THREE.RingGeometry(66, 102, 64), ringMat);
     this.planetRing.position.copy(this.planet.position);
     this.planetRing.rotation.set(1.18, 0.25, 0.35);
     this.group.add(this.planetRing);
@@ -269,6 +449,21 @@ export class SpaceArena {
       this.group.add(ast);
       this.asteroids.push({ mesh: ast, r, rx: (rand() - 0.5) * 0.18, ry: (rand() - 0.5) * 0.24 });
     }
+
+    loadSpaceGLB('assets/space/space_asteroid_ore.glb').then(src => {
+      if (!src) return;
+      for (let i = 0; i < this.asteroids.length; i++) {
+        const a = this.asteroids[i];
+        const m = src.clone(true);
+        tintFactionGlow(m, i % 3 === 0 ? 0x38d9ff : 0xffb838);
+        m.position.copy(a.mesh.position);
+        m.rotation.copy(a.mesh.rotation);
+        m.scale.setScalar(a.r * 0.65);
+        this.group.remove(a.mesh);
+        this.group.add(m);
+        a.mesh = m;
+      }
+    });
 
     sc.add(this.group);
   }
@@ -347,7 +542,20 @@ export class SpaceArena {
       a.mesh.rotation.y += a.ry * dt;
     }
     for (const st of this.stations) {
-      if (st.userData.habRing) st.userData.habRing.rotation.z += dt * 0.14;
+      if (st.userData.habRing) {
+        if (st.userData.habRingAxis === 'y') st.userData.habRing.rotation.y += dt * 0.18;
+        else st.userData.habRing.rotation.z += dt * 0.14;
+      }
+      if (st.userData.beacons) {
+        const pulse = 0.55 + 0.45 * Math.sin(this._t * 4.2);
+        for (const b of st.userData.beacons) { b.scale.setScalar(0.85 + pulse * 0.45); b.material.opacity = 0.45 + pulse * 0.55; }
+      }
+    }
+    for (const e of this.game.entities) {
+      if (!e.dead && e.isSpaceShip && e.mesh && e.mesh.userData.plumes) {
+        const p = 0.85 + 0.25 * Math.sin(this._t * 22 + e.id * 1.7);
+        for (const pl of e.mesh.userData.plumes) pl.scale.set(1, p, 1);
+      }
     }
     if (this.planet) this.planet.rotation.y += dt * 0.015;
 

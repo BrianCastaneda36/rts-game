@@ -5,14 +5,14 @@
 import { THREE } from './T.js';
 import { MAP } from './terrain.js';
 const N = 128, CELL = MAP / N;
-const A_UNEXP = 0.86, A_EXP = 0.5; // overlay opacity per state
+const A_UNEXP = 0.72, A_EXP = 0.40; // v48: softer atmospheric fog-of-war
 export class Fog {
   constructor(g) {
     this.g = g; this.on = !/[?&]fog=0\b/.test(location.search);
     this.vis = new Uint8Array(N * N); this.exp = new Uint8Array(N * N); this.disp = new Float32Array(N * N).fill(A_UNEXP); this.t = 1;
     this.data = new Uint8Array(N * N * 4); for (let o = 0; o < this.data.length; o += 4) { this.data[o] = this.data[o + 1] = this.data[o + 2] = 255; this.data[o + 3] = A_UNEXP * 255; } this.tex = new THREE.DataTexture(this.data, N, N, THREE.RGBAFormat);
     this.tex.magFilter = this.tex.minFilter = THREE.LinearFilter; this.tex.needsUpdate = true;
-    this.mat = new THREE.MeshBasicMaterial({ color: 0x03060a, transparent: true, map: this.tex, // alpha from the map's A channel (WebGPU ignored a DataTexture alphaMap)
+    this.mat = new THREE.MeshBasicMaterial({ color: 0x162230, transparent: true, map: this.tex, // alpha from the map's A channel (WebGPU ignored a DataTexture alphaMap)
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false, fog: false });
     this.mesh = new THREE.Mesh(g.terrain.mesh.geometry, this.mat); this.mesh.renderOrder = 1; this.mesh.position.y = 0.06; this.mesh.visible = this.on; g.scene.add(this.mesh); // small lift: WebGPU ignores polygonOffset on equal depth
     if (g.terrain.water) { this.wmesh = new THREE.Mesh(new THREE.PlaneGeometry(MAP, MAP), this.mat); this.wmesh.position.z = 0.04; this.wmesh.renderOrder = 2; this.wmesh.visible = this.on; g.terrain.water.add(this.wmesh); } // lakes: same fog on the water surface (follows floods)

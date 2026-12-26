@@ -95,6 +95,54 @@ export const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export const ORE_REGROW = 3; // credits/s per field at full strength (centre field); near-base fields get 20% (0.6/s). One harvester mines 35/s
 const WARM_CHUNK = 1; // v41: one distinct material signature compiled per task in the staged first-render warm-up (was 3)
+
+function makeSkyDome() {
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0.00, '#1e467a');
+  g.addColorStop(0.24, '#3c71ad');
+  g.addColorStop(0.42, '#7ba8d1');
+  g.addColorStop(0.50, '#cde0ee');
+  g.addColorStop(0.55, '#dce2e6');
+  g.addColorStop(0.68, '#7a8a8e');
+  g.addColorStop(1.00, '#3a4648');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 1024, 512);
+  // Warm atmospheric sun-side horizon scattering glow
+  const sg = ctx.createRadialGradient(780, 245, 10, 780, 245, 290);
+  sg.addColorStop(0.0, 'rgba(255, 244, 214, 0.72)');
+  sg.addColorStop(0.35, 'rgba(255, 220, 172, 0.34)');
+  sg.addColorStop(1.0, 'rgba(255, 210, 160, 0)');
+  ctx.fillStyle = sg; ctx.fillRect(0, 0, 1024, 512);
+  // Subtle wispy high-altitude cirrus bands
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  for (let i = 0; i < 18; i++) {
+    const cx = (i * 197 + 60) % 1024, cy = 120 + (i * 41) % 105;
+    const rx = 55 + (i % 5) * 28, ry = 4 + (i % 3) * 3;
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(560, 24, 16), mat);
+  dome.renderOrder = -20;
+  return dome;
+}
+function makeSunHalo() {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 4, 128, 128, 126);
+  g.addColorStop(0.00, 'rgba(255, 254, 245, 1.0)');
+  g.addColorStop(0.14, 'rgba(255, 244, 210, 0.92)');
+  g.addColorStop(0.35, 'rgba(255, 216, 152, 0.38)');
+  g.addColorStop(0.70, 'rgba(255, 195, 120, 0.10)');
+  g.addColorStop(1.00, 'rgba(255, 180, 100, 0.0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
+  const sp = new THREE.Sprite(mat); sp.scale.set(115, 115, 1); sp.renderOrder = -15;
+  return sp;
+}
+
 export class Game {
   constructor(renderer, rendererName, opts = {}) {
     // deferred extras (HDRI, splat layers, ford art): start shortly after the first playable frames, when the main thread is idle
@@ -113,20 +161,34 @@ export class Game {
     this.tdefs = this.mods.map((m, i) => this.makeDefs(m, 0, i));
     const scene = this.scene = new THREE.Scene();
     // renderer: ACES tone mapping, sRGB output, soft shadows (works for WebGL and WebGPURenderer)
-    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    const fogCol = new THREE.Color(0xb7cde0);
-    scene.background = fogCol; scene.fog = new THREE.Fog(fogCol, 140, 330);
-    // 6b lighting: CC0 HDRI sky (Poly Haven kloppenheim_06_puresky, 256x128, ground hemisphere painted dark) for IBL
-    // reflections; warm low key light (~45 deg, longer readable shadows) + cool fill from the opposite side
-    scene.environment = skyEnv(); if ('environmentIntensity' in scene) scene.environmentIntensity = 0.55;
+    const fogCol = new THREE.Color(0xb4cde2);
+    scene.background = fogCol; scene.fog = new THREE.Fog(fogCol, 62, 245);
+    // v48 AAA atmosphere: sky horizon gradient dome + glowing sun corona halo (100% WebGPURenderer safe)
+    this.skyDome = makeSkyDome(); scene.add(this.skyDome);
+    this.sunHalo = makeSunHalo(); this.sunHalo.position.set(260, 290, 185); scene.add(this.sunHalo);
+    // v48: swap in sculpted seamless 2048x1024 equirectangular WebP ground skybox asynchronously
+    new THREE.TextureLoader().load('assets/env/alien_day_sky_2048.webp', tex => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      if (this.skyDome && this.skyDome.material && !this.isSpaceMode) {
+        this.skyDome.material.map = tex;
+        this.skyDome.material.needsUpdate = true;
+      }
+      if (!this.isSpaceMode) scene.background = tex;
+      this._groundSkyTex = tex;
+    }, undefined, () => {});
+    // 6b lighting + v48 3-point bounce/rim: CC0 HDRI sky for IBL reflections + warm ground hemisphere lift + cool fill + crisp back-rim
+    scene.environment = skyEnv(); if ('environmentIntensity' in scene) scene.environmentIntensity = 0.78;
     this.later(() => import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync('assets/env/sky_kloppenheim06_256.hdr')) // deferred: the painted sky covers the first seconds
       .then(t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = t; this.envHDR = t; }).catch(e => console.warn('[env] HDRI unavailable, painted sky kept', e.message)));
-    this.hemi = new THREE.HemisphereLight(0xbcd4ff, 0x4a4434, 0.55); scene.add(this.hemi);
-    this.fill = new THREE.DirectionalLight(0x9db8ff, 0.6); this.fill.position.set(-60, 50, -45); scene.add(this.fill);
-    const sun = this.sun = new THREE.DirectionalLight(0xffdcb0, 3.3); sun.position.set(70, 85, 50); this.sunOff = new THREE.Vector3(70, 85, 50);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
+    this.hemi = new THREE.HemisphereLight(0xcbe2ff, 0x6b604e, 0.92); scene.add(this.hemi);
+    this.fill = new THREE.DirectionalLight(0x88b4ff, 0.85); this.fill.position.set(-75, 45, -60); scene.add(this.fill);
+    this.rim = new THREE.DirectionalLight(0xd8ecff, 0.78); this.rim.position.set(-50, 32, 75); scene.add(this.rim);
+    const sun = this.sun = new THREE.DirectionalLight(0xffe4be, 3.15); sun.position.set(70, 85, 50); this.sunOff = new THREE.Vector3(70, 85, 50);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.00035; sun.shadow.normalBias = 0.028; sun.shadow.radius = 2.5;
     Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
     scene.add(sun); scene.add(sun.target);
     this.fx = new FX(scene);
@@ -944,8 +1006,11 @@ export class Game {
     this.terrain.update(dt, vt); if (this.fordArt) this.fordArt.update(dt, vt); this.disasters.visual(dt);
     fx.update(dt, this.camera);
     // keep the shadow frustum centred on the view
-    const t = this.camTarget; this.sun.position.set(t.x + this.sunOff.x, this.sunOff.y, t.z + this.sunOff.z); this.sun.target.position.set(t.x, 0, t.z);
-    const ext = Math.min(110, 30 + this.camDist * 0.9); const sc = this.sun.shadow.camera;
+    const dcOn = !!(this.dc && this.dc.active && this.dc.unit);
+    const t = dcOn ? this.dc.unit.pos : this.camTarget;
+    this.sun.position.set(t.x + this.sunOff.x, this.sunOff.y, t.z + this.sunOff.z); this.sun.target.position.set(t.x, 0, t.z);
+    if (this.skyDome && this.skyDome.visible) this.skyDome.position.set(this.camera.position.x, 0, this.camera.position.z);
+    const ext = dcOn ? 30 : Math.min(96, 24 + this.camDist * 0.78); const sc = this.sun.shadow.camera;
     if (!(this.pipe && this.pipe.info.csm) && sc.right !== ext) { sc.left = sc.bottom = -ext; sc.right = sc.top = ext; sc.updateProjectionMatrix(); }
   }
 

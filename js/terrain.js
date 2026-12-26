@@ -154,14 +154,90 @@ export class Terrain {
     for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
     geo.computeVertexNormals();
     const gn = groundNormal();
-    this.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: PREBAKED || bakeAlbedo(), normalMap: gn, normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.94, metalness: 0, envMapIntensity: 0.5 }));
+    this.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: PREBAKED || bakeAlbedo(), normalMap: gn, normalScale: new THREE.Vector2(1.25, 1.25), roughness: 0.86, metalness: 0.04, envMapIntensity: 0.68 }));
     this.mesh.receiveShadow = true;
     scene.add(this.mesh);
+    // v48: async upgrade terrain with seamless 1024 Sobel normal & roughness PBR maps
+    const tl = new THREE.TextureLoader();
+    tl.load('assets/env/terrain_normal_1024.webp', tn => {
+      tn.wrapS = tn.wrapT = THREE.RepeatWrapping; tn.repeat.set(22, 22); tn.anisotropy = 8;
+      if (this.bakedMat) { this.bakedMat.normalMap = tn; this.bakedMat.normalScale.set(1.3, 1.3); this.bakedMat.needsUpdate = true; }
+      if (this.splatMat) { this.splatMat.normalMap = tn; this.splatMat.normalScale.set(1.3, 1.3); this.splatMat.needsUpdate = true; }
+      if (this.mesh && this.mesh.material) { this.mesh.material.normalMap = tn; this.mesh.material.needsUpdate = true; }
+    }, undefined, () => {});
+    tl.load('assets/env/terrain_roughness_1024.webp', tr => {
+      tr.wrapS = tr.wrapT = THREE.RepeatWrapping; tr.repeat.set(22, 22); tr.anisotropy = 8;
+      if (this.bakedMat) { this.bakedMat.roughnessMap = tr; this.bakedMat.needsUpdate = true; }
+      if (this.splatMat) { this.splatMat.roughnessMap = tr; this.splatMat.needsUpdate = true; }
+      if (this.mesh && this.mesh.material) { this.mesh.material.roughnessMap = tr; this.mesh.material.needsUpdate = true; }
+    }, undefined, () => {});
+    // v48: async sculpted ground PBR props (base supply crates, glowing crystal rocks, hero alien pines)
+    this.v48Props = new THREE.Group();
+    scene.add(this.v48Props);
+    import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
+      const loader = new GLTFLoader();
+      loader.loadAsync('assets/props/tactical_supply_props.glb').then(g => {
+        const src = g.scene;
+        for (const b of BASES) {
+          const offsets = [[9, 6, 0.4], [-8, 10, 1.9], [11, -7, -0.8]];
+          for (const [ox, oz, rot] of offsets) {
+            const c = src.clone(true);
+            const x = b.x + ox, z = b.z + oz;
+            c.position.set(x, heightAt(x, z), z);
+            c.rotation.y = rot;
+            c.scale.setScalar(1.05);
+            c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+            this.v48Props.add(c);
+          }
+        }
+      }).catch(() => {});
+      loader.loadAsync('assets/props/alien_crystal_rock.glb').then(g => {
+        const src = g.scene;
+        for (const o of ORE_FIELDS) {
+          for (let k = 0; k < 4; k++) {
+            const a = (k / 4) * Math.PI * 2 + 0.35;
+            const x = o.x + Math.cos(a) * 6.5, z = o.z + Math.sin(a) * 6.5;
+            const c = src.clone(true);
+            c.position.set(x, heightAt(x, z) - 0.1, z);
+            c.rotation.y = a * 1.7;
+            c.scale.setScalar(1.15 + (k % 2) * 0.35);
+            c.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+            this.v48Props.add(c);
+          }
+        }
+      }).catch(() => {});
+      loader.loadAsync('assets/props/alien_pine_tree.glb').then(g => {
+        const src = g.scene;
+        for (const b of BASES) {
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2 + 0.2;
+            const dist = 29 + (k % 3) * 5;
+            const x = b.x + Math.cos(a) * dist, z = b.z + Math.sin(a) * dist;
+            if (Math.abs(x) > 92 || Math.abs(z) > 92) continue;
+            const c = src.clone(true);
+            c.position.set(x, heightAt(x, z) - 0.15, z);
+            c.rotation.y = k * 1.1;
+            c.scale.setScalar(1.25 + (k % 3) * 0.25);
+            c.traverse(m => {
+              if (!m.isMesh) return;
+              m.castShadow = true; m.receiveShadow = true;
+              if (m.material && m.material.color) {
+                m.material = m.material.clone();
+                m.material.color.multiplyScalar(0.46);
+                if (m.material.emissive) m.material.emissiveIntensity = Math.min(m.material.emissiveIntensity || 0, 0.12);
+                m.material.roughness = Math.max(m.material.roughness || 0.7, 0.82);
+              }
+            });
+            this.v48Props.add(c);
+          }
+        }
+      }).catch(() => {});
+    }).catch(() => {});
     // skirt / outer ground so the map edge never shows sky
     const outer = new THREE.Mesh(new THREE.PlaneGeometry(MAP * 6, MAP * 6), new THREE.MeshStandardMaterial({ color: 0x5c6650, roughness: 1 }));
     outer.rotation.x = -Math.PI / 2; outer.position.y = 6; outer.renderOrder = -1;
     const ring = new THREE.RingGeometry(MAP * 0.72, MAP * 3, 64, 1); ring.rotateX(-Math.PI / 2);
-    outer.geometry = ring; outer.rotation.x = 0; scene.add(outer);
+    outer.geometry = ring; outer.rotation.x = 0; scene.add(outer); this.outer = outer;
     // water: glossy PBR with animated normal map and sky reflections
     const wn = waterNormal();
     this.waterMat = new THREE.MeshStandardMaterial({ color: 0x1b4a63, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.82, normalMap: wn, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.6 });
@@ -186,7 +262,7 @@ export class Terrain {
       im.castShadow = shadow; im.receiveShadow = true; scene.add(im); (this.instanced = this.instanced || []).push(im); return im;
     };
     const bark = new THREE.MeshStandardMaterial({ map: barkTex(), roughness: 0.95 });
-    const fol = new THREE.MeshStandardMaterial({ map: foliageTex(), roughness: 0.85, flatShading: true });
+    const fol = new THREE.MeshStandardMaterial({ map: foliageTex(), color: 0xcbe4c4, emissive: 0x16291a, emissiveIntensity: 0.28, roughness: 0.78, metalness: 0.02, flatShading: true });
     // conifers: trunk + three stacked cones merged
     const pine = merge([0, 1, 2].map(k => { const g = new THREE.ConeGeometry(1.5 - k * 0.38, 2.2, 9, 1); g.translate(0, 1.8 + k * 1.15, 0); jitter(g, 0.12, k); return g; }));
     const trunk = new THREE.CylinderGeometry(0.12, 0.2, 1.6, 6); trunk.translate(0, 0.8, 0);
@@ -213,6 +289,24 @@ export class Terrain {
     const b2 = blade.clone(); b2.rotateY(Math.PI / 2); const b3 = blade.clone(); b3.rotateY(Math.PI / 4);
     const tuft = merge([blade, b2, b3]);
     const grassM = new THREE.MeshStandardMaterial({ map: grassBladeTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.9 });
+    // v48: glowing mineral crystal veins & subtle ambient ore ground sheen around ORE_FIELDS
+    const veinGeo = new THREE.OctahedronGeometry(0.45, 0);
+    const veinMat = new THREE.MeshStandardMaterial({ color: 0xffd25a, emissive: 0xff9d1c, emissiveIntensity: 1.45, roughness: 0.2, metalness: 0.35, flatShading: true });
+    const veinPts = [];
+    for (const o of ORE_FIELDS) {
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2 + hash2(k, o.x, 71) * 0.6;
+        const dist = 2.4 + hash2(k, o.z, 91) * 7.8;
+        veinPts.push([o.x + Math.cos(a) * dist, o.z + Math.sin(a) * dist]);
+      }
+    }
+    inst(veinGeo, veinMat, veinPts, (x, z, i) => {
+      const sc = 0.55 + hash2(i, 3, 51) * 1.15;
+      p.set(x, heightAt(x, z) + sc * 0.22, z);
+      e.set((hash2(i, 1, 51) - 0.5) * 0.6, hash2(i, 2, 51) * 6.28, (hash2(i, 4, 51) - 0.5) * 0.6);
+      q.setFromEuler(e); s.set(sc * 0.7, sc * 1.5, sc * 0.7);
+      col.setHex(i % 4 === 0 ? 0x5be8ff : 0xffcb47);
+    }, false, 'oreVeins');
     const gPts = place(7000, 6, 7, (x, z) => { const h = heightAt(x, z); return h > -1.0 && h < 8 && slopeAt(x, z) < 0.6 && nearBase(x, z) > 27; });
     this.grass = inst(tuft, grassM, gPts, (x, z, i) => { const k = 0.6 + hash2(i, 1, 17) * 0.8; p.set(x, heightAt(x, z) - 0.05, z); e.set(0, hash2(i, 2, 17) * 6.28, 0); q.setFromEuler(e); s.set(k, k * (0.7 + hash2(i, 3, 17) * 0.7), k); col.setHSL(0.36 + hash2(i, 4, 17) * 0.07, 0.3, 0.4 + hash2(i, 5, 17) * 0.14); }, false, 'grass'); // teal-mint to sit on the alien grass layer
   }

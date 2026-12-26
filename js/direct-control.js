@@ -232,19 +232,107 @@ export class DirectControl {
     sightTop.position.set(0, 0.148, -0.14);
     wg.add(sightTop);
 
-    // Muzzle flash sprite-like star mesh
-    const flash = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.09, 0),
-      new THREE.MeshBasicMaterial({ color: 0x99f2ff, transparent: true, opacity: 0.9 })
-    );
-    flash.position.set(0, 0.04, -0.82);
+    // v48 AAA rifle detail: cooling vents, angled foregrip, glowing energy mag cell, holo lens, muzzle brake
+    const metalHi = new THREE.MeshStandardMaterial({ color: 0x627084, metalness: 0.85, roughness: 0.24 });
+    const holoGlass = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false });
+    const foregrip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.11, 0.06), darkMat);
+    foregrip.position.set(0, -0.09, -0.36); foregrip.rotation.x = 0.22; wg.add(foregrip);
+    const magCell = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.085, 0.09), new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 1.6, roughness: 0.25, metalness: 0.4 }));
+    magCell.position.set(0, -0.085, -0.14); magCell.rotation.x = -0.18; wg.add(magCell);
+    const brake = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.09, 8), metalHi);
+    brake.rotation.x = Math.PI / 2; brake.position.set(0, 0.04, -0.79); wg.add(brake);
+    const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.068, 0.042), holoGlass);
+    lens.position.set(0, 0.122, -0.14); wg.add(lens);
+    for (let v = 0; v < 4; v++) {
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.136, 0.014, 0.032), metalHi);
+      vent.position.set(0, 0.055, -0.16 - v * 0.068); wg.add(vent);
+    }
+
+    // v48 Pass 2: soft radial additive star-burst muzzle flash Sprite (zero hard polygon edges)
+    const fcv = document.createElement('canvas'); fcv.width = 128; fcv.height = 128;
+    const fctx = fcv.getContext('2d');
+    const fg = fctx.createRadialGradient(64, 64, 2, 64, 64, 60);
+    fg.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+    fg.addColorStop(0.22, 'rgba(180,248,255,0.92)');
+    fg.addColorStop(0.55, 'rgba(56,217,255,0.35)');
+    fg.addColorStop(1.0, 'rgba(0,120,255,0.0)');
+    fctx.fillStyle = fg; fctx.fillRect(0, 0, 128, 128);
+    // Subtle 4-point lens star spikes
+    fctx.fillStyle = 'rgba(255,255,255,0.75)';
+    fctx.beginPath(); fctx.ellipse(64, 64, 56, 4, 0, 0, Math.PI * 2); fctx.fill();
+    fctx.beginPath(); fctx.ellipse(64, 64, 4, 56, 0, 0, Math.PI * 2); fctx.fill();
+    const fTex = new THREE.CanvasTexture(fcv); fTex.colorSpace = THREE.SRGBColorSpace;
+    const flash = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: fTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
+    }));
+    flash.scale.set(0.32, 0.32, 1);
+    flash.position.set(0, 0.04, -0.88);
     flash.visible = false;
     wg.add(flash);
     this.fpMuzzleFlash = flash;
 
+    const mLight = new THREE.PointLight(0x88f0ff, 0, 14, 2);
+    mLight.position.set(0.18, -0.14, -1.1);
+    this.fpRig.add(mLight);
+    this.fpMuzzleLight = mLight;
+
     wg.position.set(0.26, -0.24, -0.32);
     this.fpWeaponGroup = wg;
     this.fpRig.add(wg);
+
+    // v48: async upgrade 1st-person rifle/carbine/launcher/cockpit to sculpted PBR GLBs
+    this._fpGlbModels = {};
+    import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
+      const loader = new GLTFLoader();
+      const tint = (root, hex) => root.traverse(o => {
+        if (!o.isMesh || !o.material) return;
+        if (o.material.name === 'faction_glow') {
+          o.material = o.material.clone();
+          o.material.color.setHex(hex);
+          if (o.material.emissive) { o.material.emissive.setHex(hex); o.material.emissiveIntensity = 1.6; }
+        }
+      });
+      const specs = [
+        ['rifle', 'assets/weapons/fp_pulse_rifle.glb', [0.24, -0.22, -0.28]],
+        ['demolition', 'assets/weapons/fp_sapper_carbine.glb', [0.24, -0.22, -0.28]],
+        ['rocket', 'assets/weapons/fp_rocket_launcher.glb', [0.28, -0.24, -0.26]],
+        ['cockpit', 'assets/weapons/fp_space_cockpit.glb', [0, 0, 0]],
+      ];
+      for (const [key, path, off] of specs) {
+        loader.loadAsync(path).then(gltf => {
+          const sc = gltf.scene;
+          tint(sc, accent);
+          this._fpGlbModels[key] = sc;
+          if (key === 'cockpit' && this.fpCockpitGroup) {
+            for (const ch of [...this.fpCockpitGroup.children]) this.fpCockpitGroup.remove(ch);
+            sc.position.set(off[0], off[1], off[2]);
+            this.fpCockpitGroup.add(sc);
+          } else if (key === 'rifle' && this.fpWeaponGroup) {
+            for (const ch of [...this.fpWeaponGroup.children]) { if (ch !== this.fpMuzzleFlash) this.fpWeaponGroup.remove(ch); }
+            this.fpWeaponGroup.add(sc);
+            const ma = sc.getObjectByName('muzzle_anchor');
+            if (ma && this.fpMuzzleFlash) this.fpMuzzleFlash.position.copy(ma.position);
+          }
+        }).catch(() => {});
+      }
+    }).catch(() => {});
+
+    // v48: 1st-person Tank / Armored Vehicle heavy 120mm rail-cannon barrel & coils
+    const tg = new THREE.Group();
+    const cannonTube = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.068, 1.15, 10), darkMat);
+    cannonTube.rotation.x = Math.PI / 2; cannonTube.position.set(0.34, -0.26, -0.82); tg.add(cannonTube);
+    const cannonMantlet = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.36), midMat);
+    cannonMantlet.position.set(0.34, -0.26, -0.34); tg.add(cannonMantlet);
+    for (let c = 0; c < 3; c++) {
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.012, 6, 12), new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 1.9, roughness: 0.2 }));
+      coil.position.set(0.34, -0.26, -0.58 - c * 0.22); tg.add(coil);
+    }
+    const tFlash = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+    tFlash.scale.set(1.2, 1.2, 2.4); tFlash.position.set(0.34, -0.26, -1.46); tFlash.visible = false; tg.add(tFlash);
+    this.fpTankFlash = tFlash;
+    tg.visible = false;
+    this.fpTankGroup = tg;
+    this.fpRig.add(tg);
 
     // Space 1st-person starfighter cockpit canopy struts + lower console + wing nose cannons
     const cg = new THREE.Group();
@@ -501,7 +589,20 @@ export class DirectControl {
     if (this.unit.mesh) this.unit.mesh.visible = !isFps;
     this.fpRig.visible = isFps;
     const isVehicle = !!(this.unit && (this.unit.type === 'tank' || this.unit.type === 'harvester' || this.unit.type === 'queen' || this.unit.type === 'orb' || (this.unit.def && this.unit.def.armor === 'veh') || (this.weapon && this.weapon.role === 'ARMOR')));
-    if (this.fpWeaponGroup) this.fpWeaponGroup.visible = isFps && !this.isSpace && !isVehicle;
+    if (this.fpWeaponGroup) {
+      this.fpWeaponGroup.visible = isFps && !this.isSpace && !isVehicle;
+      if (this.fpWeaponGroup.visible && this._fpGlbModels) {
+        const wKey = this.unit.type === 'demolition' ? 'demolition' : (this.unit.type === 'rocket' ? 'rocket' : 'rifle');
+        const mdl = this._fpGlbModels[wKey] || this._fpGlbModels.rifle;
+        if (mdl && !this.fpWeaponGroup.children.includes(mdl)) {
+          for (const ch of [...this.fpWeaponGroup.children]) { if (ch !== this.fpMuzzleFlash) this.fpWeaponGroup.remove(ch); }
+          this.fpWeaponGroup.add(mdl);
+          const ma = mdl.getObjectByName('muzzle_anchor');
+          if (ma && this.fpMuzzleFlash) this.fpMuzzleFlash.position.copy(ma.position);
+        }
+      }
+    }
+    if (this.fpTankGroup) this.fpTankGroup.visible = isFps && !this.isSpace && isVehicle;
     if (this.fpCockpitGroup) this.fpCockpitGroup.visible = isFps && this.isSpace;
 
     // Near plane 0.1 in 1st-person so weapon/cockpit rig never clips; 0.35 in 3rd-person
@@ -627,8 +728,10 @@ export class DirectControl {
     this.ammo--;
     this.fireCd = w.fireRate;
     this.kickZ = 0.085;
-    this._muzzleT = 0.055;
-    if (this.fpMuzzleFlash) this.fpMuzzleFlash.visible = true;
+    this._muzzleT = 0.11;
+    if (this.fpMuzzleFlash && this.fpWeaponGroup && this.fpWeaponGroup.visible) { this.fpMuzzleFlash.visible = true; if (this.fpMuzzleFlash.material) this.fpMuzzleFlash.material.rotation = Math.random() * 6.28; }
+    if (this.fpTankFlash && this.fpTankGroup && this.fpTankGroup.visible) { this.fpTankFlash.visible = true; this.fpTankFlash.rotation.z = Math.random() * 6.28; }
+    if (this.fpMuzzleLight) { this.fpMuzzleLight.color.setHex(w.color || 0x88f0ff); this.fpMuzzleLight.intensity = 9.0; }
     if (this.recoil) { this.recoil.kickPitch = w.recoilPitch; this.recoil.fire(this.ads ? 0.55 : 1.0); }
     if (this.shake) this.shake.add(this.isSpace ? 0.14 : 0.18);
 
@@ -673,7 +776,10 @@ export class DirectControl {
 
     const end = origin.clone().addScaledVector(dir, hitDist);
     this._spawnTracer(start, end, w.color, this.isSpace ? 0.14 : 0.08);
-    if (this.game.fx) this.game.fx.muzzle(start, dir, !this.isSpace && w.role !== 'rifle');
+    if (this.game.fx) {
+      this.game.fx.muzzle(start, dir, !this.isSpace && w.role !== 'rifle');
+      if (!this.isSpace && this.game.fx.dust) this.game.fx.dust(start, 0.24);
+    }
     try { audio.play(this.isSpace ? 'cannon' : (w.role === 'rifle' ? 'rifle' : 'cannon'), this.unit.pos); } catch (e) {}
 
     emit('sf:weapon-fire', { weapon: w.name, mag: this.ammo, magSize: w.magSize });
@@ -723,14 +829,19 @@ export class DirectControl {
   _spawnTracer(start, end, colorHex, thickness) {
     const dist = start.distanceTo(end);
     if (dist < 0.2) return;
-    const geo = new THREE.CylinderGeometry(thickness * 0.5, thickness * 0.5, dist, 5);
+    const geo = new THREE.CylinderGeometry(thickness * 0.36, thickness * 0.36, dist, 6);
     geo.rotateX(Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92 });
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
     const mesh = new THREE.Mesh(geo, mat);
+    const haloGeo = new THREE.CylinderGeometry(thickness * 1.18, thickness * 1.18, dist, 6);
+    haloGeo.rotateX(Math.PI / 2);
+    const haloMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false });
+    const halo = new THREE.Mesh(haloGeo, haloMat);
+    mesh.add(halo);
     mesh.position.copy(start).lerp(end, 0.5);
     mesh.lookAt(end);
     this.game.scene.add(mesh);
-    this.tracers.push({ mesh, mat, geo, life: 0.14, maxLife: 0.14 });
+    this.tracers.push({ mesh, mat, geo, haloMat, haloGeo, life: 0.16, maxLife: 0.16 });
   }
 
   _findBestSpaceTarget() {
@@ -781,11 +892,15 @@ export class DirectControl {
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       const t = this.tracers[i];
       t.life -= dt;
-      t.mat.opacity = Math.max(0, t.life / t.maxLife);
+      const alpha = Math.max(0, t.life / t.maxLife);
+      t.mat.opacity = alpha;
+      if (t.haloMat) t.haloMat.opacity = alpha * 0.58;
       if (t.life <= 0) {
         this.game.scene.remove(t.mesh);
         t.geo.dispose();
         t.mat.dispose();
+        if (t.haloGeo) t.haloGeo.dispose();
+        if (t.haloMat) t.haloMat.dispose();
         this.tracers.splice(i, 1);
       }
     }
@@ -843,7 +958,12 @@ export class DirectControl {
     if (this.missileCd > 0) this.missileCd -= dt;
     if (this._muzzleT > 0) {
       this._muzzleT -= dt;
-      if (this._muzzleT <= 0 && this.fpMuzzleFlash) this.fpMuzzleFlash.visible = false;
+      if (this.fpMuzzleLight) this.fpMuzzleLight.intensity = Math.max(0, (this._muzzleT / 0.11) * 9.5);
+      if (this._muzzleT <= 0) {
+        if (this.fpMuzzleFlash) this.fpMuzzleFlash.visible = false;
+        if (this.fpTankFlash) this.fpTankFlash.visible = false;
+        if (this.fpMuzzleLight) this.fpMuzzleLight.intensity = 0;
+      }
     }
     if (this.reloading) {
       this.reloadT -= dt;
@@ -1003,10 +1123,10 @@ export class DirectControl {
       desiredPos.set(u.pos.x, u.pos.y + eyeH, u.pos.z);
     } else {
       // 3rd-person over-the-shoulder / space chase arm
-      const armDist = this.isSpace ? 14.0 : (this.ads ? 3.8 : 6.2);
+      const armDist = this.isSpace ? 11.8 : (this.ads ? 3.8 : 6.2);
       const back = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
-      const upOff = this.isSpace ? 3.8 : 2.25;
+      const upOff = this.isSpace ? 2.6 : 2.25;
       const shoulder = this.isSpace ? 0 : (this.ads ? 0.9 : 1.05);
       desiredPos.copy(u.pos)
         .addScaledVector(back, armDist)
@@ -1030,7 +1150,11 @@ export class DirectControl {
     cam.quaternion.copy(q);
 
     // Animate 1st-person weapon bob, ADS centering, recoil kickback, reload dip
-    if (this.mode === 'fps' && this.fpWeaponGroup && !this.isSpace) {
+    if (this.mode === 'fps' && this.fpTankGroup && this.fpTankGroup.visible && !this.isSpace) {
+      this.kickZ *= Math.max(0, 1 - dt * 12);
+      this.fpTankGroup.position.z = this.kickZ * 1.6;
+    }
+    if (this.mode === 'fps' && this.fpWeaponGroup && this.fpWeaponGroup.visible && !this.isSpace) {
       this.kickZ *= Math.max(0, 1 - dt * 16);
       const bobX = Math.cos(this.bobT) * (this.ads ? 0.004 : 0.014);
       const bobY = Math.abs(Math.sin(this.bobT)) * (this.ads ? 0.004 : 0.016);

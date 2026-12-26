@@ -1,12 +1,13 @@
 // 6c terrain: 4-layer height-blended splat (alien grass / dirt / rock / sand, CC0 Poly Haven scans, assets/terrain/)
 // over the baked masks, triplanar rock on slopes, macro AO/variation; GLSL (WebGLRenderer, onBeforeCompile) and TSL
 // (WebGPURenderer) versions of the same maths. Low quality keeps the cheaper baked-albedo material.
+// v48: multi-scale macro biome blending & slope rock to eliminate repetitive red/green speckle.
 import { THREE } from './T.js';
 import { GLB } from './glb.js';
-const LAYERS = ['grass', 'dirt', 'rock', 'sand'], TILE = [0.1, 0.11, 0.085, 0.07]; // ~1 repeat per 9-14 world units
+const LAYERS = ['grass', 'dirt', 'rock', 'sand'], TILE = [0.065, 0.072, 0.06, 0.055];
 
 export async function loadLayers() {
-  if (!GLB.ktx2Loader && GLB.ktx2Ready) await GLB.ktx2Ready; // boot may start the match before preload finishes; upgrade to splat once detectSupport has run
+  if (!GLB.ktx2Loader && GLB.ktx2Ready) await GLB.ktx2Ready;
   const L = GLB.ktx2Loader; if (!L) throw new Error('no KTX2 loader');
   const tx = await Promise.all(LAYERS.map(n => L.loadAsync(`assets/terrain/alien_${n}_color.ktx2`)));
   for (const t of tx) { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; }
@@ -16,42 +17,50 @@ export async function loadLayers() {
 export function makeSplatMaterial(renderer, base, tx) {
   const { splat, macro } = base.map.userData;
   if (renderer.isWebGPURenderer && THREE.MeshStandardNodeMaterial) return tslSplat(base, tx, splat, macro);
-  const m = new THREE.MeshStandardMaterial({ map: macro, normalMap: base.normalMap, normalScale: base.normalScale, roughness: 0.92, metalness: 0, envMapIntensity: 0.5 });
+  const m = new THREE.MeshStandardMaterial({ map: macro, normalMap: base.normalMap, normalScale: base.normalScale, roughness: 0.85, metalness: 0.04, envMapIntensity: 0.72 });
   macro.colorSpace = THREE.NoColorSpace;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { tG: { value: tx[0] }, tD: { value: tx[1] }, tR: { value: tx[2] }, tS: { value: tx[3] }, tSplat: { value: splat } });
     sh.vertexShader = 'varying vec3 vTW; varying vec3 vTN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTW = (modelMatrix * vec4(transformed, 1.0)).xyz; vTN = normal;');
     sh.fragmentShader = 'uniform sampler2D tG, tD, tR, tS, tSplat; varying vec3 vTW; varying vec3 vTN;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
       vec4 sp = texture2D(tSplat, vMapUv); vec2 w = vTW.xz;
-      vec3 cg = texture2D(tG, w * ${TILE[0]}).rgb, cd = texture2D(tD, w * ${TILE[1]}).rgb, cs = texture2D(tS, w * ${TILE[3]}).rgb;
-      vec3 bn = abs(normalize(vTN)); bn = pow(bn, vec3(4.0)); bn /= (bn.x + bn.y + bn.z);
+      vec2 wm = vec2(w.x * 0.022 + w.y * 0.011, w.y * 0.022 - w.x * 0.011);
+      vec3 cg = mix(texture2D(tG, w * ${TILE[0]}).rgb, texture2D(tG, wm).rgb, 0.48);
+      vec3 cd = mix(texture2D(tD, w * ${TILE[1]}).rgb, texture2D(tD, wm * 1.1).rgb, 0.48);
+      vec3 cs = mix(texture2D(tS, w * ${TILE[3]}).rgb, texture2D(tS, wm).rgb, 0.42);
+      vec3 nn = normalize(vTN); vec3 bn = abs(nn); bn = pow(bn, vec3(4.0)); bn /= (bn.x + bn.y + bn.z);
       vec3 cr = texture2D(tR, vTW.zy * ${TILE[2]}).rgb * bn.x + texture2D(tR, w * ${TILE[2]}).rgb * bn.y + texture2D(tR, vTW.xy * ${TILE[2]}).rgb * bn.z;
-      vec4 hgt = vec4(dot(cg, vec3(0.333)), dot(cd, vec3(0.333)), dot(cr, vec3(0.333)), dot(cs, vec3(0.333))) * 2.0;
-      vec4 wt = sp + hgt * 0.5 * step(0.02, sp); float mx = max(max(wt.x, wt.y), max(wt.z, wt.w));
-      wt = max(wt - (mx - 0.2), 0.0); wt /= max(1e-4, dot(wt, vec4(1.0)));
+      float slopeRock = smoothstep(0.14, 0.42, 1.0 - nn.y);
+      vec4 hgt = vec4(dot(cg, vec3(0.333)), dot(cd, vec3(0.333)), dot(cr, vec3(0.333)), dot(cs, vec3(0.333))) * 1.25;
+      vec4 wt = sp + hgt * 0.22 * step(0.02, sp); float mx = max(max(wt.x, wt.y), max(wt.z, wt.w));
+      wt = max(wt - (mx - 0.45), 0.0); wt /= max(1e-4, dot(wt, vec4(1.0)));
       vec3 col = cg * wt.x + cd * wt.y + cr * wt.z + cs * wt.w;
-      float mac = texture2D(map, vMapUv).r * 2.0;
+      col = mix(col, cr * vec3(0.92, 0.94, 0.98), slopeRock * 0.72);
+      float mac = mix(0.84, 1.18, texture2D(map, vMapUv).r);
       diffuseColor.rgb *= col * mac;`);
   };
-  m.customProgramCacheKey = () => 'splat4';
+  m.customProgramCacheKey = () => 'splat4_v48';
   return m;
 }
 
 function tslSplat(base, tx, splat, macro) {
-  const { texture, uv, positionWorld, normalGeometry, vec3, vec4, float, max, dot, abs, pow, step } = THREE;
+  const { texture, uv, positionWorld, normalGeometry, vec3, vec4, float, max, dot, abs, pow, step, mix } = THREE;
   macro.colorSpace = THREE.NoColorSpace;
-  const m = new THREE.MeshStandardNodeMaterial({ normalMap: base.normalMap, normalScale: base.normalScale, roughness: 0.92, metalness: 0, envMapIntensity: 0.5 });
-  const w = positionWorld.xz, sp = texture(splat, uv());
-  const cg = texture(tx[0], w.mul(TILE[0])).rgb, cd = texture(tx[1], w.mul(TILE[1])).rgb, cs = texture(tx[3], w.mul(TILE[3])).rgb;
+  const m = new THREE.MeshStandardNodeMaterial({ normalMap: base.normalMap, normalScale: base.normalScale, roughness: 0.85, metalness: 0.04, envMapIntensity: 0.72 });
+  const w = positionWorld.xz, wm = w.mul(0.022), sp = texture(splat, uv());
+  const cg = mix(texture(tx[0], w.mul(TILE[0])).rgb, texture(tx[0], wm).rgb, float(0.48));
+  const cd = mix(texture(tx[1], w.mul(TILE[1])).rgb, texture(tx[1], wm).rgb, float(0.48));
+  const cs = mix(texture(tx[3], w.mul(TILE[3])).rgb, texture(tx[3], wm).rgb, float(0.42));
   let bn = pow(abs(normalGeometry), vec3(4.0)); bn = bn.div(bn.x.add(bn.y).add(bn.z));
   const cr = texture(tx[2], positionWorld.zy.mul(TILE[2])).rgb.mul(bn.x).add(texture(tx[2], w.mul(TILE[2])).rgb.mul(bn.y)).add(texture(tx[2], positionWorld.xy.mul(TILE[2])).rgb.mul(bn.z));
   const third = vec3(0.333);
-  const hgt = vec4(dot(cg, third), dot(cd, third), dot(cr, third), dot(cs, third)).mul(2.0);
-  let wt = sp.add(hgt.mul(0.5).mul(step(0.02, sp)));
+  const hgt = vec4(dot(cg, third), dot(cd, third), dot(cr, third), dot(cs, third)).mul(1.25);
+  let wt = sp.add(hgt.mul(0.22).mul(step(0.02, sp)));
   const mx = max(max(wt.x, wt.y), max(wt.z, wt.w));
-  wt = max(wt.sub(mx.sub(0.2)), 0.0); wt = wt.div(max(1e-4, dot(wt, vec4(1.0))));
+  wt = max(wt.sub(mx.sub(0.45)), 0.0); wt = wt.div(max(1e-4, dot(wt, vec4(1.0))));
   const col = cg.mul(wt.x).add(cd.mul(wt.y)).add(cr.mul(wt.z)).add(cs.mul(wt.w));
-  m.colorNode = vec4(col.mul(texture(macro, uv()).r.mul(2.0)), float(1));
+  const mac = mix(float(0.84), float(1.18), texture(macro, uv()).r);
+  m.colorNode = vec4(col.mul(mac), float(1));
   return m;
 }
 

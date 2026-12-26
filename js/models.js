@@ -46,17 +46,17 @@ export function pbr(key) {
   const team = /^team(\d)(c?)$/.exec(key);
   if (team) {
     const t = +team[1];
-    return (P[key] = S({ color: TEAM_COLORS[t], map: team[2] ? camoTex() : mt.map, normalMap: mt.normal, roughness: 0.5, metalness: 0.45 }));
+    return (P[key] = S({ color: TEAM_COLORS[t], map: team[2] ? camoTex() : mt.map, normalMap: mt.normal, roughness: 0.36, metalness: 0.58, emissive: TEAM_COLORS[t], emissiveIntensity: 0.07 }));
   }
   const defs = {
-    steel: { color: 0x7d838a, map: mt.map, normalMap: mt.normal, roughness: 0.42, metalness: 0.8 },
-    dark: { color: 0x34383d, map: mt.map, normalMap: mt.normal, roughness: 0.6, metalness: 0.6 },
+    steel: { color: 0x8c949e, map: mt.map, normalMap: mt.normal, roughness: 0.30, metalness: 0.86 },
+    dark: { color: 0x2c323a, map: mt.map, normalMap: mt.normal, roughness: 0.46, metalness: 0.72 },
     rubber: { color: 0x1c1d1f, roughness: 0.92, metalness: 0 },
-    gun: { color: 0x2a2c2e, roughness: 0.35, metalness: 0.9 },
-    concrete: { color: 0xbab5ab, map: cc.map, normalMap: cc.normal, roughness: 0.92, metalness: 0 },
-    concreteD: { color: 0x8b877f, map: cc.map, normalMap: cc.normal, roughness: 0.95, metalness: 0 },
-    roof: { color: 0x8d9296, map: co.map, normalMap: co.normal, roughness: 0.55, metalness: 0.65 },
-    window: { map: w.map, emissiveMap: w.emissive, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.15, metalness: 0.4 },
+    gun: { color: 0x262a30, roughness: 0.28, metalness: 0.92 },
+    concrete: { color: 0xc4bfb4, map: cc.map, normalMap: cc.normal, roughness: 0.86, metalness: 0.04 },
+    concreteD: { color: 0x85817a, map: cc.map, normalMap: cc.normal, roughness: 0.90, metalness: 0.04 },
+    roof: { color: 0x959ca4, map: co.map, normalMap: co.normal, roughness: 0.44, metalness: 0.74 },
+    window: { map: w.map, emissiveMap: w.emissive, emissive: 0xdff4ff, emissiveIntensity: 1.15, roughness: 0.12, metalness: 0.5 },
     glass: { color: 0x1a2a35, roughness: 0.05, metalness: 0.9 },
     hazard: { map: hazardTex(), roughness: 0.6, metalness: 0.2 },
     skin: { color: 0xd9a782, roughness: 0.7 },
@@ -102,6 +102,10 @@ function tank(g, root, T, tier = 0) {
   part(g.cyl, K, 0.4, 0.05, 0.4, -0.32, 0.56, -0.15, tur);
   part(g.cyl8, K, 0.02, 1.0, 0.02, 0.45, 0.9, -0.85, tur);
   part(g.box, D, 0.18, 0.12, 0.3, 0.42, 0.48, 0.1, tur);
+  // v48: glowing turret optic sensor + rear reactor vent accents
+  const optMat = new THREE.MeshStandardMaterial({ color: 0x7ef2ff, emissive: 0x38d9ff, emissiveIntensity: 2.0, roughness: 0.15 });
+  part(g.box, optMat, 0.14, 0.07, 0.05, 0.42, 0.48, 0.26, tur);
+  part(g.box, optMat, 0.52, 0.06, 0.06, 0, 0.88, -1.32, body);
   for (const sx of [-0.7, 0.7]) part(g.box, K, 0.12, 0.14, 0.3, sx, 0.25, 0.35, tur);
   const barrel = grp(tur, 0, 0.23, 0.8); root.userData.barrel = barrel;
   part(g.cyl, K, 0.16, 1.7, 0.16, 0, 0, 0.85, barrel, Math.PI / 2);
@@ -149,7 +153,8 @@ function soldier(g, root, T, rocket, demo) {
   part(g.cyl8, Sk, 0.1, 0.08, 0.1, 0, 1.08, 0, body);
   part(g.sph, Sk, 0.22, 0.25, 0.23, 0, 1.2, 0.01, body);
   part(g.hemi, T, 0.29, 0.26, 0.31, 0, 1.24, 0, body);
-  part(g.box, K, 0.16, 0.03, 0.04, 0, 1.2, 0.12, body);
+  const visorM = new THREE.MeshStandardMaterial({ color: 0x88f4ff, emissive: 0x38d9ff, emissiveIntensity: 1.8, roughness: 0.15 });
+  part(g.box, visorM, 0.18, 0.045, 0.045, 0, 1.21, 0.125, body);
   const arms = [];
   for (const sx of [-0.27, 0.27]) {
     const sh = grp(body, sx, 1.0, 0); arms.push(sh);
@@ -453,9 +458,30 @@ function makeRing(team, r) {
   const m = new THREE.Mesh(EMB_GEO || (EMB_GEO = new THREE.PlaneGeometry(0.34, 0.34)), embMat(RACE_OF(team), col)); m.position.set(0, -0.93, 0.01); m.renderOrder = 2; ring.add(m);
   return ring;
 } // game-provided builder for race-specific pieces (defenses)
+let CS_GEO = null, CS_MAT = null;
+function makeContactShadow(r) {
+  if (!CS_GEO) CS_GEO = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  if (!CS_MAT) {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+    const ctx = cv.getContext('2d');
+    const gr = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+    gr.addColorStop(0.0, 'rgba(6, 10, 16, 0.62)');
+    gr.addColorStop(0.55, 'rgba(6, 10, 16, 0.34)');
+    gr.addColorStop(1.0, 'rgba(6, 10, 16, 0.0)');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(cv);
+    CS_MAT = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.82 });
+  }
+  const m = new THREE.Mesh(CS_GEO, CS_MAT);
+  m.scale.setScalar(Math.max(0.55, r * 1.18));
+  m.position.y = 0.04;
+  m.renderOrder = -1;
+  m.userData.isContactShadow = true;
+  return m;
+}
 export function makeMesh(type, team, r = 1, tier = 0) {
   const g = geo(); let root = HOOK && HOOK(type, team);
-  if (root) { const ring = makeRing(team, r); root.add(ring); root.userData.ring = ring; root.userData.glb = true; return root; }
+  if (root) { const ring = makeRing(team, r); root.add(ring); root.userData.ring = ring; root.userData.glb = true; const cs = makeContactShadow(r); root.add(cs); root.userData.contactShadow = cs; return root; }
   root = new THREE.Group();
   const T = pbr('team' + team + (type === 'tank' || type === 'cy' || type === 'factory' || type.startsWith('lm_') ? 'c' : ''));
   switch (type) {
@@ -471,6 +497,8 @@ export function makeMesh(type, team, r = 1, tier = 0) {
   }
   const ring = makeRing(team, r); // team-coloured selection ring + race emblem marker
   root.add(ring); root.userData.ring = ring;
+  const cs = makeContactShadow(r);
+  root.add(cs); root.userData.contactShadow = cs;
   return root;
 }
 let GLOWG = null;
@@ -483,7 +511,7 @@ export function makeOre(i) {
 }
 export function makeGhost(type, team = 0) {
   const o = makeMesh(type, team);
-  o.userData.ring.visible = false; o.userData.animate = null;
+  o.userData.ring.visible = false; if (o.userData.contactShadow) o.userData.contactShadow.visible = false; o.userData.animate = null;
   o.traverse(c => { if (c.isMesh) { c.material = mat(0x33ff33, true, 0.45); c.castShadow = false; } });
   return o;
 }
