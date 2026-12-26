@@ -96,10 +96,11 @@ export function bakeAlbedo(S = 2048) {
     const x = -HALF + (i + 0.5) / S * MAP, z = -HALF + (j + 0.5) / S * MAP, gx = (i + 0.5) / S * G, gz = (j + 0.5) / S * G;
     const h = H(gx, gz), sx = (H(gx + 1, gz) - H(gx - 1, gz)) / (2 * cell), sz = (H(gx, gz + 1) - H(gx, gz - 1)) / (2 * cell), slope = Math.hypot(sx, sz);
     const n1 = fbm(x * 0.05, z * 0.05), n2 = fbm(x * 0.4, z * 0.4, 3), n3 = vnoise(x * 2.2, z * 2.2), px = hash(i, j);
-    // grass: lush/dry variation
-    let col = mix([0.20, 0.33, 0.11], [0.38, 0.42, 0.18], Math.min(1, Math.max(0, (n1 - 0.4) * 3)));
-    col = mix(col, [0.15, 0.26, 0.09], Math.max(0, n2 - 0.55) * 2);
-    col = col.map(v => v * (0.86 + n3 * 0.22 + (px - 0.5) * 0.1));
+    // v52: broad low-frequency macro biome patches (zero per-pixel speckle noise)
+    const n0 = fbm(x * 0.017 + 13, z * 0.017 + 7, 3);
+    let col = mix([0.18, 0.30, 0.11], [0.37, 0.40, 0.18], Math.min(1, Math.max(0, (n0 - 0.36) * 2.8)));
+    col = mix(col, [0.14, 0.24, 0.09], Math.min(1, Math.max(0, (n1 - 0.52) * 2.6)));
+    col = col.map(v => v * (0.90 + n2 * 0.18));
     // dirt patches + packed earth around bases and ore fields
     const dirtT = Math.min(1, Math.max(0, (fbm(x * 0.09 + 40, z * 0.09) - 0.58) * 6) + Math.max(0, 1 - Math.abs(nearBase(x, z) - 30) / 6) * 0.75 * n2 + (nearBase(x, z) < 27 ? 0.35 + 0.3 * n2 : 0));
     const dirt = [0.40 + n3 * 0.08, 0.31 + n3 * 0.06, 0.20 + n3 * 0.04];
@@ -108,7 +109,7 @@ export function bakeAlbedo(S = 2048) {
     col = mix(col, [0.48, 0.36, 0.16], Math.min(0.85, oreT));
     // rock on slopes and highlands, layered strata
     const strata = 0.5 + 0.5 * Math.sin(h * 3.1 + n2 * 2.5);
-    const rock = mix([0.36, 0.34, 0.32], [0.52, 0.5, 0.46], strata * 0.6 + n3 * 0.4).map(v => v * (0.85 + (px - 0.5) * 0.2));
+    const rock = mix([0.36, 0.34, 0.32], [0.52, 0.5, 0.46], strata * 0.6 + n2 * 0.4).map(v => v * (0.88 + n3 * 0.14));
     const rockT = Math.min(1, Math.max(0, (slope - 0.55 + (n2 - 0.5) * 0.4) * 3.5) + Math.max(0, (h - 9 + n1 * 3) * 0.35));
     col = mix(col, rock, rockT);
     // snow caps on outer peaks
@@ -120,7 +121,7 @@ export function bakeAlbedo(S = 2048) {
     if (h < -2.2) col = mix(col, [0.22, 0.27, 0.25], Math.min(1, (-2.2 - h) * 0.6));
     // cheap baked AO from local concavity
     const lap = (H(gx + 2, gz) + H(gx - 2, gz) + H(gx, gz + 2) + H(gx, gz - 2)) / 4 - h;
-    const ao = Math.max(0.7, Math.min(1.08, 1 - lap * 0.5));
+    const ao = Math.max(0.58, Math.min(1.10, 1 - lap * 0.85));
     if (i % SK === 0 && j % SK === 0) { // splat sample: same masks as the baked albedo
       const q = ((SS - 1 - j / SK) * SS + i / SK) * 4, wd = Math.min(1, dirtT + Math.min(0.85, oreT)), wr = rockT, ws = Math.max(sandT, h < -1.9 ? 1 : 0);
       let wg = Math.max(0, 1 - wd), w2 = wd * (1 - wr), w3 = wr, w4 = ws; wg *= (1 - wr) * (1 - ws); const wsum = wg + w2 * (1 - ws) + w3 * (1 - ws) + w4 || 1;
@@ -188,6 +189,69 @@ export class Terrain {
             c.scale.setScalar(1.05);
             c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
             this.v48Props.add(c);
+          }
+        }
+      }).catch(() => {});
+      loader.loadAsync('assets/props/alien_broadleaf_tree.glb?v=52').then(g => {
+        const src = g.scene; src.updateMatrixWorld(true);
+        const parts = [];
+        src.traverse(m => {
+          if (!m.isMesh || !m.geometry) return;
+          const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld);
+          const mat = m.material ? m.material.clone() : new THREE.MeshStandardMaterial({ color: 0x26442c, roughness: 0.9 });
+          mat.roughness = Math.max(mat.roughness || 0.82, 0.88);
+          if (mat.emissive) mat.emissiveIntensity = 0;
+          const isFol = !/trunk|bark|stem/i.test((m.name || '') + ' ' + (mat.name || ''));
+          if (isFol) { mat.roughness = 0.92; mat.metalness = 0.0; mat.envMapIntensity = 0.44; }
+          parts.push({ geo, mat, isFoliage: isFol });
+        });
+        if (parts.length && this._broadMatrices && this._broadMatrices.length) {
+          const n = this._broadMatrices.length;
+          const vis = this._broadFallback ? this._broadFallback.every(im => im.visible) : true;
+          for (const part of parts) {
+            const im = new THREE.InstancedMesh(part.geo, part.mat, n);
+            const cTmp = new THREE.Color();
+            for (let i = 0; i < n; i++) {
+              im.setMatrixAt(i, this._broadMatrices[i]);
+              if (part.isFoliage) {
+                cTmp.setHSL(0.28 + hash2(i, 6, 4) * 0.06, 0.16 + hash2(i, 7, 4) * 0.10, 0.72 + hash2(i, 8, 4) * 0.20);
+                im.setColorAt(i, cTmp);
+              }
+            }
+            im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+            im.castShadow = true; im.receiveShadow = true; im.visible = vis;
+            scene.add(im); (this.instanced = this.instanced || []).push(im);
+          }
+          if (this._broadFallback) {
+            for (const old of this._broadFallback) {
+              old.visible = false; scene.remove(old);
+              if (this.instanced) { const idx = this.instanced.indexOf(old); if (idx >= 0) this.instanced.splice(idx, 1); }
+            }
+          }
+        }
+      }).catch(() => {});
+      loader.loadAsync('assets/props/prop_ore_crystal.glb?v=52').then(g => {
+        const src = g.scene; src.updateMatrixWorld(true);
+        const parts = [];
+        src.traverse(m => {
+          if (!m.isMesh || !m.geometry) return;
+          const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld);
+          const mat = m.material ? m.material.clone() : new THREE.MeshStandardMaterial({ color: 0xffc844, roughness: 0.25, metalness: 0.35 });
+          parts.push({ geo, mat });
+        });
+        if (parts.length && this._oreMatrices && this._oreMatrices.length) {
+          const n = this._oreMatrices.length;
+          for (const part of parts) {
+            const im = new THREE.InstancedMesh(part.geo, part.mat, n);
+            for (let i = 0; i < n; i++) im.setMatrixAt(i, this._oreMatrices[i]);
+            im.instanceMatrix.needsUpdate = true; im.castShadow = true; im.receiveShadow = true;
+            scene.add(im); (this.instanced = this.instanced || []).push(im);
+          }
+          if (this._oreFallback) {
+            for (const old of this._oreFallback) {
+              old.visible = false; scene.remove(old);
+              if (this.instanced) { const idx = this.instanced.indexOf(old); if (idx >= 0) this.instanced.splice(idx, 1); }
+            }
           }
         }
       }).catch(() => {});
@@ -281,7 +345,7 @@ export class Terrain {
     outer.geometry = ring; outer.rotation.x = 0; scene.add(outer); this.outer = outer;
     // water: glossy PBR with animated normal map and sky reflections
     const wn = waterNormal();
-    this.waterMat = new THREE.MeshStandardMaterial({ color: 0x1b4a63, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.82, normalMap: wn, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.6 });
+    this.waterMat = new THREE.MeshStandardMaterial({ color: 0x15445e, roughness: 0.04, metalness: 0.28, transparent: true, opacity: 0.86, normalMap: wn, normalScale: new THREE.Vector2(0.54, 0.54), envMapIntensity: 2.1 });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(MAP * 1.44, MAP * 1.44), this.waterMat);
     water.rotation.x = -Math.PI / 2; water.position.y = -2.2; water.receiveShadow = true; scene.add(water); this.water = water;
     this.scatter(scene);
@@ -326,7 +390,10 @@ export class Terrain {
       return mat;
     });
     const bt = trunk.clone(); bt.scale(1.3, 1.25, 1.3);
-    inst(bt, bark, broadPts, treeFn(broadPts, 0.7, 0.5)); inst(broad, fol, broadPts, treeFn(broadPts, 0.7, 0.5), true, 'broad');
+    const broadTrIm = inst(bt, bark, broadPts, treeFn(broadPts, 0.7, 0.5));
+    const broadFoIm = inst(broad, fol, broadPts, treeFn(broadPts, 0.7, 0.5), true, 'broad');
+    this._broadFallback = [broadTrIm, broadFoIm];
+    this._broadMatrices = broadPts.map(([x, z], i) => { const mat = new THREE.Matrix4(); broadFoIm.getMatrixAt(i, mat); return mat; });
     // rocks / boulders
     const rockG = new THREE.DodecahedronGeometry(1, 1); jitter(rockG, 0.25, 77); rockG.scale(1, 0.62, 1);
     const rockM = new THREE.MeshStandardMaterial({ color: 0x8a857d, roughness: 0.9, flatShading: true, normalMap: groundNormal(), normalScale: new THREE.Vector2(1.5, 1.5) });
@@ -352,13 +419,19 @@ export class Terrain {
         veinPts.push([o.x + Math.cos(a) * dist, o.z + Math.sin(a) * dist]);
       }
     }
-    inst(veinGeo, veinMat, veinPts, (x, z, i) => {
+    const oreVeinIm = inst(veinGeo, veinMat, veinPts, (x, z, i) => {
       const sc = 0.55 + hash2(i, 3, 51) * 1.15;
       p.set(x, heightAt(x, z) + sc * 0.22, z);
       e.set((hash2(i, 1, 51) - 0.5) * 0.6, hash2(i, 2, 51) * 6.28, (hash2(i, 4, 51) - 0.5) * 0.6);
       q.setFromEuler(e); s.set(sc * 0.7, sc * 1.5, sc * 0.7);
       col.setHex(i % 4 === 0 ? 0x5be8ff : 0xffcb47);
     }, false, 'oreVeins');
+    this._oreFallback = [oreVeinIm];
+    this._oreMatrices = veinPts.map(([x, z], i) => {
+      const mat = new THREE.Matrix4(), sc = 0.7 + hash2(i, 3, 51) * 0.85;
+      mat.compose(new THREE.Vector3(x, heightAt(x, z) - 0.08, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, hash2(i, 2, 51) * 6.28, 0)), new THREE.Vector3(sc, sc, sc));
+      return mat;
+    });
     const gPts = place(7000, 6, 7, (x, z) => { const h = heightAt(x, z); return h > -1.0 && h < 8 && slopeAt(x, z) < 0.6 && nearBase(x, z) > 27; });
     this.grass = inst(tuft, grassM, gPts, (x, z, i) => { const k = 0.6 + hash2(i, 1, 17) * 0.8; p.set(x, heightAt(x, z) - 0.05, z); e.set(0, hash2(i, 2, 17) * 6.28, 0); q.setFromEuler(e); s.set(k, k * (0.7 + hash2(i, 3, 17) * 0.7), k); col.setHSL(0.36 + hash2(i, 4, 17) * 0.07, 0.3, 0.4 + hash2(i, 5, 17) * 0.14); }, false, 'grass'); // teal-mint to sit on the alien grass layer
   }

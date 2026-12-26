@@ -12,6 +12,14 @@ const RACE_COL = { BlueAvian: 0x6fb6ff, Reptilian: 0x6fbf4a, Nordic: 0xcdb98a, M
 function procedural(type, race) {
   const g = new THREE.Group(), c = RACE_COL[race] || 0x999999, base = M(0x5a5f66), acc = M(c, { emissive: c, emissiveIntensity: 0.25 });
   const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  if (type === 'aa') {
+    const m = glbMesh('aa_turret', tc);
+    if (m) {
+      const root = new THREE.Group(); root.add(m);
+      const tg = m.getObjectByName('turret_group'); if (tg) root.userData.turret = tg;
+      return root;
+    }
+  }
   if (type === 'turret') { add(new THREE.CylinderGeometry(1.4, 1.7, 1.2, 10), base, 0, 0.6, 0); add(new THREE.BoxGeometry(1.4, 0.9, 1.6), acc, 0, 1.65, 0); add(new THREE.CylinderGeometry(0.16, 0.16, 2, 8).rotateX(Math.PI / 2), base, 0, 1.7, 1.4); }
   else if (type === 'aaturret') { add(new THREE.CylinderGeometry(1.3, 1.6, 1.0, 10), base, 0, 0.5, 0); for (const s of [-0.45, 0.45]) add(new THREE.CylinderGeometry(0.2, 0.2, 2.2, 8).rotateX(-0.9), acc, s, 1.9, 0.3); }
   else if (type === 'wall') { add(new THREE.BoxGeometry(SEG, 2.4, 1.3), base, 0, 1.2, 0); add(new THREE.BoxGeometry(SEG, 0.3, 1.45), acc, 0, 2.3, 0); }
@@ -42,7 +50,7 @@ const LM_TINT = { BlueAvian: 0x4f9dff, Reptilian: 0x4fbf5a, Nordic: 0xd9b26a, Ma
 const UNIT_GLB = {
   rifle: { key: 'rifle', yaw: 0, ring: 0.52, tint: true },
   rocket: { key: 'rocket', yaw: 0, ring: 0.56, tint: true },
-  demolition: { key: 'rifle', yaw: 0, ring: 0.58, tint: true, scale: 1.10 },
+  demolition: { key: 'demolition', yaw: 0, ring: 0.58, tint: true },
   harvester: { key: 'harvester', yaw: 0, ring: 1.48, tint: true },
   tank: { key: 'tank', yaw: 0, ring: 1.45, tint: true },
   orb: { key: 'orb', yaw: 0, ring: 1.2 }, queen: { key: 'queen', yaw: 0, ring: 1.6 }, shifter: { key: 'shifter', yaw: 0, ring: 0.6 }, berserker: { key: 'berserker', yaw: 0, ring: 0.65 }, swarmling: { key: 'swarmling', yaw: 0, ring: 0.55 }
@@ -56,7 +64,7 @@ export function raceMesh(type, team, race) {
     const disc = new THREE.Mesh(new THREE.RingGeometry(BUILD[type].r * 0.95, BUILD[type].r * 1.08, 32).rotateX(-Math.PI / 2), M(tc, { emissive: tc, emissiveIntensity: 0.6 })); disc.position.y = 0.06; root.add(disc);
     return root;
   }
-  if (type === 'cy' || type === 'power' || type === 'barracks' || type === 'factory') {
+  if (type === 'cy' || type === 'power' || type === 'barracks' || type === 'factory' || type === 'refinery' || type === 'biofarm' || type === 'vault' || type === 'beacon') {
     const m = glbMesh(type, tc); if (!m) return null;
     const root = new THREE.Group(); root.add(m); return root;
   }

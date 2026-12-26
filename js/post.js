@@ -40,8 +40,8 @@ async function makeTSL(THREE, renderer, scene, camera, sun) {
     const { ao } = await import('three/addons/tsl/display/GTAONode.js');
     const { gaussianBlur } = await import('three/addons/tsl/display/GaussianBlurNode.js');
     const aoN = ao(scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal'), camera);
-    aoN.resolutionScale = 0.5; aoN.radius.value = 1.6; aoN.thickness.value = 2.5; aoN.distanceExponent.value = 1.4; aoN.scale.value = 1.25;
-    aoMul = mix(float(1), gaussianBlur(aoN.getTextureNode(), null, 2).r, 0.85);
+    aoN.resolutionScale = 0.5; aoN.radius.value = 1.85; aoN.thickness.value = 2.6; aoN.distanceExponent.value = 1.35; aoN.scale.value = 1.48;
+    aoMul = mix(float(1), gaussianBlur(aoN.getTextureNode(), null, 2).r, 0.90);
   }
   const { bloom } = await import('three/addons/tsl/display/BloomNode.js');
   const { fxaa } = await import('three/addons/tsl/display/FXAANode.js');
@@ -58,7 +58,7 @@ async function makeTSL(THREE, renderer, scene, camera, sun) {
   for (const tier of TIERS) {
     let col = base;
     if (tier === 'High' && aoMul) col = col.mul(aoMul);
-    if (tier !== 'Low' && !off('bloom')) col = col.add(bloom(col, tier === 'High' ? 0.5 : 0.4, 0.4, 1.3));
+    if (tier !== 'Low' && !off('bloom')) col = col.add(bloom(col, tier === 'High' ? 0.48 : 0.36, 0.42, 1.05));
     col = grade(col);
     outputs[tier] = off('aa') ? null : (tier === 'High' ? smaa : fxaa)(renderOutput(col));
     if (!outputs[tier]) outputs[tier] = col;
@@ -88,7 +88,7 @@ async function makeGL(THREE, renderer, scene, camera) {
       const rt = new THREE.WebGLRenderTarget(sz.x, sz.y, { type: THREE.HalfFloatType, samples: 4 }); // keep MSAA through the composer
       composer = new EffectComposer(renderer, rt);
       composer.addPass(new RenderPass(scene, camera));
-      bloomPass = new UnrealBloomPass(new THREE.Vector2(sz.x / 2, sz.y / 2), 0.45, 0.4, 1.3); composer.addPass(bloomPass);
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(sz.x / 2, sz.y / 2), 0.34, 0.42, 1.05); composer.addPass(bloomPass);
       composer.addPass(new OutputPass());
     } catch (e) { console.warn('[post] composer unavailable', e); composer = null; }
   }
@@ -97,6 +97,7 @@ async function makeGL(THREE, renderer, scene, camera) {
     info,
     setTier(t) {
       cur = t; info.bloom = !!composer && t === 'High';
+      if (bloomPass) { bloomPass.strength = 0.42; bloomPass.threshold = 1.05; }
       if (!off('grade')) { cv.style.filter = t === 'Low' ? 'contrast(1.06) saturate(1.1)' : 'contrast(1.08) saturate(1.14) brightness(1.02)'; vig.style.display = ''; }
     },
     render() { if (composer && cur === 'High') composer.render(); else renderer.render(scene, camera); },

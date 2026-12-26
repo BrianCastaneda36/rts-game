@@ -165,6 +165,46 @@ function makeRingTexture() {
   return tex;
 }
 
+
+function makePlanetCloudTexture() {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, 512, 256);
+  let sd = 91823;
+  const r = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+  // Swirling trade-wind cloud bands + soft cyclone wisps
+  for (let i = 0; i < 160; i++) {
+    const x = r() * 512, y = 22 + r() * 212;
+    const rx = 24 + r() * 78, ry = 5 + r() * 14;
+    const a = 0.08 + r() * 0.22;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, rx);
+    g.addColorStop(0, `rgba(240,248,255,${a.toFixed(3)})`);
+    g.addColorStop(0.55, `rgba(215,234,250,${(a * 0.55).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(200,225,250,0)');
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx); ctx.translate(-x, -y);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rx, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+let _PLUME_TEX = null;
+function getPlumeTex() {
+  if (_PLUME_TEX) return _PLUME_TEX;
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  g.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  g.addColorStop(0.35, 'rgba(110,210,255,0.32)');
+  g.addColorStop(0.78, 'rgba(185,244,255,0.82)');
+  g.addColorStop(1.0, 'rgba(255,255,255,1.0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 128);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  return (_PLUME_TEX = tex);
+}
+
 function makeShipMesh(kind, team, raceKey) {
   const g = new THREE.Group();
   const race = RACES[raceKey] || {};
@@ -219,19 +259,20 @@ function makeShipMesh(kind, team, raceKey) {
     thr.rotation.x = Math.PI / 2;
     thr.position.set(s * (isCorvette ? 0.42 : 0.28), 0, isCorvette ? -1.65 : -1.25);
     g.add(thr);
+    const pTex = getPlumeTex();
     const plumeOuter = new THREE.Mesh(
-      new THREE.ConeGeometry(isCorvette ? 0.28 : 0.18, isCorvette ? 1.85 : 1.35, 8),
-      new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.CylinderGeometry(0.02, isCorvette ? 0.26 : 0.17, isCorvette ? 2.1 : 1.5, 8, 1, true),
+      new THREE.MeshBasicMaterial({ map: pTex, color: accentHex, transparent: true, opacity: 0.68, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     plumeOuter.rotation.x = -Math.PI / 2;
-    plumeOuter.position.set(s * (isCorvette ? 0.42 : 0.28), 0, isCorvette ? -2.75 : -2.1);
+    plumeOuter.position.set(s * (isCorvette ? 0.42 : 0.28), 0, isCorvette ? -2.85 : -2.15);
     g.add(plumeOuter);
     const plumeCore = new THREE.Mesh(
-      new THREE.ConeGeometry(isCorvette ? 0.14 : 0.09, isCorvette ? 1.05 : 0.78, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.CylinderGeometry(0.01, isCorvette ? 0.12 : 0.08, isCorvette ? 1.15 : 0.82, 8, 1, true),
+      new THREE.MeshBasicMaterial({ map: pTex, color: 0xd8f8ff, transparent: true, opacity: 0.86, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     plumeCore.rotation.x = -Math.PI / 2;
-    plumeCore.position.set(s * (isCorvette ? 0.42 : 0.28), 0, isCorvette ? -2.35 : -1.8);
+    plumeCore.position.set(s * (isCorvette ? 0.42 : 0.28), 0, isCorvette ? -2.38 : -1.82);
     g.add(plumeCore);
     if (!g.userData.plumes) g.userData.plumes = [];
     g.userData.plumes.push(plumeOuter, plumeCore);
@@ -417,6 +458,10 @@ export class SpaceArena {
     this.planet = new THREE.Mesh(new THREE.SphereGeometry(56, 36, 26), planetMat);
     this.planet.position.set(-44, -86, -52);
     this.group.add(this.planet);
+    const cloudMat = new THREE.MeshStandardMaterial({ map: makePlanetCloudTexture(), transparent: true, opacity: 0.72, roughness: 0.9, metalness: 0.0, depthWrite: false });
+    this.planetClouds = new THREE.Mesh(new THREE.SphereGeometry(56.75, 36, 26), cloudMat);
+    this.planetClouds.position.copy(this.planet.position);
+    this.group.add(this.planetClouds);
 
     const atmoHalo = new THREE.Sprite(new THREE.SpriteMaterial({
       map: makeAtmosphereHaloTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
@@ -597,6 +642,7 @@ export class SpaceArena {
       }
     }
     if (this.planet) this.planet.rotation.y += dt * 0.015;
+    if (this.planetClouds) this.planetClouds.rotation.y += dt * 0.026;
 
     // Gentle orbital bob + banking for AI/non-possessed ships
     for (const e of this.game.entities) {

@@ -3,6 +3,18 @@ import { THREE } from './T.js';
 import { softTex, flareTex, scorchTex } from './textures.js';
 import { heightAt } from './terrain.js';
 
+function shockRingTex() {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 34, 64, 64, 63);
+  g.addColorStop(0, 'rgba(255,255,255,0)');
+  g.addColorStop(0.55, 'rgba(255,235,190,0.45)');
+  g.addColorStop(0.78, 'rgba(255,255,255,1)');
+  g.addColorStop(0.92, 'rgba(255,180,90,0.65)');
+  g.addColorStop(1, 'rgba(255,140,40,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 const MAXP = 1100, MAXD = 220, MAXS = 90, MAXL = 6, MAXR = 24, MAXC = 60;
 export class FX {
   constructor(scene) {
@@ -28,8 +40,8 @@ export class FX {
     // pooled dynamic point lights (fixed budget so shader permutations never change)
     this.lights = []; for (let i = 0; i < MAXL; i++) { const l = new THREE.PointLight(0xffa050, 0, 30, 2); scene.add(l); this.lights.push({ l, t: 0, life: 1, i0: 0 }); }
     // shockwave rings
-    const rg = new THREE.RingGeometry(0.7, 1, 40).rotateX(-Math.PI / 2);
-    this.rings = []; for (let i = 0; i < MAXR; i++) { const m = new THREE.MeshBasicMaterial({ map: softTex(), color: 0xffe0b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); const me = new THREE.Mesh(rg, m); me.visible = false; me.renderOrder = 3; scene.add(me); this.rings.push({ me, t: 0, life: 1, size: 1, on: false }); }
+    const rg = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), rTex = shockRingTex();
+    this.rings = []; for (let i = 0; i < MAXR; i++) { const m = new THREE.MeshBasicMaterial({ map: rTex, color: 0xffe0b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); const me = new THREE.Mesh(rg, m); me.visible = false; me.renderOrder = 3; scene.add(me); this.rings.push({ me, t: 0, life: 1, size: 1, on: false }); }
     // brass shell casings
     const cg = new THREE.CylinderGeometry(0.035, 0.035, 0.14, 6).rotateZ(Math.PI / 2), cm = new THREE.MeshStandardMaterial({ color: 0xd8a640, roughness: 0.3, metalness: 1 });
     this.casings = []; for (let i = 0; i < MAXC; i++) { const me = new THREE.Mesh(cg, cm); me.visible = false; scene.add(me); this.casings.push({ me, vel: new THREE.Vector3(), spin: new THREE.Vector3(), t: 0, life: 0, on: false }); }
@@ -81,6 +93,7 @@ export class FX {
       this.spawn(true, pos, { life: 0.09, s0: 2.6 * big, s1: 3.5 * big, c0: 0xffffff, c1: 0x9fd0ff });
       for (let i = 0; i < 14; i++) this.spawn(true, pos, { vel: v3(rr(10), 2 + Math.random() * 7, rr(10)), life: 0.4 + Math.random() * 0.4, s0: 0.18, s1: 0.04, c0: 0xffffff, c1: 0xffb040, grav: 18, drag: 0.4 });
       this.flash(pos, 2.5 * big, 0.12, 0xdfe8ff);
+      this.ring(pos, 2.2 * big, 0.24, 0xbce6ff);
     }
   }
   // layered explosion: flash, fireball, shockwave ring, smoke column, embers, ground dust, scorch

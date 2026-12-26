@@ -166,7 +166,7 @@ export class Game {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const fogCol = new THREE.Color(0xbcd3e6);
-    scene.background = fogCol; scene.fog = new THREE.Fog(fogCol, 72, 265);
+    scene.background = fogCol; scene.fog = new THREE.Fog(fogCol, 80, 280);
     // v48 AAA atmosphere: sky horizon gradient dome + glowing sun corona halo (100% WebGPURenderer safe)
     this.skyDome = makeSkyDome(); scene.add(this.skyDome);
     this.sunHalo = makeSunHalo(); this.sunHalo.position.set(260, 290, 185); scene.add(this.sunHalo);
@@ -185,10 +185,10 @@ export class Game {
     scene.environment = skyEnv(); if ('environmentIntensity' in scene) scene.environmentIntensity = 0.78;
     this.later(() => import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync('assets/env/sky_kloppenheim06_256.hdr')) // deferred: the painted sky covers the first seconds
       .then(t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = t; this.envHDR = t; }).catch(e => console.warn('[env] HDRI unavailable, painted sky kept', e.message)));
-    this.hemi = new THREE.HemisphereLight(0xd4e8ff, 0x827966, 1.04); scene.add(this.hemi);
+    this.hemi = new THREE.HemisphereLight(0xdcecff, 0x8c7f68, 1.06); scene.add(this.hemi);
     this.fill = new THREE.DirectionalLight(0x88b4ff, 0.85); this.fill.position.set(-75, 45, -60); scene.add(this.fill);
     this.rim = new THREE.DirectionalLight(0xd8ecff, 0.78); this.rim.position.set(-50, 32, 75); scene.add(this.rim);
-    const sun = this.sun = new THREE.DirectionalLight(0xffe4be, 3.15); sun.position.set(70, 85, 50); this.sunOff = new THREE.Vector3(70, 85, 50);
+    const sun = this.sun = new THREE.DirectionalLight(0xffe8c6, 3.25); sun.position.set(70, 85, 50); this.sunOff = new THREE.Vector3(70, 85, 50);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.00035; sun.shadow.normalBias = 0.028; sun.shadow.radius = 2.5;
     Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
     scene.add(sun); scene.add(sun.target);

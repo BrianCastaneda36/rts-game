@@ -16,15 +16,21 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   lm_interstellar: { f: 'L3_interstellar_orbital_spire', size: 7.0 },
   lm_dominion: { f: 'L4_galactic_dominion_wonder_citadel', size: 8.4 },
   // v50/v51 hero ground units & core base structures (sculpted PBR GLBs with faction_armor/faction_glow + turret_group)
-  rifle: { url: 'assets/units/unit_rifleman.glb?v=51', size: 1.45, preserveTree: true },
+  rifle: { url: 'assets/units/unit_rifleman.glb?v=52', size: 1.45, preserveTree: true },
   rocket: { url: 'assets/units/unit_rocketeer.glb?v=51', size: 1.55, preserveTree: true },
   harvester: { url: 'assets/units/unit_harvester.glb?v=51', size: 3.1, preserveTree: true },
-  tank: { url: 'assets/units/unit_tank.glb?v=51', size: 3.5, preserveTree: true },
-  cy: { url: 'assets/buildings/hq_command.glb?v=50', size: 8.8, preserveTree: true },
+  tank: { url: 'assets/units/unit_tank.glb?v=52', size: 3.5, preserveTree: true },
+  cy: { url: 'assets/buildings/hq_command.glb?v=52', size: 8.8, preserveTree: true },
   power: { url: 'assets/buildings/bldg_power_plant.glb?v=51', size: 5.4, preserveTree: true },
   barracks: { url: 'assets/buildings/bldg_barracks.glb?v=51', size: 5.6, preserveTree: true },
   factory: { url: 'assets/buildings/bldg_war_factory.glb?v=51', size: 7.2, preserveTree: true },
   turret_bldg: { url: 'assets/buildings/bldg_turret.glb?v=51', size: 3.4, preserveTree: true },
+  demolition: { url: 'assets/units/unit_demolition.glb?v=52', size: 1.50, preserveTree: true },
+  refinery: { url: 'assets/buildings/bldg_refinery.glb?v=52', size: 7.2, preserveTree: true },
+  biofarm: { url: 'assets/buildings/bldg_bio_farm.glb?v=52', size: 5.2, preserveTree: true },
+  vault: { url: 'assets/buildings/bldg_vault.glb?v=52', size: 5.6, preserveTree: true },
+  aa_turret: { url: 'assets/buildings/bldg_aa_turret.glb?v=52', size: 3.2, preserveTree: true },
+  beacon: { url: 'assets/buildings/bldg_colony_beacon.glb?v=52', size: 6.0, preserveTree: true },
   // wave 1 race units (v1 GLBs; drop-in replace the files for v2)
   orb: { f: '13_avian_orb_glider', size: 3.0 }, shifter: { f: '14_reptilian_shapeshifter', size: 1.3, run: [0.65, 0.5] }, berserker: { f: '15_nordic_berserker', size: 1.5 },
   swarmling: { f: '16_mantis_swarmling', size: 1.4, run: [0.35, 0.25] }, queen: { f: '17_mantis_hive_queen', size: 4.2 },
@@ -145,7 +151,7 @@ const BASIS = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basi
 // Streaming loader: preloadGLB() sets up the loaders and the essentials (the Planetfall beacon placed at every start), then
 // streams every other model in the background, 3 at a time. LQ v2 files first everywhere; setQuality('High') swaps in _hq later.
 // startGame() moves the match's races to the front of the queue (prioritizeRaces) instead of waiting for all 25 models.
-const ESSENTIAL = ['lm_planetfall', 'rifle', 'rocket', 'harvester', 'tank', 'cy', 'power', 'barracks', 'factory', 'turret_bldg'];
+const ESSENTIAL = ['lm_planetfall', 'rifle', 'rocket', 'demolition', 'harvester', 'tank', 'cy', 'power', 'barracks', 'factory', 'refinery', 'biofarm', 'vault', 'beacon', 'turret_bldg', 'aa_turret'];
 const QUEUE = []; let active = 0; const CONC = 3;
 GLB.halt = () => { GLB.halted = true; window.__sfNoWorkers = true; QUEUE.length = 0; GLB._loader = null; try { if (GLB.ktx2Loader && GLB.ktx2Loader.dispose) GLB.ktx2Loader.dispose(); } catch (e) {} }; // page replacement: no new fetches, decoder workers terminated
 export const RACE_KEYS = r => ({ BlueAvian: ['orb'], Reptilian: ['shifter'], Nordic: ['berserker'], Mantis: ['swarmling', 'queen'] }[r] || [])
@@ -237,6 +243,26 @@ async function tierSwap(tier) {
 }
 // grey-ish materials take the tint (race/team colour); coloured/emissive parts keep their look.
 // The tint only ever changes material.color, which three multiplies with the base-colour map: a colour multiply, no shader or texture edits (same for every GLB).
+
+let _ARMOR_BUMP = null;
+function getArmorBump() {
+  if (_ARMOR_BUMP) return _ARMOR_BUMP;
+  if (typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, 128, 128);
+  // Subtle machined panel seams + rivets + brushed grain
+  ctx.strokeStyle = '#525252'; ctx.lineWidth = 2;
+  ctx.strokeRect(4, 4, 120, 120);
+  ctx.beginPath(); ctx.moveTo(0, 64); ctx.lineTo(128, 64); ctx.moveTo(64, 0); ctx.lineTo(64, 128); ctx.stroke();
+  ctx.strokeStyle = '#a4a4a4'; ctx.lineWidth = 1;
+  ctx.strokeRect(6, 6, 116, 116);
+  ctx.fillStyle = '#606060';
+  for (const x of [12, 56, 72, 116]) for (const y of [12, 56, 72, 116]) ctx.fillRect(x, y, 2, 2);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 2);
+  return (_ARMOR_BUMP = tex);
+}
 function tintMat(m, tint, amt) {
   const key = m.uuid + ':' + tint + ':' + amt; if (MATS[key]) return MATS[key];
   const c = m.clone(), hsl = {}; c.color.getHSL(hsl);
@@ -256,12 +282,20 @@ export function glbMesh(key, tint = null, amt = 0.55) {
         if (!tintCol) return m;
         const mn = (m.name || '').toLowerCase();
         if (mn.includes('faction_armor')) {
-          const nm = m.clone(); nm.color.copy(tintCol); return nm;
+          const nm = m.clone();
+          // v52: military anodized alloy blend (never flat plastic toy saturation)
+          nm.color.copy(tintCol).lerp(new THREE.Color(0x202a36), 0.44);
+          nm.metalness = Math.max(nm.metalness ?? 0.42, 0.54);
+          nm.roughness = Math.min(Math.max(nm.roughness ?? 0.44, 0.36), 0.50);
+          nm.envMapIntensity = 0.92;
+          if (!nm.normalMap && !nm.bumpMap) { const b = getArmorBump(); if (b) { nm.bumpMap = b; nm.bumpScale = 0.036; } }
+          return nm;
         }
         if (mn.includes('faction_glow')) {
-          const nm = m.clone(); nm.color.copy(tintCol); if (nm.emissive) { nm.emissive.copy(tintCol); nm.emissiveIntensity = Math.max(nm.emissiveIntensity || 0.9, 1.15); } return nm;
+          const nm = m.clone(); nm.color.copy(tintCol); if (nm.emissive) { nm.emissive.copy(tintCol); nm.emissiveIntensity = Math.max(nm.emissiveIntensity || 0.9, 1.25); } return nm;
         }
-        return tintMat(m, tint, amt * 0.45);
+        // v52/v53: NEVER bleed faction tint into dark gunmetal, tracks, rifles, undersuits, or concrete slabs
+        return m;
       };
       o.material = Array.isArray(o.material) ? o.material.map(applySlot) : applySlot(o.material);
     });
