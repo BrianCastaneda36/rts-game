@@ -176,13 +176,18 @@
     this.dir = direction === 'out' ? -1 : 1;
     this.active = true;
     this.t = this.dir > 0 ? 0 : 1;
-    this._startMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    this._startMs = now; this._lastMs = now;
   };
   Dive.prototype.update = function (dt) {
     if (!this.active) return { t: this.t, e: smootherstep(this.t), done: true };
     var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-    var wallFrac = Math.min(1, Math.max(0, (now - (this._startMs || now)) / Math.max(120, this.duration * 1000)));
-    if (dt > 0.08 || wallFrac >= 0.65) { this.t = this.dir > 0 ? 1 : 0; this.active = false; return { t: this.t, e: smootherstep(this.t), done: true }; }
+    var wallDt = (now - (this._lastMs || this._startMs || now)) / 1000;
+    this._lastMs = now;
+    var wallElapsed = now - (this._startMs || now);
+    var wallFrac = Math.min(1, Math.max(0, wallElapsed / Math.max(120, this.duration * 1000)));
+    // v53: snap immediately on slow software-WebGL frames using real unclamped wallDt (game.js clamps dt to 0.05s)
+    if (wallDt > 0.14 || wallElapsed > 350 && wallDt > 0.07 || wallFrac >= 0.85) { this.t = this.dir > 0 ? 1 : 0; this.active = false; return { t: this.t, e: smootherstep(this.t), done: true }; }
     var simStep = this.dir * dt / this.duration;
     if (this.dir > 0) this.t = Math.max(this.t + simStep, wallFrac);
     else this.t = Math.min(this.t + simStep, 1 - wallFrac);

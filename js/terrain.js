@@ -230,7 +230,7 @@ export class Terrain {
           }
         }
       }).catch(() => {});
-      loader.loadAsync('assets/props/prop_ore_crystal.glb?v=52').then(g => {
+      loader.loadAsync('assets/props/prop_ore_crystal.glb?v=53').then(g => {
         const src = g.scene; src.updateMatrixWorld(true);
         const parts = [];
         src.traverse(m => {
@@ -255,7 +255,7 @@ export class Terrain {
           }
         }
       }).catch(() => {});
-      loader.loadAsync('assets/props/alien_crystal_rock.glb?v=49').then(g => {
+      Promise.reject('replaced_by_v52_ore').then(g => {
         const src = g.scene;
         for (const o of ORE_FIELDS) {
           for (let k = 0; k < 4; k++) {
@@ -270,7 +270,7 @@ export class Terrain {
           }
         }
       }).catch(() => {});
-      loader.loadAsync('assets/props/alien_pine_tree.glb?v=51').then(g => {
+      loader.loadAsync('assets/props/alien_pine_tree.glb?v=53').then(g => {
         const src = g.scene;
         src.updateMatrixWorld(true);
         const parts = [];
@@ -345,7 +345,7 @@ export class Terrain {
     outer.geometry = ring; outer.rotation.x = 0; scene.add(outer); this.outer = outer;
     // water: glossy PBR with animated normal map and sky reflections
     const wn = waterNormal();
-    this.waterMat = new THREE.MeshStandardMaterial({ color: 0x15445e, roughness: 0.04, metalness: 0.28, transparent: true, opacity: 0.86, normalMap: wn, normalScale: new THREE.Vector2(0.54, 0.54), envMapIntensity: 2.1 });
+    this.waterMat = new THREE.MeshStandardMaterial({ color: 0x1e5c7a, roughness: 0.05, metalness: 0.38, transparent: true, opacity: 0.88, normalMap: wn, normalScale: new THREE.Vector2(0.85, 0.85), envMapIntensity: 2.6 });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(MAP * 1.44, MAP * 1.44), this.waterMat);
     water.rotation.x = -Math.PI / 2; water.position.y = -2.2; water.receiveShadow = true; scene.add(water); this.water = water;
     this.scatter(scene);

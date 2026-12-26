@@ -296,13 +296,13 @@ export class DirectControl {
         }
         const n = ((o.name || '') + ' ' + (o.material.name || '')).toLowerCase();
         if (/glove|hand|palm|grip|finger/.test(n)) {
-          o.material.metalness = 0.22;
-          o.material.roughness = 0.56;
-          if (o.material.color) o.material.color.setHex(0x475569);
+          o.material.metalness = 0.14;
+          o.material.roughness = 0.80;
+          if (o.material.color) o.material.color.setHex(0x181c22);
         } else if (/arm|forearm|sleeve|cuff/.test(n)) {
-          o.material.metalness = 0.42;
-          o.material.roughness = 0.42;
-          if (o.material.color) o.material.color.setHex(0x64748b);
+          o.material.metalness = 0.26;
+          o.material.roughness = 0.62;
+          if (o.material.color) o.material.color.setHex(0x252c35);
         } else {
           // v50: preserve dark matte anodized gunmetal (never reflect skybox like bright chrome camo)
           o.material.metalness = Math.min(o.material.metalness ?? 0.42, 0.44);
@@ -313,9 +313,9 @@ export class DirectControl {
         o.material.needsUpdate = true;
       });
       const specs = [
-        ['rifle', 'assets/weapons/fp_pulse_rifle.glb?v=50', [0.24, -0.165, -0.28]],
-        ['demolition', 'assets/weapons/fp_sapper_carbine.glb?v=50', [0.24, -0.165, -0.28]],
-        ['rocket', 'assets/weapons/fp_rocket_launcher.glb?v=50', [0.26, -0.18, -0.26]],
+        ['rifle', 'assets/weapons/fp_pulse_rifle.glb?v=53', [0.24, -0.165, -0.28]],
+        ['demolition', 'assets/weapons/fp_sapper_carbine.glb?v=53', [0.24, -0.165, -0.28]],
+        ['rocket', 'assets/weapons/fp_rocket_launcher.glb?v=53', [0.26, -0.18, -0.26]],
         ['cockpit', 'assets/weapons/fp_space_cockpit.glb?v=49', [0, 0, 0]],
       ];
       for (const [key, path, off] of specs) {
@@ -773,35 +773,37 @@ export class DirectControl {
         if (!this._fpVfx) this._fpVfx = [];
         const mPos = new THREE.Vector3(); this.fpMuzzleFlash.getWorldPosition(mPos);
         const dir = new THREE.Vector3(); this.game.camera.getWorldDirection(dir).normalize();
-        const len = 26;
-        const bGeo = new THREE.CylinderGeometry(0.014, 0.030, len, 6, 1, true);
-        const bMat = new THREE.MeshBasicMaterial({ color: 0x9cf4ff, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        // v53: razor-sharp thin electric-cyan plasma bolt (starts 1.1m ahead so perspective never blooms into a white wedge)
+        const len = 18;
+        const bGeo = new THREE.CylinderGeometry(0.005, 0.008, len, 6, 1, true);
+        const bMat = new THREE.MeshBasicMaterial({ color: 0x18e6ff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
         const beam = new THREE.Mesh(bGeo, bMat);
-        beam.position.copy(mPos).addScaledVector(dir, len * 0.5 + 0.15);
+        beam.position.copy(mPos).addScaledVector(dir, len * 0.5 + 1.1);
         beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
         this.game.scene.add(beam);
-        this._fpVfx.push({ kind: 'beam', mesh: beam, geo: bGeo, mat: bMat, age: 0, life: 0.18, op0: 0.92 });
+        this._fpVfx.push({ kind: 'beam', mesh: beam, geo: bGeo, mat: bMat, age: 0, life: 0.16, op0: 0.94 });
         if (!this._fpSmokeTex) {
           const scv = document.createElement('canvas'); scv.width = 64; scv.height = 64;
           const sctx = scv.getContext('2d');
-          const sg = sctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-          sg.addColorStop(0, 'rgba(225,236,248,0.85)');
-          sg.addColorStop(0.5, 'rgba(170,190,210,0.46)');
-          sg.addColorStop(1, 'rgba(120,140,160,0)');
+          const sg = sctx.createRadialGradient(32, 32, 5, 32, 32, 28);
+          sg.addColorStop(0, 'rgba(92,102,116,0.88)');
+          sg.addColorStop(0.55, 'rgba(68,78,90,0.52)');
+          sg.addColorStop(1, 'rgba(48,56,66,0)');
           sctx.fillStyle = sg; sctx.fillRect(0, 0, 64, 64);
           this._fpSmokeTex = new THREE.CanvasTexture(scv);
         }
+        // 3 distinct separated grey muzzle smoke puffs near the barrel
+        const rightV = new THREE.Vector3(1, 0, 0).applyQuaternion(this.game.camera.quaternion);
         for (let k = 0; k < 3; k++) {
-          const op0 = 0.62 - k * 0.10;
-          const smMat = new THREE.SpriteMaterial({ map: this._fpSmokeTex, color: 0xd0e0f0, transparent: true, opacity: op0, depthWrite: false });
+          const op0 = 0.72 - k * 0.12;
+          const smMat = new THREE.SpriteMaterial({ map: this._fpSmokeTex, color: 0x7c8896, transparent: true, opacity: op0, depthWrite: false });
           const sm = new THREE.Sprite(smMat);
-          sm.position.copy(mPos).addScaledVector(dir, 0.30 + k * 0.24);
-          sm.position.y += 0.05 + k * 0.05;
-          sm.position.x += (Math.random() - 0.5) * 0.08;
-          const s0 = 0.28 + k * 0.13;
+          sm.position.copy(mPos).addScaledVector(dir, 0.22 + k * 0.28).addScaledVector(rightV, (k - 1) * 0.06);
+          sm.position.y += 0.04 + k * 0.07;
+          const s0 = 0.14 + k * 0.055;
           sm.scale.set(s0, s0, 1);
           this.game.scene.add(sm);
-          this._fpVfx.push({ kind: 'smoke', mesh: sm, mat: smMat, age: 0, life: 0.62, s0, op0, vy: 0.45 + k * 0.12 });
+          this._fpVfx.push({ kind: 'smoke', mesh: sm, mat: smMat, age: 0, life: 0.62, s0, op0, vy: 0.38 + k * 0.10 });
         }
       } catch (e) {}
     }

@@ -16,16 +16,16 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   lm_interstellar: { f: 'L3_interstellar_orbital_spire', size: 7.0 },
   lm_dominion: { f: 'L4_galactic_dominion_wonder_citadel', size: 8.4 },
   // v50/v51 hero ground units & core base structures (sculpted PBR GLBs with faction_armor/faction_glow + turret_group)
-  rifle: { url: 'assets/units/unit_rifleman.glb?v=52', size: 1.45, preserveTree: true },
+  rifle: { url: 'assets/units/unit_rifleman.glb?v=53', size: 1.45, preserveTree: true },
   rocket: { url: 'assets/units/unit_rocketeer.glb?v=51', size: 1.55, preserveTree: true },
   harvester: { url: 'assets/units/unit_harvester.glb?v=51', size: 3.1, preserveTree: true },
-  tank: { url: 'assets/units/unit_tank.glb?v=52', size: 3.5, preserveTree: true },
-  cy: { url: 'assets/buildings/hq_command.glb?v=52', size: 8.8, preserveTree: true },
+  tank: { url: 'assets/units/unit_tank.glb?v=53', size: 3.5, preserveTree: true },
+  cy: { url: 'assets/buildings/hq_command.glb?v=53', size: 8.8, preserveTree: true },
   power: { url: 'assets/buildings/bldg_power_plant.glb?v=51', size: 5.4, preserveTree: true },
   barracks: { url: 'assets/buildings/bldg_barracks.glb?v=51', size: 5.6, preserveTree: true },
   factory: { url: 'assets/buildings/bldg_war_factory.glb?v=51', size: 7.2, preserveTree: true },
   turret_bldg: { url: 'assets/buildings/bldg_turret.glb?v=51', size: 3.4, preserveTree: true },
-  demolition: { url: 'assets/units/unit_demolition.glb?v=52', size: 1.50, preserveTree: true },
+  demolition: { url: 'assets/units/unit_demolition.glb?v=53', size: 1.50, preserveTree: true },
   refinery: { url: 'assets/buildings/bldg_refinery.glb?v=52', size: 7.2, preserveTree: true },
   biofarm: { url: 'assets/buildings/bldg_bio_farm.glb?v=52', size: 5.2, preserveTree: true },
   vault: { url: 'assets/buildings/bldg_vault.glb?v=52', size: 5.6, preserveTree: true },
@@ -284,10 +284,10 @@ export function glbMesh(key, tint = null, amt = 0.55) {
         if (mn.includes('faction_armor')) {
           const nm = m.clone();
           // v52: military anodized alloy blend (never flat plastic toy saturation)
-          nm.color.copy(tintCol).lerp(new THREE.Color(0x202a36), 0.44);
+          nm.color.copy(tintCol).lerp(new THREE.Color(0x18202b), 0.58);
           nm.metalness = Math.max(nm.metalness ?? 0.42, 0.54);
           nm.roughness = Math.min(Math.max(nm.roughness ?? 0.44, 0.36), 0.50);
-          nm.envMapIntensity = 0.92;
+          nm.envMapIntensity = 0.78;
           if (!nm.normalMap && !nm.bumpMap) { const b = getArmorBump(); if (b) { nm.bumpMap = b; nm.bumpScale = 0.036; } }
           return nm;
         }

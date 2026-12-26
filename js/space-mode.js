@@ -255,7 +255,7 @@ function makeShipMesh(kind, team, raceKey) {
     g.add(gun);
 
     // Thruster nozzle + dual-layer additive plasma exhaust plume
-    const thr = new THREE.Mesh(new THREE.CylinderGeometry(isCorvette ? 0.24 : 0.15, isCorvette ? 0.2 : 0.12, 0.55, 8), glowMat);
+    const thr = new THREE.Mesh(new THREE.CylinderGeometry(isCorvette ? 0.14 : 0.09, isCorvette ? 0.12 : 0.08, 0.42, 8), new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false }));
     thr.rotation.x = Math.PI / 2;
     thr.position.set(s * (isCorvette ? 0.42 : 0.28), 0, isCorvette ? -1.65 : -1.25);
     g.add(thr);

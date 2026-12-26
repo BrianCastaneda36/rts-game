@@ -523,7 +523,7 @@ export function createGroundMotesAndBeams(scene) {
   const vel = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     pos[i * 3] = (rand() - 0.5) * 145;
-    pos[i * 3 + 1] = 1.4 + rand() * 24;
+    pos[i * 3 + 1] = 1.2 + rand() * 9.5;
     pos[i * 3 + 2] = (rand() - 0.5) * 145;
     vel[i * 3] = (rand() - 0.5) * 0.55;
     vel[i * 3 + 1] = 0.08 + rand() * 0.22;
@@ -548,25 +548,9 @@ export function createGroundMotesAndBeams(scene) {
   }));
   group.add(motes);
 
-  // 4 subtle breathing volumetric sunbeam shafts
-  const beamTex = makeSunbeamTexture();
+  // v53: removed vertical sunbeam planes so zero pale streaks ever cross the Ground sky planet
+  const beamTex = null;
   const beams = [];
-  for (let i = 0; i < 4; i++) {
-    const mat = new THREE.MeshBasicMaterial({
-      map: beamTex,
-      color: 0xffe4b8,
-      transparent: true,
-      opacity: 0.115,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(18, 56), mat);
-    m.position.set(-45 + i * 32, 22, -35 + (i % 2) * 55);
-    m.rotation.set(0.18, i * 0.7 + 0.3, -0.32);
-    group.add(m);
-    beams.push({ mat, phase: i * 1.4 });
-  }
 
   scene.add(group);
   let t = 0;
@@ -579,7 +563,7 @@ export function createGroundMotesAndBeams(scene) {
         p[i * 3] += vel[i * 3] * dt;
         p[i * 3 + 1] += vel[i * 3 + 1] * dt;
         p[i * 3 + 2] += vel[i * 3 + 2] * dt;
-        if (p[i * 3 + 1] > 26) p[i * 3 + 1] = 1.4;
+        if (p[i * 3 + 1] > 11) p[i * 3 + 1] = 1.2;
       }
       geo.attributes.position.needsUpdate = true;
       for (const b of beams) b.mat.opacity = 0.042 + 0.022 * Math.sin(t * 0.65 + b.phase);
@@ -588,7 +572,7 @@ export function createGroundMotesAndBeams(scene) {
       scene.remove(group);
       geo.dispose();
       motes.material.dispose();
-      beamTex.dispose();
+      if (beamTex) beamTex.dispose();
     },
   };
 }

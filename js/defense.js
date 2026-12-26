@@ -46,6 +46,26 @@ export function defenseMesh(type, team, race) {
 }
 
 // GLB visuals for other pieces: landmarks (neutral grey, tinted per race), Orb Glider and Hive Queen. null -> procedural.
+
+let _AO_TEX = null;
+function aoContactShadow(radius, opacity = 0.70) {
+  if (!_AO_TEX && typeof document !== 'undefined') {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    g.addColorStop(0, 'rgba(6,10,14,0.92)');
+    g.addColorStop(0.55, 'rgba(8,12,18,0.52)');
+    g.addColorStop(1, 'rgba(8,12,18,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+    _AO_TEX = new THREE.CanvasTexture(cv);
+  }
+  const geo = new THREE.PlaneGeometry(radius * 2, radius * 2).rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ map: _AO_TEX, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.y = 0.05;
+  mesh.renderOrder = 1;
+  return mesh;
+}
 const LM_TINT = { BlueAvian: 0x4f9dff, Reptilian: 0x4fbf5a, Nordic: 0xd9b26a, Mantis: 0xff8a2a };
 const UNIT_GLB = {
   rifle: { key: 'rifle', yaw: 0, ring: 0.52, tint: true },
@@ -66,7 +86,10 @@ export function raceMesh(type, team, race) {
   }
   if (type === 'cy' || type === 'power' || type === 'barracks' || type === 'factory' || type === 'refinery' || type === 'biofarm' || type === 'vault' || type === 'beacon') {
     const m = glbMesh(type, tc); if (!m) return null;
-    const root = new THREE.Group(); root.add(m); return root;
+    const root = new THREE.Group(); root.add(m);
+    const br = (BUILD[type] && BUILD[type].r) ? BUILD[type].r * 1.35 : 4.2;
+    root.add(aoContactShadow(br, 0.74));
+    return root;
   }
   if (type === 'wonder') { // Galactic Wonder: the L4 citadel (neutral metal) tinted per race, scaled up
     const m = glbMesh('lm_dominion', LM_TINT[race] || 0x999999, 0.5); if (!m) return null; m.scale.setScalar(BUILD.wonder.r / BUILD.lm_dominion.r);
