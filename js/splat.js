@@ -4,7 +4,7 @@
 // v48: multi-scale macro biome blending & slope rock to eliminate repetitive red/green speckle.
 import { THREE } from './T.js';
 import { GLB } from './glb.js';
-const LAYERS = ['grass', 'dirt', 'rock', 'sand'], TILE = [0.036, 0.048, 0.045, 0.042];
+const LAYERS = ['grass', 'dirt', 'rock', 'sand'], TILE = [0.018, 0.024, 0.028, 0.024];
 
 export async function loadLayers() {
   if (!GLB.ktx2Loader && GLB.ktx2Ready) await GLB.ktx2Ready;
@@ -38,11 +38,16 @@ export function makeSplatMaterial(renderer, base, tx) {
       vec4 wt = sp + hgt * 0.22 * step(0.02, sp); float mx = max(max(wt.x, wt.y), max(wt.z, wt.w));
       wt = max(wt - (mx - 0.45), 0.0); wt /= max(1e-4, dot(wt, vec4(1.0)));
       vec3 col = cg * wt.x + cd * wt.y + cr * wt.z + cs * wt.w;
+      // v51: broad low-frequency biome patches (meadow / warm earth / mossy hollow) to smooth out speckle
+      float b1 = 0.5 + 0.5 * sin(w.x * 0.018 + sin(w.y * 0.013) * 1.4);
+      float b2 = 0.5 + 0.5 * cos(w.y * 0.022 - cos(w.x * 0.015) * 1.2);
+      vec3 broadTint = mix(vec3(0.84, 0.94, 0.78), vec3(1.06, 0.98, 0.82), b1 * 0.65 + b2 * 0.35);
+      col = mix(col, vec3(dot(col, vec3(0.30, 0.58, 0.12))) * broadTint, 0.36);
       col = mix(col, cr * vec3(0.92, 0.94, 0.98), slopeRock * 0.72);
-      float mac = mix(0.84, 1.18, texture2D(map, vMapUv).r);
+      float mac = mix(0.88, 1.14, texture2D(map, vMapUv).r);
       diffuseColor.rgb *= col * mac;`);
   };
-  m.customProgramCacheKey = () => 'splat4_v50';
+  m.customProgramCacheKey = () => 'splat4_v51';
   return m;
 }
 

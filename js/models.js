@@ -478,7 +478,7 @@ function makeContactShadow(r) {
     });
   }
   const m = new THREE.Mesh(CS_GEO, CS_MAT);
-  m.scale.setScalar(r < 1.0 ? Math.max(1.38, r * 2.15) : Math.max(1.6, r * 1.62));
+  m.scale.setScalar(r < 1.0 ? Math.max(1.44, r * 2.25) : (r >= 2.2 ? r * 1.92 : Math.max(1.85, r * 1.82)));
   m.position.y = 0.14;
   m.renderOrder = 1;
   m.userData.isContactShadow = true;

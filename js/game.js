@@ -1,3 +1,4 @@
+import { createGroundMotesAndBeams } from './vfx-atmosphere.js';
 import { THREE, warmShaders, canCompileAsync } from './T.js';
 import { Nav, N as NAV_N } from './path.js';
 import { Terrain, heightAt, rayGround, BASES, ORE_FIELDS, fordSlow } from './terrain.js';
@@ -164,8 +165,8 @@ export class Game {
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    const fogCol = new THREE.Color(0xb4cde2);
-    scene.background = fogCol; scene.fog = new THREE.Fog(fogCol, 62, 245);
+    const fogCol = new THREE.Color(0xbcd3e6);
+    scene.background = fogCol; scene.fog = new THREE.Fog(fogCol, 72, 265);
     // v48 AAA atmosphere: sky horizon gradient dome + glowing sun corona halo (100% WebGPURenderer safe)
     this.skyDome = makeSkyDome(); scene.add(this.skyDome);
     this.sunHalo = makeSunHalo(); this.sunHalo.position.set(260, 290, 185); scene.add(this.sunHalo);
@@ -184,7 +185,7 @@ export class Game {
     scene.environment = skyEnv(); if ('environmentIntensity' in scene) scene.environmentIntensity = 0.78;
     this.later(() => import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync('assets/env/sky_kloppenheim06_256.hdr')) // deferred: the painted sky covers the first seconds
       .then(t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = t; this.envHDR = t; }).catch(e => console.warn('[env] HDRI unavailable, painted sky kept', e.message)));
-    this.hemi = new THREE.HemisphereLight(0xcbe2ff, 0x6b604e, 0.92); scene.add(this.hemi);
+    this.hemi = new THREE.HemisphereLight(0xd4e8ff, 0x827966, 1.04); scene.add(this.hemi);
     this.fill = new THREE.DirectionalLight(0x88b4ff, 0.85); this.fill.position.set(-75, 45, -60); scene.add(this.fill);
     this.rim = new THREE.DirectionalLight(0xd8ecff, 0.78); this.rim.position.set(-50, 32, 75); scene.add(this.rim);
     const sun = this.sun = new THREE.DirectionalLight(0xffe4be, 3.15); sun.position.set(70, 85, 50); this.sunOff = new THREE.Vector3(70, 85, 50);
@@ -192,6 +193,7 @@ export class Game {
     Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
     scene.add(sun); scene.add(sun.target);
     this.fx = new FX(scene);
+    this.groundAtmo = !this.isSpaceMode ? createGroundMotesAndBeams(scene) : null;
     this.shakeAmt = 0; this.dmgNums = []; this.showDmg = true; this.quality = defaultTier(renderer);
     this.fx.onBoom = (pos, size) => { const d = Math.hypot(pos.x - this.camTarget.x, pos.z - this.camTarget.z); this.addShake(size * 0.55 * Math.max(0, 1 - d / (40 + this.camDist * 0.6))); };
     this.camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 1200);
@@ -856,6 +858,7 @@ export class Game {
     for (const c of Object.values(this.commanders)) c.update(dt);
     this.disasters.update(dt);
     if (this.sandbox) this.sandbox.update(dt);
+    if (this.groundAtmo && !this.isSpaceMode) this.groundAtmo.update(dt);
     const ern = this.teams[this.me].earned, k = Math.floor(ern / 100); if (k > (this.harvPts || 0)) { this.awardPoints((k - (this.harvPts || 0)) * 2, 'harvest'); this.harvPts = k; }
     this.entities = this.entities.filter(e => !e.dead);
     this.hostWonders();

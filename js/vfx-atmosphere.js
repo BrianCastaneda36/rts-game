@@ -509,3 +509,86 @@ export class AtmosphereVFX {
     }
   }
 }
+
+/** Lightweight ground atmospheric dust motes + subtle volumetric sunbeams (preserves WebP skybox). */
+export function createGroundMotesAndBeams(scene) {
+  const group = new THREE.Group();
+  group.name = 'sfGroundMotesAndBeams';
+  const rand = seededRand(51007);
+
+  // 220 drifting warm sunlit circular dust motes
+  const count = 220;
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  const vel = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = (rand() - 0.5) * 145;
+    pos[i * 3 + 1] = 1.4 + rand() * 24;
+    pos[i * 3 + 2] = (rand() - 0.5) * 145;
+    vel[i * 3] = (rand() - 0.5) * 0.55;
+    vel[i * 3 + 1] = 0.08 + rand() * 0.22;
+    vel[i * 3 + 2] = (rand() - 0.5) * 0.55;
+    const warm = rand() < 0.72;
+    col[i * 3] = warm ? 1.0 : 0.78;
+    col[i * 3 + 1] = warm ? 0.90 : 0.92;
+    col[i * 3 + 2] = warm ? 0.68 : 1.0;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const motes = new THREE.Points(geo, new THREE.PointsMaterial({
+    size: 0.52,
+    map: makeGlowDotTexture(64, 0.20, false),
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.42,
+    alphaTest: 0.01,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  }));
+  group.add(motes);
+
+  // 4 subtle breathing volumetric sunbeam shafts
+  const beamTex = makeSunbeamTexture();
+  const beams = [];
+  for (let i = 0; i < 4; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      map: beamTex,
+      color: 0xffe4b8,
+      transparent: true,
+      opacity: 0.055,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(18, 56), mat);
+    m.position.set(-45 + i * 32, 22, -35 + (i % 2) * 55);
+    m.rotation.set(0.18, i * 0.7 + 0.3, -0.32);
+    group.add(m);
+    beams.push({ mat, phase: i * 1.4 });
+  }
+
+  scene.add(group);
+  let t = 0;
+  return {
+    group,
+    update(dt) {
+      t += dt;
+      const p = geo.attributes.position.array;
+      for (let i = 0; i < count; i++) {
+        p[i * 3] += vel[i * 3] * dt;
+        p[i * 3 + 1] += vel[i * 3 + 1] * dt;
+        p[i * 3 + 2] += vel[i * 3 + 2] * dt;
+        if (p[i * 3 + 1] > 26) p[i * 3 + 1] = 1.4;
+      }
+      geo.attributes.position.needsUpdate = true;
+      for (const b of beams) b.mat.opacity = 0.042 + 0.022 * Math.sin(t * 0.65 + b.phase);
+    },
+    dispose() {
+      scene.remove(group);
+      geo.dispose();
+      motes.material.dispose();
+      beamTex.dispose();
+    },
+  };
+}

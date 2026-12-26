@@ -110,15 +110,6 @@ export class FX {
   }
   removeWreck(w) { this.scene.remove(w.mesh); this.wrecks.splice(this.wrecks.indexOf(w), 1); }
   hitFlash(mesh) { mesh.userData.flashT = 0.07; }
-  explosion(pos, size, opt = {}) {
-    const n = Math.min(26, 6 + size * 6 | 0);
-    for (let i = 0; i < n; i++) this.spawn(true, pos, { vel: v3(rr(size * 4), Math.random() * size * 3.5, rr(size * 4)), life: 0.35 + Math.random() * 0.35, s0: size * 0.9, s1: size * 2.2, c0: 0xffe9a0, c1: 0xff3a00, drag: 4, vr: 3 });
-    for (let i = 0; i < n * 0.7; i++) this.spawn(false, pos, { vel: v3(rr(size * 2), 1 + Math.random() * size * 2, rr(size * 2)), life: 1.6 + Math.random() * 2, s0: size * 0.8, s1: size * 3.2, a: 0.7, c0: 0x2d2a26, c1: 0x7a746c, drag: 1.5, grav: -0.6, vr: 1 });
-    for (let i = 0; i < n * 0.6; i++) this.spawn(true, pos, { vel: v3(rr(size * 9), 3 + Math.random() * size * 7, rr(size * 9)), life: 0.5 + Math.random() * 0.6, s0: 0.15, s1: 0.05, c0: 0xffd070, c1: 0xff5000, drag: 0.5, grav: 14 });
-    if (opt.debris) for (let i = 0; i < opt.debris; i++) this.chunk(pos, size, opt.dcol);
-    if (opt.scorch !== false) this.decal(pos, size * 2.2);
-    this.flash(pos, size * 2);
-  }
   chunk(pos, size, col) {
     const d = this.debris.find(d => !d.on) || this.debris[(this.di = ((this.di || 0) + 1) % MAXD)];
     d.on = true; d.t = 0; d.life = 2 + Math.random() * 2; d.me.visible = true; d.me.position.copy(pos); d.me.position.y += 0.5;

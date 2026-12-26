@@ -276,8 +276,8 @@ export class DirectControl {
     this.fpRig.add(mLight);
     this.fpMuzzleLight = mLight;
 
-    wg.scale.setScalar(0.58);
-    wg.position.set(0.20, -0.135, -0.34);
+    wg.scale.setScalar(0.60);
+    wg.position.set(0.165, -0.105, -0.32);
     this.fpWeaponGroup = wg;
     this.fpRig.add(wg);
 
@@ -295,13 +295,13 @@ export class DirectControl {
         }
         const n = ((o.name || '') + ' ' + (o.material.name || '')).toLowerCase();
         if (/glove|hand|palm|grip|finger/.test(n)) {
-          o.material.metalness = Math.min(o.material.metalness ?? 0.2, 0.16);
-          o.material.roughness = Math.max(o.material.roughness ?? 0.7, 0.74);
-          if (o.material.color) o.material.color.multiplyScalar(0.82);
+          o.material.metalness = 0.22;
+          o.material.roughness = 0.56;
+          if (o.material.color) o.material.color.setHex(0x475569);
         } else if (/arm|forearm|sleeve|cuff/.test(n)) {
-          o.material.metalness = Math.max(o.material.metalness ?? 0.45, 0.52);
-          o.material.roughness = Math.min(Math.max(o.material.roughness ?? 0.42, 0.36), 0.52);
-          if (o.material.color) o.material.color.multiplyScalar(0.88);
+          o.material.metalness = 0.42;
+          o.material.roughness = 0.42;
+          if (o.material.color) o.material.color.setHex(0x64748b);
         } else {
           // v50: preserve dark matte anodized gunmetal (never reflect skybox like bright chrome camo)
           o.material.metalness = Math.min(o.material.metalness ?? 0.42, 0.44);
@@ -770,17 +770,43 @@ export class DirectControl {
       // v50: crisp 1P cyan-white tracer streak & subtle muzzle smoke puff
       try {
         const mPos = new THREE.Vector3(); this.fpMuzzleFlash.getWorldPosition(mPos);
-        const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
+        const dir = new THREE.Vector3(); this.game.camera.getWorldDirection(dir);
         const end = mPos.clone().addScaledVector(dir, 26);
         const tGeo = new THREE.BufferGeometry().setFromPoints([mPos, end]);
         const tLine = new THREE.Line(tGeo, new THREE.LineBasicMaterial({ color: 0xaef6ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
         this.game.scene.add(tLine);
         setTimeout(() => { this.game.scene.remove(tLine); tGeo.dispose(); tLine.material.dispose(); }, 65);
-        const sm = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fpMuzzleFlash.material.map, color: 0x9ab0c4, transparent: true, opacity: 0.24, depthWrite: false }));
-        sm.position.copy(mPos).addScaledVector(dir, 0.35);
-        sm.scale.set(0.28, 0.28, 1);
-        this.game.scene.add(sm);
-        setTimeout(() => { this.game.scene.remove(sm); sm.material.dispose(); }, 180);
+        if (!this._fpSmokeTex) {
+          const scv = document.createElement('canvas'); scv.width = 64; scv.height = 64;
+          const sctx = scv.getContext('2d');
+          const sg = sctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+          sg.addColorStop(0, 'rgba(220,232,244,0.82)');
+          sg.addColorStop(0.5, 'rgba(165,185,205,0.42)');
+          sg.addColorStop(1, 'rgba(120,140,160,0)');
+          sctx.fillStyle = sg; sctx.fillRect(0, 0, 64, 64);
+          this._fpSmokeTex = new THREE.CanvasTexture(scv);
+        }
+        for (let k = 0; k < 3; k++) {
+          const smMat = new THREE.SpriteMaterial({ map: this._fpSmokeTex, color: 0xc8d8e8, transparent: true, opacity: 0.56 - k * 0.1, depthWrite: false });
+          const sm = new THREE.Sprite(smMat);
+          sm.position.copy(mPos).addScaledVector(dir, 0.28 + k * 0.22);
+          sm.position.y += 0.04 + k * 0.05;
+          sm.position.x += (Math.random() - 0.5) * 0.08;
+          const s0 = 0.26 + k * 0.12;
+          sm.scale.set(s0, s0, 1);
+          this.game.scene.add(sm);
+          const born = performance.now();
+          const tickSmoke = () => {
+            const f = (performance.now() - born) / 480;
+            if (f >= 1) { this.game.scene.remove(sm); smMat.dispose(); return; }
+            sm.position.y += 0.012;
+            const sc = s0 + f * 0.52;
+            sm.scale.set(sc, sc, 1);
+            smMat.opacity = (0.56 - k * 0.1) * (1 - f);
+            requestAnimationFrame(tickSmoke);
+          };
+          requestAnimationFrame(tickSmoke);
+        }
       } catch (e) {}
     }
     if (this.fpTankFlash && this.fpTankGroup && this.fpTankGroup.visible) { this.fpTankFlash.visible = true; this.fpTankFlash.rotation.z = Math.random() * 6.28; }
@@ -1228,15 +1254,32 @@ export class DirectControl {
       this.kickZ *= Math.max(0, 1 - dt * 16);
       const bobX = Math.cos(this.bobT) * (this.ads ? 0.004 : 0.014);
       const bobY = Math.abs(Math.sin(this.bobT)) * (this.ads ? 0.004 : 0.016);
-      const targetX = this.ads ? 0.0 : 0.20;
-      const targetY = this.reloading ? -0.36 : (this.ads ? -0.105 : -0.135);
-      const targetZ = (this.ads ? -0.26 : -0.34) + this.kickZ;
+      const targetX = this.ads ? 0.0 : 0.165;
+      const targetY = this.reloading ? -0.36 : (this.ads ? -0.095 : -0.105);
+      const targetZ = (this.ads ? -0.25 : -0.32) + this.kickZ;
       this.fpWeaponGroup.position.x += (targetX + bobX - this.fpWeaponGroup.position.x) * Math.min(1, dt * 14);
       this.fpWeaponGroup.position.y += (targetY - bobY - this.fpWeaponGroup.position.y) * Math.min(1, dt * 14);
       this.fpWeaponGroup.position.z += (targetZ - this.fpWeaponGroup.position.z) * Math.min(1, dt * 18);
       this.fpWeaponGroup.rotation.x = this.reloading ? -0.55 : (this.kickZ * 1.4);
     }
 
+    // v51: hide squadmates within 2.8m of 1P camera so arms/shoulders never clip the view
+    if (!this._fpCulled) this._fpCulled = new Set();
+    if (this.mode === 'fps' && !this.isSpace && this.game && this.game.entities) {
+      const cp = this.game.camera.position;
+      for (const e of this.game.entities) {
+        if (!e || !e.mesh || e === this.unit || e.isBuilding) continue;
+        const d2 = (e.pos.x - cp.x) ** 2 + (e.pos.z - cp.z) ** 2;
+        if (d2 < 7.84) {
+          if (e.mesh.visible) { e.mesh.visible = false; this._fpCulled.add(e); }
+        } else if (this._fpCulled.has(e)) {
+          e.mesh.visible = true; this._fpCulled.delete(e);
+        }
+      }
+    } else if (this._fpCulled.size) {
+      for (const e of this._fpCulled) { if (e && e.mesh) e.mesh.visible = true; }
+      this._fpCulled.clear();
+    }
     audio.setListener(u.pos.x, u.pos.z, this.mode === 'fps' ? 8 : 16);
     audio.tick();
   }

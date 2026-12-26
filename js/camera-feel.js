@@ -182,6 +182,7 @@
     if (!this.active) return { t: this.t, e: smootherstep(this.t), done: true };
     var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     var wallFrac = Math.min(1, Math.max(0, (now - (this._startMs || now)) / Math.max(120, this.duration * 1000)));
+    if (dt > 0.22 || wallFrac >= 0.85) { this.t = this.dir > 0 ? 1 : 0; this.active = false; return { t: this.t, e: smootherstep(this.t), done: true }; }
     var simStep = this.dir * dt / this.duration;
     if (this.dir > 0) this.t = Math.max(this.t + simStep, wallFrac);
     else this.t = Math.min(this.t + simStep, 1 - wallFrac);

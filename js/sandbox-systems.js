@@ -347,13 +347,27 @@ export class SandboxSystems {
   _addHqEraAccent(cy, age) {
     if (!cy.mesh) return;
     const colors = [0x60a5fa, 0xf59e0b, 0x38bdf8, 0xe879f9];
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(4.4 + age * 0.45, 0.14, 8, 32),
-      new THREE.MeshBasicMaterial({ color: colors[age] || 0x38bdf8, transparent: true, opacity: 0.85 })
+    const col = colors[age] || 0x38bdf8;
+    const r = 4.6 + age * 0.55;
+    const grp = new THREE.Group();
+    grp.name = 'sfEraRing';
+    const outer = new THREE.Mesh(
+      new THREE.RingGeometry(r * 0.86, r * 1.04, 48),
+      new THREE.MeshBasicMaterial({ map: makeHoloRingTexture(), color: col, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.6 + age * 0.55;
-    cy.mesh.add(ring);
+    outer.rotation.x = -Math.PI / 2;
+    outer.position.y = 0.28 + age * 0.22;
+    const inner = new THREE.Mesh(
+      new THREE.RingGeometry(r * 0.68, r * 0.80, 36),
+      new THREE.MeshBasicMaterial({ map: makeHoloRingTexture(), color: 0xffffff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    inner.rotation.x = -Math.PI / 2;
+    inner.position.y = 0.34 + age * 0.22;
+    grp.add(outer, inner);
+    grp.userData = { outer, inner };
+    cy.mesh.add(grp);
+    if (!this._eraRings) this._eraRings = [];
+    this._eraRings.push(grp);
   }
 
   setDiplomacyStance(targetTeam, stance) {
@@ -685,16 +699,20 @@ export class SandboxSystems {
         const my = g.isSpaceMode ? 0 : heightAt(mx, mz);
         const crater = new THREE.Group();
         const ring = new THREE.Mesh(
-          new THREE.RingGeometry(1.1, 2.3, 18),
-          new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+          new THREE.CircleGeometry(3.4, 28),
+          new THREE.MeshBasicMaterial({ map: makeMoltenCraterTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
         );
         ring.rotation.x = -Math.PI / 2;
-        ring.position.y = 0.12;
-        const ore = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.95, 0),
-          new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0xf59e0b, emissiveIntensity: 0.95, metalness: 0.4, roughness: 0.2 })
-        );
-        ore.position.y = 0.75;
+        ring.position.y = 0.10;
+        const ore = new THREE.Group();
+        const shardMat = new THREE.MeshStandardMaterial({ color: 0xffe8c2, emissive: 0xff7a1a, emissiveIntensity: 1.45, metalness: 0.35, roughness: 0.22 });
+        for (let s = 0; s < 3; s++) {
+          const sh = new THREE.Mesh(new THREE.ConeGeometry(0.30 - s * 0.04, 1.35 - s * 0.22, 5), shardMat);
+          const a = s * 2.1 + 0.35;
+          sh.position.set(Math.cos(a) * 0.42, 0.56 - s * 0.08, Math.sin(a) * 0.42);
+          sh.rotation.set((s - 1) * 0.22, a, (s - 1) * 0.16);
+          ore.add(sh);
+        }
         crater.add(ring, ore);
         crater.position.set(mx, my, mz);
         g.scene.add(crater);
@@ -707,6 +725,13 @@ export class SandboxSystems {
   }
 
   update(dt) {
+    if (this._eraRings) {
+      for (const grp of this._eraRings) {
+        if (!grp.parent) continue;
+        if (grp.userData.outer) grp.userData.outer.rotation.z += dt * 0.35;
+        if (grp.userData.inner) grp.userData.inner.rotation.z -= dt * 0.58;
+      }
+    }
     const g = this.g;
     this._econAccum += dt;
     if (this._econAccum >= 1.0) {

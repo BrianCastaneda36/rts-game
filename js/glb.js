@@ -15,10 +15,16 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   lm_colony: { f: 'L2_colony_dome_hub', size: 6.4 },
   lm_interstellar: { f: 'L3_interstellar_orbital_spire', size: 7.0 },
   lm_dominion: { f: 'L4_galactic_dominion_wonder_citadel', size: 8.4 },
-  // v50 hero ground units (sculpted PBR GLBs with faction_armor/faction_glow + tank turret_group)
-  rifle: { url: 'assets/units/unit_rifleman.glb?v=50', size: 1.45, preserveTree: true },
-  tank: { url: 'assets/units/unit_tank.glb?v=50', size: 3.5, preserveTree: true },
+  // v50/v51 hero ground units & core base structures (sculpted PBR GLBs with faction_armor/faction_glow + turret_group)
+  rifle: { url: 'assets/units/unit_rifleman.glb?v=51', size: 1.45, preserveTree: true },
+  rocket: { url: 'assets/units/unit_rocketeer.glb?v=51', size: 1.55, preserveTree: true },
+  harvester: { url: 'assets/units/unit_harvester.glb?v=51', size: 3.1, preserveTree: true },
+  tank: { url: 'assets/units/unit_tank.glb?v=51', size: 3.5, preserveTree: true },
   cy: { url: 'assets/buildings/hq_command.glb?v=50', size: 8.8, preserveTree: true },
+  power: { url: 'assets/buildings/bldg_power_plant.glb?v=51', size: 5.4, preserveTree: true },
+  barracks: { url: 'assets/buildings/bldg_barracks.glb?v=51', size: 5.6, preserveTree: true },
+  factory: { url: 'assets/buildings/bldg_war_factory.glb?v=51', size: 7.2, preserveTree: true },
+  turret_bldg: { url: 'assets/buildings/bldg_turret.glb?v=51', size: 3.4, preserveTree: true },
   // wave 1 race units (v1 GLBs; drop-in replace the files for v2)
   orb: { f: '13_avian_orb_glider', size: 3.0 }, shifter: { f: '14_reptilian_shapeshifter', size: 1.3, run: [0.65, 0.5] }, berserker: { f: '15_nordic_berserker', size: 1.5 },
   swarmling: { f: '16_mantis_swarmling', size: 1.4, run: [0.35, 0.25] }, queen: { f: '17_mantis_hive_queen', size: 4.2 },
@@ -139,7 +145,7 @@ const BASIS = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basi
 // Streaming loader: preloadGLB() sets up the loaders and the essentials (the Planetfall beacon placed at every start), then
 // streams every other model in the background, 3 at a time. LQ v2 files first everywhere; setQuality('High') swaps in _hq later.
 // startGame() moves the match's races to the front of the queue (prioritizeRaces) instead of waiting for all 25 models.
-const ESSENTIAL = ['lm_planetfall', 'rifle', 'tank', 'cy'];
+const ESSENTIAL = ['lm_planetfall', 'rifle', 'rocket', 'harvester', 'tank', 'cy', 'power', 'barracks', 'factory', 'turret_bldg'];
 const QUEUE = []; let active = 0; const CONC = 3;
 GLB.halt = () => { GLB.halted = true; window.__sfNoWorkers = true; QUEUE.length = 0; GLB._loader = null; try { if (GLB.ktx2Loader && GLB.ktx2Loader.dispose) GLB.ktx2Loader.dispose(); } catch (e) {} }; // page replacement: no new fetches, decoder workers terminated
 export const RACE_KEYS = r => ({ BlueAvian: ['orb'], Reptilian: ['shifter'], Nordic: ['berserker'], Mantis: ['swarmling', 'queen'] }[r] || [])
