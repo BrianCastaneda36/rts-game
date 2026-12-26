@@ -4,12 +4,15 @@
 // v48: multi-scale macro biome blending & slope rock to eliminate repetitive red/green speckle.
 import { THREE } from './T.js';
 import { GLB } from './glb.js';
-const LAYERS = ['grass', 'dirt', 'rock', 'sand'], TILE = [0.065, 0.072, 0.06, 0.055];
+const LAYERS = ['grass', 'dirt', 'rock', 'sand'], TILE = [0.036, 0.048, 0.045, 0.042];
 
 export async function loadLayers() {
   if (!GLB.ktx2Loader && GLB.ktx2Ready) await GLB.ktx2Ready;
   const L = GLB.ktx2Loader; if (!L) throw new Error('no KTX2 loader');
-  const tx = await Promise.all(LAYERS.map(n => L.loadAsync(`assets/terrain/alien_${n}_color.ktx2`)));
+  const tl = new THREE.TextureLoader();
+  const tx = await Promise.all(LAYERS.map((n, idx) => idx === 0
+    ? tl.loadAsync('assets/env/terrain_albedo_1024.webp?v=50').catch(() => L.loadAsync(`assets/terrain/alien_${n}_color.ktx2`))
+    : L.loadAsync(`assets/terrain/alien_${n}_color.ktx2`)));
   for (const t of tx) { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; }
   return tx;
 }
@@ -39,7 +42,7 @@ export function makeSplatMaterial(renderer, base, tx) {
       float mac = mix(0.84, 1.18, texture2D(map, vMapUv).r);
       diffuseColor.rgb *= col * mac;`);
   };
-  m.customProgramCacheKey = () => 'splat4_v48';
+  m.customProgramCacheKey = () => 'splat4_v50';
   return m;
 }
 

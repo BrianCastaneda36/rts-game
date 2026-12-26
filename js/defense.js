@@ -39,7 +39,13 @@ export function defenseMesh(type, team, race) {
 
 // GLB visuals for other pieces: landmarks (neutral grey, tinted per race), Orb Glider and Hive Queen. null -> procedural.
 const LM_TINT = { BlueAvian: 0x4f9dff, Reptilian: 0x4fbf5a, Nordic: 0xd9b26a, Mantis: 0xff8a2a };
-const UNIT_GLB = { orb: { key: 'orb', yaw: 0, ring: 1.2 }, queen: { key: 'queen', yaw: 0, ring: 1.6 }, shifter: { key: 'shifter', yaw: 0, ring: 0.6 }, berserker: { key: 'berserker', yaw: 0, ring: 0.65 }, swarmling: { key: 'swarmling', yaw: 0, ring: 0.55 } }; // data-driven: key -> glb.js DEFS entry
+const UNIT_GLB = {
+  rifle: { key: 'rifle', yaw: 0, ring: 0.52, tint: true },
+  rocket: { key: 'rifle', yaw: 0, ring: 0.56, tint: true, scale: 1.06 },
+  demolition: { key: 'rifle', yaw: 0, ring: 0.58, tint: true, scale: 1.10 },
+  tank: { key: 'tank', yaw: 0, ring: 1.45, tint: true },
+  orb: { key: 'orb', yaw: 0, ring: 1.2 }, queen: { key: 'queen', yaw: 0, ring: 1.6 }, shifter: { key: 'shifter', yaw: 0, ring: 0.6 }, berserker: { key: 'berserker', yaw: 0, ring: 0.65 }, swarmling: { key: 'swarmling', yaw: 0, ring: 0.55 }
+}; // data-driven: key -> glb.js DEFS entry
 export function raceMesh(type, team, race) {
   if (BUILD[type] && BUILD[type].defense) return defenseMesh(type, team, race);
   const tc = TEAM_COLORS[team % TEAM_COLORS.length];
@@ -49,6 +55,10 @@ export function raceMesh(type, team, race) {
     const disc = new THREE.Mesh(new THREE.RingGeometry(BUILD[type].r * 0.95, BUILD[type].r * 1.08, 32).rotateX(-Math.PI / 2), M(tc, { emissive: tc, emissiveIntensity: 0.6 })); disc.position.y = 0.06; root.add(disc);
     return root;
   }
+  if (type === 'cy') {
+    const m = glbMesh('cy', tc); if (!m) return null;
+    const root = new THREE.Group(); root.add(m); return root;
+  }
   if (type === 'wonder') { // Galactic Wonder: the L4 citadel (neutral metal) tinted per race, scaled up
     const m = glbMesh('lm_dominion', LM_TINT[race] || 0x999999, 0.5); if (!m) return null; m.scale.setScalar(BUILD.wonder.r / BUILD.lm_dominion.r);
     const root = new THREE.Group(); root.add(m);
@@ -57,9 +67,12 @@ export function raceMesh(type, team, race) {
   }
   const u = UNIT_GLB[type];
   if (u) {
-    const m = glbMesh(u.key); if (!m) return null; m.rotation.y = u.yaw;
-    const root = new THREE.Group(); root.add(m); if (m.userData.animSrc) root.userData.animSrc = m.userData.animSrc; // skinned GLB: game.js attaches a UnitAnim
-    const disc = new THREE.Mesh(new THREE.RingGeometry(u.ring, u.ring * 1.18, 24).rotateX(-Math.PI / 2), M(tc, { emissive: tc, emissiveIntensity: 0.8 })); disc.position.y = type === 'orb' ? -3.4 : 0.06; root.add(disc); // team marker (orb hovers 3.6 up)
+    const m = glbMesh(u.key, u.tint ? tc : null); if (!m) return null; m.rotation.y = u.yaw;
+    if (u.scale) m.scale.setScalar(u.scale);
+    const root = new THREE.Group(); root.add(m);
+    if (m.userData.animSrc) root.userData.animSrc = m.userData.animSrc; // skinned GLB: game.js attaches a UnitAnim
+    if (m.userData.turret) root.userData.turret = m.userData.turret;
+    const disc = new THREE.Mesh(new THREE.RingGeometry(u.ring, u.ring * 1.18, 24).rotateX(-Math.PI / 2), M(tc, { emissive: tc, emissiveIntensity: 0.8 })); disc.position.y = type === 'orb' ? -3.4 : 0.17; root.add(disc); // team marker (orb hovers 3.6 up)
     return root;
   }
   return null;

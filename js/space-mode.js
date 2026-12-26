@@ -145,10 +145,16 @@ function makeRingTexture() {
   // Concentric Cassini rings matching RingGeometry's planar [0..1] UVs (inner r ~ 0.647, outer r = 1.0)
   for (let r = 162; r < 254; r++) {
     const t = (r - 162) / (254 - 162);
-    const gap = (t > 0.52 && t < 0.59) || (t > 0.82 && t < 0.855);
-    const band = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(t * 36)) * Math.sin(t * Math.PI);
-    const a = gap ? 0.03 : band * 0.72;
-    const R = Math.round(170 + t * 65), G = Math.round(205 + t * 25), B = 246;
+    const gap = (t > 0.52 && t < 0.59) || (t > 0.82 && t < 0.855) || (t > 0.24 && t < 0.265);
+    const fine = 0.5 + 0.5 * Math.sin(t * 54 + Math.cos(t * 17) * 1.4);
+    const band = (0.28 + 0.62 * fine) * Math.sin(t * Math.PI);
+    const a = gap ? 0.025 : band * 0.76;
+    // Multi-tone Cassini color banding: inner warm ochre/gold dust -> mid champagne ice -> outer cool blue-slate
+    const warm = Math.max(0, 1 - t * 1.45);
+    const ice = Math.max(0, (t - 0.45) * 1.8);
+    const R = Math.round(188 + warm * 46 - ice * 24 + fine * 16);
+    const G = Math.round(178 + warm * 22 + ice * 22 + fine * 14);
+    const B = Math.round(158 - warm * 28 + ice * 72 + fine * 12);
     ctx.strokeStyle = 'rgba(' + R + ',' + G + ',' + B + ',' + a.toFixed(3) + ')';
     ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
@@ -401,7 +407,7 @@ export class SpaceArena {
 
     // Distant ringed gas giant planet with banded storm clouds + Fresnel atmospheric rim halo + Cassini ring
     const planetMat = new THREE.MeshStandardMaterial({ map: makeGasGiantTexture(), roughness: 0.78, metalness: 0.05, emissive: 0x061226, emissiveIntensity: 0.14 });
-    new THREE.TextureLoader().load('assets/env/planet_albedo_1024.webp?v=49', tex => {
+    new THREE.TextureLoader().load('assets/env/planet_albedo_1024.webp?v=50', tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       planetMat.map = tex;
       planetMat.needsUpdate = true;
@@ -414,7 +420,7 @@ export class SpaceArena {
       map: makeAtmosphereHaloTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
     }));
     atmoHalo.position.copy(this.planet.position);
-    atmoHalo.scale.set(148, 148, 1);
+    atmoHalo.scale.set(164, 164, 1);
     this.group.add(atmoHalo);
 
     const ringMat = new THREE.MeshBasicMaterial({ map: makeRingTexture(), side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false });
@@ -431,7 +437,7 @@ export class SpaceArena {
       map: makeAtmosphereHaloTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.72,
     }));
     farHalo.position.copy(farPlanet.position);
-    farHalo.scale.set(112, 112, 1);
+    farHalo.scale.set(124, 124, 1);
     this.group.add(farHalo);
     const farRing = new THREE.Mesh(new THREE.RingGeometry(50, 78, 64), ringMat);
     farRing.position.copy(farPlanet.position);
@@ -441,7 +447,7 @@ export class SpaceArena {
     // Subtle tactical orbital grid plane at y = 0 for Aerial RTS depth reference
     const grid = new THREE.GridHelper(180, 24, 0x1e4d7a, 0x0d243b);
     grid.position.y = -0.5;
-    if (grid.material) { grid.material.transparent = true; grid.material.opacity = 0.28; }
+    if (grid.material) { grid.material.transparent = true; grid.material.opacity = 0.06; }
     this.group.add(grid);
 
     // 26 sculpted rocky asteroids floating in the skirmish belt
@@ -465,7 +471,7 @@ export class SpaceArena {
       this.asteroids.push({ mesh: ast, r, rx: (rand() - 0.5) * 0.18, ry: (rand() - 0.5) * 0.24 });
     }
 
-    loadSpaceGLB('assets/space/space_asteroid_ore.glb?v=49').then(src => {
+    loadSpaceGLB('assets/space/space_asteroid_ore.glb?v=50').then(src => {
       if (!src) return;
       for (let i = 0; i < this.asteroids.length; i++) {
         const a = this.asteroids[i];

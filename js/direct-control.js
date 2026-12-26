@@ -276,7 +276,8 @@ export class DirectControl {
     this.fpRig.add(mLight);
     this.fpMuzzleLight = mLight;
 
-    wg.position.set(0.24, -0.165, -0.28);
+    wg.scale.setScalar(0.58);
+    wg.position.set(0.20, -0.135, -0.34);
     this.fpWeaponGroup = wg;
     this.fpRig.add(wg);
 
@@ -302,17 +303,18 @@ export class DirectControl {
           o.material.roughness = Math.min(Math.max(o.material.roughness ?? 0.42, 0.36), 0.52);
           if (o.material.color) o.material.color.multiplyScalar(0.88);
         } else {
-          o.material.metalness = Math.max(o.material.metalness ?? 0.78, 0.82);
-          o.material.roughness = Math.min(Math.max(o.material.roughness ?? 0.28, 0.22), 0.36);
-          if (o.material.color) o.material.color.multiplyScalar(0.86);
+          // v50: preserve dark matte anodized gunmetal (never reflect skybox like bright chrome camo)
+          o.material.metalness = Math.min(o.material.metalness ?? 0.42, 0.44);
+          o.material.roughness = Math.max(o.material.roughness ?? 0.58, 0.56);
+          if (o.material.color) o.material.color.multiplyScalar(0.76);
         }
-        o.material.envMapIntensity = 1.25;
+        o.material.envMapIntensity = 0.52;
         o.material.needsUpdate = true;
       });
       const specs = [
-        ['rifle', 'assets/weapons/fp_pulse_rifle.glb?v=49', [0.24, -0.165, -0.28]],
-        ['demolition', 'assets/weapons/fp_sapper_carbine.glb?v=49', [0.24, -0.165, -0.28]],
-        ['rocket', 'assets/weapons/fp_rocket_launcher.glb?v=49', [0.26, -0.18, -0.26]],
+        ['rifle', 'assets/weapons/fp_pulse_rifle.glb?v=50', [0.24, -0.165, -0.28]],
+        ['demolition', 'assets/weapons/fp_sapper_carbine.glb?v=50', [0.24, -0.165, -0.28]],
+        ['rocket', 'assets/weapons/fp_rocket_launcher.glb?v=50', [0.26, -0.18, -0.26]],
         ['cockpit', 'assets/weapons/fp_space_cockpit.glb?v=49', [0, 0, 0]],
       ];
       for (const [key, path, off] of specs) {
@@ -762,7 +764,25 @@ export class DirectControl {
     this.fireCd = w.fireRate;
     this.kickZ = 0.085;
     this._muzzleT = 0.11;
-    if (this.fpMuzzleFlash && this.fpWeaponGroup && this.fpWeaponGroup.visible) { this.fpMuzzleFlash.visible = true; if (this.fpMuzzleFlash.material) this.fpMuzzleFlash.material.rotation = Math.random() * 6.28; }
+    if (this.fpMuzzleFlash && this.fpWeaponGroup && this.fpWeaponGroup.visible) {
+      this.fpMuzzleFlash.visible = true;
+      if (this.fpMuzzleFlash.material) this.fpMuzzleFlash.material.rotation = Math.random() * 6.28;
+      // v50: crisp 1P cyan-white tracer streak & subtle muzzle smoke puff
+      try {
+        const mPos = new THREE.Vector3(); this.fpMuzzleFlash.getWorldPosition(mPos);
+        const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
+        const end = mPos.clone().addScaledVector(dir, 26);
+        const tGeo = new THREE.BufferGeometry().setFromPoints([mPos, end]);
+        const tLine = new THREE.Line(tGeo, new THREE.LineBasicMaterial({ color: 0xaef6ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+        this.game.scene.add(tLine);
+        setTimeout(() => { this.game.scene.remove(tLine); tGeo.dispose(); tLine.material.dispose(); }, 65);
+        const sm = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fpMuzzleFlash.material.map, color: 0x9ab0c4, transparent: true, opacity: 0.24, depthWrite: false }));
+        sm.position.copy(mPos).addScaledVector(dir, 0.35);
+        sm.scale.set(0.28, 0.28, 1);
+        this.game.scene.add(sm);
+        setTimeout(() => { this.game.scene.remove(sm); sm.material.dispose(); }, 180);
+      } catch (e) {}
+    }
     if (this.fpTankFlash && this.fpTankGroup && this.fpTankGroup.visible) { this.fpTankFlash.visible = true; this.fpTankFlash.rotation.z = Math.random() * 6.28; }
     if (this.fpMuzzleLight) { this.fpMuzzleLight.color.setHex(w.color || 0x88f0ff); this.fpMuzzleLight.intensity = 3.6; }
     if (this.recoil) { this.recoil.kickPitch = w.recoilPitch; this.recoil.fire(this.ads ? 0.55 : 1.0); }
@@ -1208,9 +1228,9 @@ export class DirectControl {
       this.kickZ *= Math.max(0, 1 - dt * 16);
       const bobX = Math.cos(this.bobT) * (this.ads ? 0.004 : 0.014);
       const bobY = Math.abs(Math.sin(this.bobT)) * (this.ads ? 0.004 : 0.016);
-      const targetX = this.ads ? 0.0 : 0.24;
-      const targetY = this.reloading ? -0.40 : (this.ads ? -0.135 : -0.165);
-      const targetZ = (this.ads ? -0.24 : -0.28) + this.kickZ;
+      const targetX = this.ads ? 0.0 : 0.20;
+      const targetY = this.reloading ? -0.36 : (this.ads ? -0.105 : -0.135);
+      const targetZ = (this.ads ? -0.26 : -0.34) + this.kickZ;
       this.fpWeaponGroup.position.x += (targetX + bobX - this.fpWeaponGroup.position.x) * Math.min(1, dt * 14);
       this.fpWeaponGroup.position.y += (targetY - bobY - this.fpWeaponGroup.position.y) * Math.min(1, dt * 14);
       this.fpWeaponGroup.position.z += (targetZ - this.fpWeaponGroup.position.z) * Math.min(1, dt * 18);

@@ -159,14 +159,14 @@ export class Terrain {
     scene.add(this.mesh);
     // v48: async upgrade terrain with seamless 1024 Sobel normal & roughness PBR maps
     const tl = new THREE.TextureLoader();
-    tl.load('assets/env/terrain_normal_1024.webp?v=49', tn => {
-      tn.wrapS = tn.wrapT = THREE.RepeatWrapping; tn.repeat.set(11, 11); tn.anisotropy = 8;
+    tl.load('assets/env/terrain_normal_1024.webp?v=50', tn => {
+      tn.wrapS = tn.wrapT = THREE.RepeatWrapping; tn.repeat.set(6, 6); tn.anisotropy = 8;
       if (this.bakedMat) { this.bakedMat.normalMap = tn; this.bakedMat.normalScale.set(0.38, 0.38); this.bakedMat.needsUpdate = true; }
       if (this.splatMat) { this.splatMat.normalMap = tn; this.splatMat.normalScale.set(0.38, 0.38); this.splatMat.needsUpdate = true; }
       if (this.mesh && this.mesh.material) { this.mesh.material.normalMap = tn; if (this.mesh.material.normalScale) this.mesh.material.normalScale.set(0.38, 0.38); this.mesh.material.needsUpdate = true; }
     }, undefined, () => {});
-    tl.load('assets/env/terrain_roughness_1024.webp?v=49', tr => {
-      tr.wrapS = tr.wrapT = THREE.RepeatWrapping; tr.repeat.set(11, 11); tr.anisotropy = 8;
+    tl.load('assets/env/terrain_roughness_1024.webp?v=50', tr => {
+      tr.wrapS = tr.wrapT = THREE.RepeatWrapping; tr.repeat.set(6, 6); tr.anisotropy = 8;
       if (this.bakedMat) { this.bakedMat.roughnessMap = tr; this.bakedMat.needsUpdate = true; }
       if (this.splatMat) { this.splatMat.roughnessMap = tr; this.splatMat.needsUpdate = true; }
       if (this.mesh && this.mesh.material) { this.mesh.material.roughnessMap = tr; this.mesh.material.needsUpdate = true; }
@@ -218,7 +218,7 @@ export class Terrain {
           mat.roughness = Math.max(mat.roughness || 0.78, 0.86);
           if (mat.emissive) mat.emissiveIntensity = 0;
           const isFol = !/trunk|bark|stem/i.test((m.name || '') + ' ' + (mat.name || ''));
-          if (isFol && mat.color) mat.color.multiplyScalar(0.58);
+          if (isFol && mat.color) mat.color.multiplyScalar(0.42);
           parts.push({ geo, mat, isFoliage: isFol });
         });
         // v49: swap ALL 520 scattered procedural stacked-cone pines with real sculpted alien_pine_tree.glb instances
@@ -231,7 +231,7 @@ export class Terrain {
             for (let i = 0; i < n; i++) {
               im.setMatrixAt(i, this._pineMatrices[i]);
               if (part.isFoliage) {
-                cTmp.setHSL(0.31 + hash2(i, 6, 3) * 0.06, 0.28 + hash2(i, 7, 3) * 0.16, 0.36 + hash2(i, 8, 3) * 0.16);
+                cTmp.setHSL(0.29 + hash2(i, 6, 3) * 0.05, 0.24 + hash2(i, 7, 3) * 0.12, 0.24 + hash2(i, 8, 3) * 0.10);
                 im.setColorAt(i, cTmp);
               }
             }
@@ -242,7 +242,10 @@ export class Terrain {
             (this.instanced = this.instanced || []).push(im);
           }
           if (this._pineFallback) {
-            for (const old of this._pineFallback) { old.visible = false; scene.remove(old); }
+            for (const old of this._pineFallback) {
+              old.visible = false; scene.remove(old);
+              if (this.instanced) { const idx = this.instanced.indexOf(old); if (idx >= 0) this.instanced.splice(idx, 1); }
+            }
           }
         }
         // Plus hero sculpted pines framing each base perimeter
@@ -263,7 +266,7 @@ export class Terrain {
                 m.material = m.material.clone();
                 m.material.roughness = Math.max(m.material.roughness || 0.78, 0.86);
                 if (m.material.emissive) m.material.emissiveIntensity = 0;
-                if (m.material.color && !/trunk|bark|stem/i.test((m.name || '') + ' ' + (m.material.name || ''))) m.material.color.multiplyScalar(0.55);
+                if (m.material.color && !/trunk|bark|stem/i.test((m.name || '') + ' ' + (m.material.name || ''))) { m.material.color.setHSL(0.30, 0.28, 0.19); m.material.roughness = 0.92; }
               }
             });
             this.v48Props.add(c);
@@ -300,7 +303,7 @@ export class Terrain {
       im.castShadow = shadow; im.receiveShadow = true; scene.add(im); (this.instanced = this.instanced || []).push(im); return im;
     };
     const bark = new THREE.MeshStandardMaterial({ map: barkTex(), roughness: 0.95 });
-    const fol = new THREE.MeshStandardMaterial({ map: foliageTex(), color: 0xcbe4c4, emissive: 0x16291a, emissiveIntensity: 0.28, roughness: 0.78, metalness: 0.02, flatShading: true });
+    const fol = new THREE.MeshStandardMaterial({ map: foliageTex(), color: 0x8fb088, emissive: 0x0d1b10, emissiveIntensity: 0.06, roughness: 0.88, metalness: 0.02, flatShading: true });
     // conifers: trunk + three stacked cones merged
     const pine = merge([0, 1, 2].map(k => { const g = new THREE.ConeGeometry(1.5 - k * 0.38, 2.2, 9, 1); g.translate(0, 1.8 + k * 1.15, 0); jitter(g, 0.12, k); return g; }));
     const trunk = new THREE.CylinderGeometry(0.12, 0.2, 1.6, 6); trunk.translate(0, 0.8, 0);

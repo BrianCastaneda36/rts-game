@@ -465,20 +465,21 @@ function makeContactShadow(r) {
   if (!CS_MAT) {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
     const ctx = cv.getContext('2d');
-    const gr = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
-    gr.addColorStop(0.0, 'rgba(4, 8, 14, 0.78)');
-    gr.addColorStop(0.52, 'rgba(4, 8, 14, 0.44)');
+    const gr = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    gr.addColorStop(0.0, 'rgba(2, 5, 10, 0.94)');
+    gr.addColorStop(0.45, 'rgba(3, 6, 12, 0.72)');
+    gr.addColorStop(0.75, 'rgba(4, 8, 14, 0.32)');
     gr.addColorStop(1.0, 'rgba(4, 8, 14, 0.0)');
     ctx.fillStyle = gr; ctx.fillRect(0, 0, 128, 128);
     const tex = new THREE.CanvasTexture(cv);
     CS_MAT = new THREE.MeshBasicMaterial({
-      map: tex, transparent: true, depthWrite: false, opacity: 0.90,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      map: tex, transparent: true, depthWrite: false, opacity: 0.96,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     });
   }
   const m = new THREE.Mesh(CS_GEO, CS_MAT);
-  m.scale.setScalar(Math.max(1.05, r * 1.48));
-  m.position.y = 0.08;
+  m.scale.setScalar(r < 1.0 ? Math.max(1.38, r * 2.15) : Math.max(1.6, r * 1.62));
+  m.position.y = 0.14;
   m.renderOrder = 1;
   m.userData.isContactShadow = true;
   return m;

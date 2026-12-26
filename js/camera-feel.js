@@ -172,10 +172,19 @@
     this.t = 0; this.active = false; this.dir = 1;
     this.arc = opts.arc == null ? 0.18 : opts.arc;
   }
-  Dive.prototype.start = function (direction) { this.dir = direction === 'out' ? -1 : 1; this.active = true; this.t = this.dir > 0 ? 0 : 1; };
+  Dive.prototype.start = function (direction) {
+    this.dir = direction === 'out' ? -1 : 1;
+    this.active = true;
+    this.t = this.dir > 0 ? 0 : 1;
+    this._startMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  };
   Dive.prototype.update = function (dt) {
     if (!this.active) return { t: this.t, e: smootherstep(this.t), done: true };
-    this.t += this.dir * dt / this.duration;
+    var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    var wallFrac = Math.min(1, Math.max(0, (now - (this._startMs || now)) / Math.max(120, this.duration * 1000)));
+    var simStep = this.dir * dt / this.duration;
+    if (this.dir > 0) this.t = Math.max(this.t + simStep, wallFrac);
+    else this.t = Math.min(this.t + simStep, 1 - wallFrac);
     if ((this.dir > 0 && this.t >= 1) || (this.dir < 0 && this.t <= 0)) { this.t = clamp(this.t, 0, 1); this.active = false; }
     return { t: this.t, e: smootherstep(this.t), done: !this.active };
   };

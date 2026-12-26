@@ -15,6 +15,10 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   lm_colony: { f: 'L2_colony_dome_hub', size: 6.4 },
   lm_interstellar: { f: 'L3_interstellar_orbital_spire', size: 7.0 },
   lm_dominion: { f: 'L4_galactic_dominion_wonder_citadel', size: 8.4 },
+  // v50 hero ground units (sculpted PBR GLBs with faction_armor/faction_glow + tank turret_group)
+  rifle: { url: 'assets/units/unit_rifleman.glb?v=50', size: 1.45, preserveTree: true },
+  tank: { url: 'assets/units/unit_tank.glb?v=50', size: 3.5, preserveTree: true },
+  cy: { url: 'assets/buildings/hq_command.glb?v=50', size: 8.8, preserveTree: true },
   // wave 1 race units (v1 GLBs; drop-in replace the files for v2)
   orb: { f: '13_avian_orb_glider', size: 3.0 }, shifter: { f: '14_reptilian_shapeshifter', size: 1.3, run: [0.65, 0.5] }, berserker: { f: '15_nordic_berserker', size: 1.5 },
   swarmling: { f: '16_mantis_swarmling', size: 1.4, run: [0.35, 0.25] }, queen: { f: '17_mantis_hive_queen', size: 4.2 },
@@ -31,13 +35,28 @@ async function loadOne(loader, merge, key, d) {
   if (GLB.halted) throw new Error('halted');
   let gltf = null;
   if (d.v2 && GLB.ktx2 && !/[?&]v2=0\b/.test(location.search)) try { gltf = await loader.loadAsync(`assets/models/v2/${d.v2}${GLB.tierSuffix}.glb`); GLB.v2[key] = d.v2 + GLB.tierSuffix; } catch (e) { console.warn('[glb] v2 failed, using v1:', key, e.message); }
-  if (!gltf) gltf = await loader.loadAsync('assets/models/' + d.f + '.glb');
+  if (!gltf) gltf = await loader.loadAsync(d.url || ('assets/models/' + d.f + '.glb'));
   if (GLB.halted) throw new Error('halted'); // v31: the page is being replaced: no merge/clone/upload work for a loader that outlived halt()
   const scene = gltf.scene;
   if (GLB.singleInstance === null) GLB.singleInstance = scene instanceof THREE.Object3D; // same three instance as the game?
   scene.updateMatrixWorld(true);
   let skinned = false; scene.traverse(o => { if (o.isSkinnedMesh) skinned = true; });
   if (skinned && gltf.animations.length && SkelUtils) return loadAnimated(key, d, scene, gltf.animations);
+  if (d.preserveTree) {
+    const TX = new Map(); let tris = 0;
+    scene.traverse(o => {
+      if (!o.isMesh) return;
+      o.material = Array.isArray(o.material) ? o.material.map(m => fixMat(m, TX)) : fixMat(o.material, TX);
+      o.castShadow = o.receiveShadow = true;
+      tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+    });
+    const box = new THREE.Box3().setFromObject(scene), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    const k = d.size / Math.max(sz.x, sz.z, 0.001);
+    const offset = new THREE.Vector3(-c.x * k, -box.min.y * k, -c.z * k);
+    GLB.models[key] = { tree: true, scene, k, offset, height: sz.y * k };
+    GLB.tris[key] = Math.round(tris);
+    return;
+  }
   const groups = new Map(), TX = new Map(); let tris = 0;
   scene.traverse(o => {
     if (!o.isMesh) return;
@@ -120,7 +139,7 @@ const BASIS = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basi
 // Streaming loader: preloadGLB() sets up the loaders and the essentials (the Planetfall beacon placed at every start), then
 // streams every other model in the background, 3 at a time. LQ v2 files first everywhere; setQuality('High') swaps in _hq later.
 // startGame() moves the match's races to the front of the queue (prioritizeRaces) instead of waiting for all 25 models.
-const ESSENTIAL = ['lm_planetfall'];
+const ESSENTIAL = ['lm_planetfall', 'rifle', 'tank', 'cy'];
 const QUEUE = []; let active = 0; const CONC = 3;
 GLB.halt = () => { GLB.halted = true; window.__sfNoWorkers = true; QUEUE.length = 0; GLB._loader = null; try { if (GLB.ktx2Loader && GLB.ktx2Loader.dispose) GLB.ktx2Loader.dispose(); } catch (e) {} }; // page replacement: no new fetches, decoder workers terminated
 export const RACE_KEYS = r => ({ BlueAvian: ['orb'], Reptilian: ['shifter'], Nordic: ['berserker'], Mantis: ['swarmling', 'queen'] }[r] || [])
@@ -221,6 +240,29 @@ function tintMat(m, tint, amt) {
 export function glbMesh(key, tint = null, amt = 0.55) {
   const t = GLB.models[key]; if (!t) return null;
   const g = new THREE.Group();
+  if (t.tree) { // v50 hero unit GLB: preserves named hierarchy (e.g. turret_group) + faction_armor/faction_glow tinting
+    const c = t.scene.clone(true); c.scale.setScalar(t.k); c.position.copy(t.offset); g.add(c);
+    const tintCol = tint != null ? new THREE.Color(tint) : null;
+    c.traverse(o => {
+      if (!o.isMesh || !o.material) return;
+      o.castShadow = o.receiveShadow = true;
+      const applySlot = m => {
+        if (!tintCol) return m;
+        const mn = (m.name || '').toLowerCase();
+        if (mn.includes('faction_armor')) {
+          const nm = m.clone(); nm.color.copy(tintCol); return nm;
+        }
+        if (mn.includes('faction_glow')) {
+          const nm = m.clone(); nm.color.copy(tintCol); if (nm.emissive) { nm.emissive.copy(tintCol); nm.emissiveIntensity = Math.max(nm.emissiveIntensity || 0.9, 1.15); } return nm;
+        }
+        return tintMat(m, tint, amt * 0.45);
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(applySlot) : applySlot(o.material);
+    });
+    const tur = c.getObjectByName('turret_group');
+    if (tur) g.userData.turret = tur;
+    g.userData.height = t.height; return g;
+  }
   if (t.anim) { // skinned: clone with its skeleton; anim.js builds the mixer from g.userData.animSrc
     const c = SkelUtils.clone(t.scene); c.scale.setScalar(t.k); c.position.copy(t.offset); g.add(c);
     c.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (tint != null) o.material = tintMat(o.material, tint, amt); } });
