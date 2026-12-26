@@ -1,3 +1,4 @@
+import { makeHoloRingTexture, makeMoltenCraterTexture } from './vfx-atmosphere.js';
 // Starfall v47 — Living Faction Sandbox Systems Engine
 // Generational Eras, Bio-Farms, Diplomacy & Trade Convoys, Raid & Extract / VIP Brig,
 // Standard vs Irreversible Fringe Science, 3-Tier Alien Evolution, Dynamic Starfall Galaxy Events.

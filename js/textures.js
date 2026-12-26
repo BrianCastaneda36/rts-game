@@ -177,16 +177,25 @@ export function prefetchDetailNormals() {
 // Painted metal panels (greyscale - tinted by material colour)
 export function metalTex() {
   if (C.metal) return C.metal;
-  const S = 256, c = canvas(S), x = c.getContext('2d'), img = x.createImageData(S, S), hf = new Float32Array(S * S);
+  const S = 256, c = canvas(S), x = c.getContext('2d'), img = x.createImageData(S, S);
+  const rc = canvas(S), rx = rc.getContext('2d'), rimg = rx.createImageData(S, S), hf = new Float32Array(S * S);
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-    const n = tfbm(i / 32, j / 32, 8, 4, 21), scr = hash2(i >> 1, j * 3, 5) > 0.997 ? -0.25 : 0;
-    const seam = (i % 64 < 2 || j % 85 < 2) ? -0.28 : 0, rivet = ((i % 64 - 6) ** 2 + (j % 85 - 6) ** 2 < 5) ? 0.2 : 0;
-    const g = 0.78 + (n - 0.5) * 0.25 + seam + scr + rivet, k = (j * S + i) * 4;
+    const n = tfbm(i / 32, j / 32, 8, 4, 21), scr = hash2(i >> 1, j * 3, 5) > 0.996 ? -0.26 : 0;
+    const pi = i % 64, pj = j % 85;
+    const seam = (pi < 2 || pj < 2) ? -0.32 : 0;
+    const edgeWear = (pi === 2 || pi === 63 || pj === 2 || pj === 84) ? 0.14 : 0;
+    const rivet = ((pi - 6) ** 2 + (pj - 6) ** 2 < 5 || (pi - 58) ** 2 + (pj - 6) ** 2 < 5) ? 0.22 : 0;
+    const g = 0.76 + (n - 0.5) * 0.24 + seam + edgeWear + scr + rivet, k = (j * S + i) * 4;
     img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.max(0, Math.min(255, g * 255)); img.data[k + 3] = 255;
-    hf[j * S + i] = (seam < 0 ? 0 : 1) + rivet * 2 + n * 0.2;
+    // Roughness map: panel seams & scratches are rough/matte, beveled edges & rivets catch crisp specular highlights
+    const rVal = seam < 0 ? 0.92 : (edgeWear > 0 || rivet > 0 ? 0.24 : (0.44 + (n - 0.5) * 0.24 + (scr < 0 ? 0.35 : 0)));
+    const rb = Math.max(28, Math.min(248, rVal * 255));
+    rimg.data[k] = rimg.data[k + 1] = rimg.data[k + 2] = rb; rimg.data[k + 3] = 255;
+    hf[j * S + i] = (seam < 0 ? 0 : 1) + edgeWear * 0.8 + rivet * 2.2 + n * 0.22;
   }
   x.putImageData(img, 0, 0);
-  C.metal = { map: tex(c, true), normal: tex(normalFromHeight(hf, S, S, 1.5), false) };
+  rx.putImageData(rimg, 0, 0);
+  C.metal = { map: tex(c, true), normal: tex(normalFromHeight(hf, S, S, 1.8), false), roughness: tex(rc, false) };
   return C.metal;
 }
 export function concreteTex() {

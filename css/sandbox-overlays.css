@@ -429,3 +429,14 @@
 .sf-sbx:has(.sb-fringe.is-on) .sb-ext{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 /* v47.1 polish: 1366x768-class screens — breathing room between the power readout and the [RTS V] view button */
 @media (max-width:1400px){ #hud #res{ right:calc(326 * var(--u, 1px)) !important; } }
+
+/* v49 Loop 2: clear Direct Control view switcher pill & fit Era badge at 768p */
+body.sf-dc-active #sfGalaxyBanner {
+  top: calc(114 * var(--u)) !important;
+}
+.sb-era .era-badge {
+  min-width: calc(96 * var(--u));
+}
+.sb-era .era-unlocks {
+  margin-top: calc(6 * var(--u));
+}

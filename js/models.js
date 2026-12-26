@@ -44,13 +44,14 @@ export function pbr(key) {
   const mt = metalTex(), cc = concreteTex(), co = corrugTex(), w = windowTex();
   const S = (o) => new THREE.MeshStandardMaterial(o);
   const team = /^team(\d)(c?)$/.exec(key);
+  const nScale = new THREE.Vector2(0.85, 0.85);
   if (team) {
     const t = +team[1];
-    return (P[key] = S({ color: TEAM_COLORS[t], map: team[2] ? camoTex() : mt.map, normalMap: mt.normal, roughness: 0.36, metalness: 0.58, emissive: TEAM_COLORS[t], emissiveIntensity: 0.07 }));
+    return (P[key] = S({ color: TEAM_COLORS[t], map: team[2] ? camoTex() : mt.map, normalMap: mt.normal, normalScale: nScale, roughnessMap: mt.roughness, roughness: 0.78, metalness: 0.62, emissive: TEAM_COLORS[t], emissiveIntensity: 0.05 }));
   }
   const defs = {
-    steel: { color: 0x8c949e, map: mt.map, normalMap: mt.normal, roughness: 0.30, metalness: 0.86 },
-    dark: { color: 0x2c323a, map: mt.map, normalMap: mt.normal, roughness: 0.46, metalness: 0.72 },
+    steel: { color: 0x8c949e, map: mt.map, normalMap: mt.normal, normalScale: nScale, roughnessMap: mt.roughness, roughness: 0.72, metalness: 0.86 },
+    dark: { color: 0x2c323a, map: mt.map, normalMap: mt.normal, normalScale: nScale, roughnessMap: mt.roughness, roughness: 0.82, metalness: 0.74 },
     rubber: { color: 0x1c1d1f, roughness: 0.92, metalness: 0 },
     gun: { color: 0x262a30, roughness: 0.28, metalness: 0.92 },
     concrete: { color: 0xc4bfb4, map: cc.map, normalMap: cc.normal, roughness: 0.86, metalness: 0.04 },
@@ -465,17 +466,20 @@ function makeContactShadow(r) {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
     const ctx = cv.getContext('2d');
     const gr = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
-    gr.addColorStop(0.0, 'rgba(6, 10, 16, 0.62)');
-    gr.addColorStop(0.55, 'rgba(6, 10, 16, 0.34)');
-    gr.addColorStop(1.0, 'rgba(6, 10, 16, 0.0)');
+    gr.addColorStop(0.0, 'rgba(4, 8, 14, 0.78)');
+    gr.addColorStop(0.52, 'rgba(4, 8, 14, 0.44)');
+    gr.addColorStop(1.0, 'rgba(4, 8, 14, 0.0)');
     ctx.fillStyle = gr; ctx.fillRect(0, 0, 128, 128);
     const tex = new THREE.CanvasTexture(cv);
-    CS_MAT = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.82 });
+    CS_MAT = new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, depthWrite: false, opacity: 0.90,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
   }
   const m = new THREE.Mesh(CS_GEO, CS_MAT);
-  m.scale.setScalar(Math.max(0.55, r * 1.18));
-  m.position.y = 0.04;
-  m.renderOrder = -1;
+  m.scale.setScalar(Math.max(1.05, r * 1.48));
+  m.position.y = 0.08;
+  m.renderOrder = 1;
   m.userData.isContactShadow = true;
   return m;
 }

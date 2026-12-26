@@ -87,7 +87,7 @@ function makeSpaceBackdropTexture() {
     const tint = rand();
     ctx.fillStyle = tint < 0.58 ? '#eef6ff' : tint < 0.78 ? '#8fd4ff' : tint < 0.91 ? '#ffe0aa' : '#ffaad0';
     ctx.globalAlpha = 0.35 + rand() * 0.65;
-    ctx.fillRect(x, y, sz, sz);
+    ctx.beginPath(); ctx.arc(x, y, sz * 0.52, 0, Math.PI * 2); ctx.fill();
     if (r0 > 0.985) {
       const fg = ctx.createRadialGradient(x + 1.5, y + 1.5, 0.5, x + 1.5, y + 1.5, 11);
       fg.addColorStop(0, 'rgba(255,255,255,0.85)');
@@ -255,7 +255,7 @@ function makeShipMesh(kind, team, raceKey) {
   g.userData.muzzle = muzzle;
   g.userData.isSpaceShip = true;
 
-  const glbPath = isCorvette ? 'assets/space/space_corvette.glb' : 'assets/space/space_interceptor.glb';
+  const glbPath = isCorvette ? 'assets/space/space_corvette.glb?v=49' : 'assets/space/space_interceptor.glb?v=49';
   loadSpaceGLB(glbPath).then(src => {
     if (!src) return;
     const model = src.clone(true);
@@ -318,7 +318,7 @@ function makeOrbitalStationMesh(team, raceKey) {
   g.userData.habRing = habRing;
   g.userData.beacons = beacons;
 
-  loadSpaceGLB('assets/space/space_station.glb').then(src => {
+  loadSpaceGLB('assets/space/space_station.glb?v=49').then(src => {
     if (!src) return;
     const model = src.clone(true);
     tintFactionGlow(model, accentHex);
@@ -349,7 +349,7 @@ export class SpaceArena {
     const g = this.game, sc = g.scene;
     // Deep-space background (instant procedural fallback + async 2048x1024 seamless WebP nebula)
     sc.background = makeSpaceBackdropTexture();
-    new THREE.TextureLoader().load('assets/env/orbital_nebula_2048.webp', tex => {
+    new THREE.TextureLoader().load('assets/env/orbital_nebula_4096.webp?v=49', tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.mapping = THREE.EquirectangularReflectionMapping;
       sc.background = tex;
@@ -394,20 +394,20 @@ export class SpaceArena {
     starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     starGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     this.starPoints = new THREE.Points(starGeo, new THREE.PointsMaterial({
-      size: 1.75, map: makeStarSpriteTexture(), vertexColors: true, transparent: true,
-      alphaTest: 0.03, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.88,
+      size: 1.15, map: makeStarSpriteTexture(), vertexColors: true, transparent: true,
+      alphaTest: 0.004, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.92,
     }));
     this.group.add(this.starPoints);
 
     // Distant ringed gas giant planet with banded storm clouds + Fresnel atmospheric rim halo + Cassini ring
     const planetMat = new THREE.MeshStandardMaterial({ map: makeGasGiantTexture(), roughness: 0.78, metalness: 0.05, emissive: 0x061226, emissiveIntensity: 0.14 });
-    new THREE.TextureLoader().load('assets/env/planet_albedo_1024.webp', tex => {
+    new THREE.TextureLoader().load('assets/env/planet_albedo_1024.webp?v=49', tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       planetMat.map = tex;
       planetMat.needsUpdate = true;
     }, undefined, () => {});
     this.planet = new THREE.Mesh(new THREE.SphereGeometry(56, 36, 26), planetMat);
-    this.planet.position.set(-85, 24, -155);
+    this.planet.position.set(-44, -86, -52);
     this.group.add(this.planet);
 
     const atmoHalo = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -420,8 +420,23 @@ export class SpaceArena {
     const ringMat = new THREE.MeshBasicMaterial({ map: makeRingTexture(), side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false });
     this.planetRing = new THREE.Mesh(new THREE.RingGeometry(66, 102, 64), ringMat);
     this.planetRing.position.copy(this.planet.position);
-    this.planetRing.rotation.set(1.18, 0.25, 0.35);
+    this.planetRing.rotation.set(1.28, 0.22, -0.32);
     this.group.add(this.planetRing);
+
+    // v49: secondary distant ringed gas giant on the NE horizon for Space 3P/1P forward vista
+    const farPlanet = new THREE.Mesh(new THREE.SphereGeometry(42, 32, 22), planetMat);
+    farPlanet.position.set(105, 16, -145);
+    this.group.add(farPlanet);
+    const farHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: makeAtmosphereHaloTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.72,
+    }));
+    farHalo.position.copy(farPlanet.position);
+    farHalo.scale.set(112, 112, 1);
+    this.group.add(farHalo);
+    const farRing = new THREE.Mesh(new THREE.RingGeometry(50, 78, 64), ringMat);
+    farRing.position.copy(farPlanet.position);
+    farRing.rotation.set(1.24, -0.28, 0.34);
+    this.group.add(farRing);
 
     // Subtle tactical orbital grid plane at y = 0 for Aerial RTS depth reference
     const grid = new THREE.GridHelper(180, 24, 0x1e4d7a, 0x0d243b);
@@ -450,7 +465,7 @@ export class SpaceArena {
       this.asteroids.push({ mesh: ast, r, rx: (rand() - 0.5) * 0.18, ry: (rand() - 0.5) * 0.24 });
     }
 
-    loadSpaceGLB('assets/space/space_asteroid_ore.glb').then(src => {
+    loadSpaceGLB('assets/space/space_asteroid_ore.glb?v=49').then(src => {
       if (!src) return;
       for (let i = 0; i < this.asteroids.length; i++) {
         const a = this.asteroids[i];
@@ -488,6 +503,21 @@ export class SpaceArena {
         bases.push({ team: e.team, x: e.pos.x, z: e.pos.z });
       } else if (!e.isBuilding) {
         this.upgradeUnitToShip(e, e.type === 'tank' ? 'corvette' : 'starfighter', raceKey);
+      }
+    }
+    // v49: fan starting ships into clean open space (22-32m clear of their Orbital Station) so 3P chase cam never clips station hull
+    const perTeam = {};
+    for (const e of g.entities) {
+      if (e.dead || !e.isSpaceShip) continue;
+      const b = bases.find(x => x.team === e.team);
+      if (!b) continue;
+      const dist = Math.hypot(e.pos.x - b.x, e.pos.z - b.z);
+      if (dist < 20) {
+        const idx = (perTeam[e.team] = (perTeam[e.team] || 0) + 1);
+        const dx = -Math.sign(b.x || 1), dz = -Math.sign(b.z || 1);
+        const spread = (idx - 2.5) * 4.5;
+        e.pos.set(b.x + dx * (22 + (idx % 2) * 5) - dz * spread, 7 + (idx % 3) * 2.5, b.z + dz * (22 + (idx % 2) * 5) + dx * spread);
+        e.baseAlt = e.pos.y;
       }
     }
     // Spawn an extra contested squadron near the orbital center so Space Skirmish has immediate live dogfights!
