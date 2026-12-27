@@ -45,9 +45,14 @@ export function makeSplatMaterial(renderer, base, tx) {
       col = mix(col, vec3(dot(col, vec3(0.30, 0.58, 0.12))) * broadTint, 0.52);
       col = mix(col, cr * vec3(0.92, 0.94, 0.98), slopeRock * 0.72);
       float mac = mix(0.68, 1.14, texture2D(map, vMapUv).r);
+      // v54: distance-faded close-range micro-grit detail (only within 0..28m of camera — crisp 3P/1P ground, zero aerial speckle)
+      float nearF = smoothstep(28.0, 4.0, length(vTW - cameraPosition));
+      vec3 micro = mix(texture2D(tG, w * 0.14).rgb, texture2D(tD, w * 0.16).rgb, wt.y);
+      float microLum = dot(micro, vec3(0.30, 0.58, 0.12));
+      col *= mix(1.0, 0.80 + microLum * 0.46, nearF * 0.65);
       diffuseColor.rgb *= col * mac;`);
   };
-  m.customProgramCacheKey = () => 'splat4_v53';
+  m.customProgramCacheKey = () => 'splat4_v54';
   return m;
 }
 

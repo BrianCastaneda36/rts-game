@@ -1006,7 +1006,7 @@ export class Game {
       }
     }
     for (const o of this.ore) o.mesh.children[1] && (o.mesh.children[1].material.opacity = 0.45 + 0.15 * Math.sin(vt * 2));
-    this.terrain.update(dt, vt); if (this.fordArt) this.fordArt.update(dt, vt); this.disasters.visual(dt);
+    this.terrain.update(dt, vt, this.camera); if (this.fordArt) this.fordArt.update(dt, vt); this.disasters.visual(dt);
     fx.update(dt, this.camera);
     // keep the shadow frustum centred on the view
     const dcOn = !!(this.dc && this.dc.active && this.dc.unit);

@@ -196,11 +196,18 @@ function getPlumeTex() {
   const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
   const ctx = cv.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, 128);
-  g.addColorStop(0.0, 'rgba(255,255,255,0.0)');
-  g.addColorStop(0.35, 'rgba(110,210,255,0.32)');
-  g.addColorStop(0.78, 'rgba(185,244,255,0.82)');
-  g.addColorStop(1.0, 'rgba(255,255,255,1.0)');
+  g.addColorStop(0.0, 'rgba(80,190,255,0.0)');
+  g.addColorStop(0.45, 'rgba(95,205,255,0.28)');
+  g.addColorStop(0.82, 'rgba(160,235,255,0.68)');
+  g.addColorStop(1.0, 'rgba(220,248,255,0.0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 128);
+  ctx.globalCompositeOperation = 'destination-in';
+  const rx = ctx.createLinearGradient(0, 0, 64, 0);
+  rx.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+  rx.addColorStop(0.5, 'rgba(255,255,255,1.0)');
+  rx.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  ctx.fillStyle = rx; ctx.fillRect(0, 0, 64, 128);
+  ctx.globalCompositeOperation = 'source-over';
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   return (_PLUME_TEX = tex);
 }
@@ -255,21 +262,21 @@ function makeShipMesh(kind, team, raceKey) {
     g.add(gun);
 
     // Thruster nozzle + dual-layer additive plasma exhaust plume
-    const thr = new THREE.Mesh(new THREE.CylinderGeometry(isCorvette ? 0.14 : 0.09, isCorvette ? 0.12 : 0.08, 0.42, 8), new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const thr = new THREE.Mesh(new THREE.CylinderGeometry(isCorvette ? 0.14 : 0.09, isCorvette ? 0.12 : 0.08, 0.42, 8), new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false }));
     thr.rotation.x = Math.PI / 2;
     thr.position.set(s * (isCorvette ? 0.42 : 0.28), 0, isCorvette ? -1.65 : -1.25);
     g.add(thr);
     const pTex = getPlumeTex();
     const plumeOuter = new THREE.Mesh(
       new THREE.CylinderGeometry(0.02, isCorvette ? 0.26 : 0.17, isCorvette ? 2.1 : 1.5, 8, 1, true),
-      new THREE.MeshBasicMaterial({ map: pTex, color: accentHex, transparent: true, opacity: 0.68, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.MeshBasicMaterial({ map: pTex, color: accentHex, transparent: true, opacity: 0.44, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     plumeOuter.rotation.x = -Math.PI / 2;
     plumeOuter.position.set(s * (isCorvette ? 0.42 : 0.28), 0, isCorvette ? -2.85 : -2.15);
     g.add(plumeOuter);
     const plumeCore = new THREE.Mesh(
       new THREE.CylinderGeometry(0.01, isCorvette ? 0.12 : 0.08, isCorvette ? 1.15 : 0.82, 8, 1, true),
-      new THREE.MeshBasicMaterial({ map: pTex, color: 0xd8f8ff, transparent: true, opacity: 0.86, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.MeshBasicMaterial({ map: pTex, color: 0xd8f8ff, transparent: true, opacity: 0.52, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     plumeCore.rotation.x = -Math.PI / 2;
     plumeCore.position.set(s * (isCorvette ? 0.42 : 0.28), 0, isCorvette ? -2.38 : -1.82);
@@ -304,7 +311,7 @@ function makeShipMesh(kind, team, raceKey) {
   g.userData.muzzle = muzzle;
   g.userData.isSpaceShip = true;
 
-  const glbPath = isCorvette ? 'assets/space/space_corvette.glb?v=49' : 'assets/space/space_interceptor.glb?v=49';
+  const glbPath = isCorvette ? 'assets/space/space_corvette.glb?v=54' : 'assets/space/space_interceptor.glb?v=54';
   loadSpaceGLB(glbPath).then(src => {
     if (!src) return;
     const model = src.clone(true);
@@ -367,7 +374,7 @@ function makeOrbitalStationMesh(team, raceKey) {
   g.userData.habRing = habRing;
   g.userData.beacons = beacons;
 
-  loadSpaceGLB('assets/space/space_station.glb?v=49').then(src => {
+  loadSpaceGLB('assets/space/space_station.glb?v=54').then(src => {
     if (!src) return;
     const model = src.clone(true);
     tintFactionGlow(model, accentHex);
@@ -450,7 +457,7 @@ export class SpaceArena {
 
     // Distant ringed gas giant planet with banded storm clouds + Fresnel atmospheric rim halo + Cassini ring
     const planetMat = new THREE.MeshStandardMaterial({ map: makeGasGiantTexture(), roughness: 0.78, metalness: 0.05, emissive: 0x061226, emissiveIntensity: 0.14 });
-    new THREE.TextureLoader().load('assets/env/planet_albedo_1024.webp?v=50', tex => {
+    new THREE.TextureLoader().load('assets/env/planet_albedo_1024.webp?v=54', tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       planetMat.map = tex;
       planetMat.needsUpdate = true;
@@ -471,7 +478,7 @@ export class SpaceArena {
     this.group.add(atmoHalo);
 
     const ringMat = new THREE.MeshBasicMaterial({ map: makeRingTexture(), side: THREE.DoubleSide, transparent: true, opacity: 0.88, depthWrite: false });
-    new THREE.TextureLoader().load('assets/sky/planet_rings_1024.webp?v=51', tex => {
+    new THREE.TextureLoader().load('assets/sky/planet_rings_1024.webp?v=54', tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       ringMat.map = tex;
       ringMat.needsUpdate = true;
