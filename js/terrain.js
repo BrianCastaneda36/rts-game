@@ -446,7 +446,7 @@ export class Terrain {
   }
   update(dt, t, cam) {
     const n = this.waterMat.normalMap; n.offset.x = t * 0.012; n.offset.y = t * 0.007;
-    if (this.grass && cam) this.grass.visible = cam.position.y < 24;
+    if (this.grass && cam && this.mesh && this.mesh.visible) this.grass.visible = cam.position.y < 24;
   }
 }
 function jitter(g, amt, seed) {
