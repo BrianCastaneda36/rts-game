@@ -231,7 +231,7 @@ export class Game {
     this.fordArt = this.isSpaceMode ? { update() {}, setQuality() {} } : new FordArt(this);
     import('./glb.js').then(({ onGLBModel }) => onGLBModel(k => { if (/^(turret|aa|wall|gate)_/.test(k)) this.swapDefenseModels([k]); else if (!k.startsWith('lm_')) this.swapUnitModels(); })); // models that stream in after the match started
     this.ui = new UI(this);
-    this.bindInput(); this.pause = initPause(this); this.dc = new DirectControl(this); this.destruction = new PhysicsDestruction(this);
+    this.bindInput(); this.pause = initPause(this); this.dc = new DirectControl(this); setTimeout(() => { if (this.dc && !this.dc.active) this.dc.precompile(); }, 600); this.destruction = new PhysicsDestruction(this);
     this.sandbox = new SandboxSystems(this); this.sandboxUI = new SandboxUI(this, this.sandbox);
     window.addEventListener('sf:camera-shake', ev => { if ((!this.dc || !this.dc.active) && ev.detail && ev.detail.trauma > 0) this.shakeAmt = Math.min(1.6, (this.shakeAmt || 0) + ev.detail.trauma * 1.15); });
     window.addEventListener('resize', () => this.resize()); this.resize();
@@ -775,9 +775,11 @@ export class Game {
               const fall = 1 - sd / 2.6;
               const sArm = e.isBuilding ? 'bld' : e.def.armor;
               this.damage(e, p.dmg * 0.35 * fall * MULT[p.weapon][sArm], p.attacker, p.team);
-              if (!e.isBuilding && e.def.armor === 'inf' && !e.dead) {
+              if (!e.isBuilding && !e.dead) {
                 const kx = (e.pos.x - p.aim.x) / (sd || 1), kz = (e.pos.z - p.aim.z) / (sd || 1);
-                e.pos.x += kx * 0.32 * fall; e.pos.z += kz * 0.32 * fall;
+                const push = (e.def && e.def.armor === 'inf' ? 0.95 : 0.45) * fall;
+                e.pos.x += kx * push; e.pos.z += kz * push;
+                if (e.mesh) { e.mesh.position.x = e.pos.x; e.mesh.position.z = e.pos.z; }
               }
             }
           }

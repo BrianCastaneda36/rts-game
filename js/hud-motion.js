@@ -218,9 +218,8 @@
     const tone = d.tone === 'vet' ? ['#ffd45c', 'rgba(38,28,8,0.84)'] : (d.tone === 'crit' ? ['#ff7050', 'rgba(42,14,12,0.84)'] : ['#42e8ff', 'rgba(10,28,42,0.84)']);
     const el = document.createElement('div');
     el.textContent = label;
-    el.style.cssText = `font:700 11px/1 Orbitron,Rajdhani,sans-serif;letter-spacing:1.4px;padding:5px 12px;border-radius:4px;color:${tone[0]};background:${tone[1]};border:1px solid ${tone[0]};box-shadow:0 0 12px ${tone[1]};opacity:0;transform:translateY(6px);transition:opacity .18s ease,transform .22s ease;`;
+    el.style.cssText = `font:700 12px/1 Orbitron,Rajdhani,sans-serif;letter-spacing:1.5px;padding:6px 14px;border-radius:4px;color:${tone[0]};background:${tone[1]};border:1px solid ${tone[0]};box-shadow:0 0 14px ${tone[1]};opacity:1;transform:translateY(0);transition:opacity .22s ease,transform .22s ease;`;
     h.appendChild(el);
-    requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translateY(0)'; });
     setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(-8px)'; setTimeout(() => el.remove(), 220); }, 1550);
   });
 })();
