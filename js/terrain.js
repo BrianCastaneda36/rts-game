@@ -155,7 +155,8 @@ export class Terrain {
     for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
     geo.computeVertexNormals();
     const gn = groundNormal();
-    this.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: PREBAKED || bakeAlbedo(), normalMap: gn, normalScale: new THREE.Vector2(0.42, 0.42), roughness: 0.86, metalness: 0.04, envMapIntensity: 0.68 }));
+    this.bakedMat = new THREE.MeshStandardMaterial({ map: PREBAKED || bakeAlbedo(), normalMap: gn, normalScale: new THREE.Vector2(0.42, 0.42), roughness: 0.86, metalness: 0.04, envMapIntensity: 0.68 });
+    this.mesh = new THREE.Mesh(geo, this.bakedMat);
     this.mesh.receiveShadow = true;
     scene.add(this.mesh);
     // v48: async upgrade terrain with seamless 1024 Sobel normal & roughness PBR maps
@@ -177,34 +178,50 @@ export class Terrain {
     scene.add(this.v48Props);
     import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
       const loader = new GLTFLoader();
-      loader.loadAsync('assets/props/tactical_supply_props.glb?v=54').then(g => {
-        const src = g.scene;
-        for (const b of BASES) {
-          const offsets = [[16, 12, 0.4], [-15, 14, 1.9], [16, -13, -0.8]];
-          for (const [ox, oz, rot] of offsets) {
-            const c = src.clone(true);
-            const x = b.x + ox, z = b.z + oz;
-            c.position.set(x, heightAt(x, z), z);
-            c.rotation.y = rot;
-            c.scale.setScalar(1.05);
-            c.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-            this.v48Props.add(c);
-          }
-        }
-      }).catch(() => {});
-      loader.loadAsync('assets/props/alien_broadleaf_tree.glb?v=55').then(g => {
-        const src = g.scene; src.updateMatrixWorld(true);
-        const parts = [];
+      const buildMergedParts = (src, splitFn) => {
+        src.updateMatrixWorld(true);
+        const groups = new Map();
         src.traverse(m => {
           if (!m.isMesh || !m.geometry) return;
           const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld);
-          const mat = m.material ? m.material.clone() : new THREE.MeshStandardMaterial({ color: 0x26442c, roughness: 0.9 });
-          mat.roughness = Math.max(mat.roughness || 0.82, 0.88);
-          if (mat.emissive) mat.emissiveIntensity = 0;
-          const isFol = !/trunk|bark|stem/i.test((m.name || '') + ' ' + (mat.name || ''));
-          if (isFol) { mat.roughness = 0.92; mat.metalness = 0.0; mat.envMapIntensity = 0.36; if (mat.color) mat.color.multiplyScalar(0.80); }
-          parts.push({ geo, mat, isFoliage: isFol });
+          const tag = splitFn(m);
+          if (!groups.has(tag)) groups.set(tag, { geos: [], mat: m.material ? m.material.clone() : null });
+          groups.get(tag).geos.push(geo);
         });
+        const out = [];
+        for (const [tag, g] of groups) out.push({ tag, geo: merge(g.geos), mat: g.mat });
+        return out;
+      };
+      loader.loadAsync('assets/props/tactical_supply_props.glb?v=54').then(g => {
+        const parts = buildMergedParts(g.scene, m => (m.material && m.material.name) || 'crate');
+        const mats = [];
+        const d = new THREE.Object3D();
+        for (const b of BASES) {
+          for (const [ox, oz, rot] of [[16, 12, 0.4], [-15, 14, 1.9], [16, -13, -0.8]]) {
+            const x = b.x + ox, z = b.z + oz;
+            d.position.set(x, heightAt(x, z), z); d.rotation.set(0, rot, 0); d.scale.setScalar(1.05); d.updateMatrix();
+            mats.push(d.matrix.clone());
+          }
+        }
+        for (const part of parts) {
+          const im = new THREE.InstancedMesh(part.geo, part.mat || new THREE.MeshStandardMaterial({ color: 0x5c6268, roughness: 0.78 }), mats.length);
+          for (let i = 0; i < mats.length; i++) im.setMatrixAt(i, mats[i]);
+          im.instanceMatrix.needsUpdate = true;
+          im.castShadow = true; im.receiveShadow = true;
+          this.v48Props.add(im);
+        }
+      }).catch(() => {});
+
+      loader.loadAsync('assets/props/alien_broadleaf_tree.glb?v=55').then(g => {
+        const parts = buildMergedParts(g.scene, m => /trunk|bark|stem/i.test((m.name || '') + ' ' + ((m.material && m.material.name) || '')) ? 'trunk' : 'fol');
+        for (const part of parts) {
+          const isFol = part.tag === 'fol';
+          const mat = part.mat || new THREE.MeshStandardMaterial({ color: isFol ? 0x26442c : 0x4b3b2c, roughness: 0.9 });
+          mat.roughness = isFol ? 0.92 : 0.90; mat.metalness = 0.0;
+          if (mat.emissive) mat.emissiveIntensity = 0;
+          if (isFol) { mat.envMapIntensity = 0.36; if (mat.color) mat.color.multiplyScalar(0.80); }
+          part.mat = mat; part.isFoliage = isFol;
+        }
         if (parts.length && this._broadMatrices && this._broadMatrices.length) {
           const n = this._broadMatrices.length;
           const vis = this._broadFallback ? this._broadFallback.every(im => im.visible) : true;
@@ -230,15 +247,35 @@ export class Terrain {
           }
         }
       }).catch(() => {});
+      loader.loadAsync('assets/props/alien_crystal_rock.glb?v=56').then(g => {
+        const parts = buildMergedParts(g.scene, m => /crystal|amber|gold|shard|emiss/i.test((m.name || '') + ' ' + ((m.material && m.material.name) || '')) ? 'crystal' : 'rock');
+        for (const part of parts) {
+          const isCry = part.tag === 'crystal';
+          const mat = part.mat || new THREE.MeshStandardMaterial({ color: isCry ? 0xd99b2a : 0x35393f, roughness: isCry ? 0.3 : 0.92 });
+          if (!isCry) { mat.roughness = Math.max(mat.roughness || 0.85, 0.90); mat.metalness = Math.min(mat.metalness || 0.1, 0.12); if (mat.color) mat.color.multiplyScalar(0.72); }
+          part.mat = mat;
+        }
+        if (parts.length && this._rockMatrices && this._rockMatrices.length) {
+          const n = this._rockMatrices.length;
+          const vis = this._rockFallback ? this._rockFallback.every(im => im.visible) : true;
+          for (const part of parts) {
+            const im = new THREE.InstancedMesh(part.geo, part.mat, n);
+            for (let i = 0; i < n; i++) im.setMatrixAt(i, this._rockMatrices[i]);
+            im.instanceMatrix.needsUpdate = true;
+            im.castShadow = true; im.receiveShadow = true; im.visible = vis;
+            scene.add(im); (this.instanced = this.instanced || []).push(im);
+          }
+          if (this._rockFallback) {
+            for (const old of this._rockFallback) {
+              old.visible = false; scene.remove(old);
+              if (this.instanced) { const idx = this.instanced.indexOf(old); if (idx >= 0) this.instanced.splice(idx, 1); }
+            }
+          }
+        }
+      }).catch(() => {});
       loader.loadAsync('assets/props/prop_ore_crystal.glb?v=53').then(g => {
-        const src = g.scene; src.updateMatrixWorld(true);
-        const parts = [];
-        src.traverse(m => {
-          if (!m.isMesh || !m.geometry) return;
-          const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld);
-          const mat = m.material ? m.material.clone() : new THREE.MeshStandardMaterial({ color: 0xffc844, roughness: 0.25, metalness: 0.35 });
-          parts.push({ geo, mat });
-        });
+        const parts = buildMergedParts(g.scene, m => (m.material && m.material.name) || 'ore');
+        for (const part of parts) if (!part.mat) part.mat = new THREE.MeshStandardMaterial({ color: 0xffc844, roughness: 0.25, metalness: 0.35 });
         if (parts.length && this._oreMatrices && this._oreMatrices.length) {
           const n = this._oreMatrices.length;
           for (const part of parts) {
@@ -271,29 +308,43 @@ export class Terrain {
         }
       }).catch(() => {});
       loader.loadAsync('assets/props/alien_pine_tree.glb?v=54').then(g => {
-        const src = g.scene;
-        src.updateMatrixWorld(true);
-        const parts = [];
-        src.traverse(m => {
-          if (!m.isMesh || !m.geometry) return;
-          const geo = m.geometry.clone();
-          geo.applyMatrix4(m.matrixWorld);
-          const mat = m.material ? m.material.clone() : new THREE.MeshStandardMaterial({ color: 0x2a4d32, roughness: 0.85 });
-          mat.roughness = Math.max(mat.roughness || 0.78, 0.86);
+        const parts = buildMergedParts(g.scene, m => /trunk|bark|stem/i.test((m.name || '') + ' ' + ((m.material && m.material.name) || '')) ? 'trunk' : 'fol');
+        for (const part of parts) {
+          const isFol = part.tag === 'fol';
+          const mat = part.mat || new THREE.MeshStandardMaterial({ color: isFol ? 0x2a4d32 : 0x453528, roughness: 0.88 });
+          mat.roughness = isFol ? 0.92 : 0.88; mat.metalness = 0.0;
           if (mat.emissive) mat.emissiveIntensity = 0;
-          const isFol = !/trunk|bark|stem/i.test((m.name || '') + ' ' + (mat.name || ''));
-          if (isFol && mat.color) { mat.roughness = 0.92; mat.metalness = 0.0; mat.envMapIntensity = 0.36; mat.color.multiplyScalar(0.82); }
-          parts.push({ geo, mat, isFoliage: isFol });
-        });
-        // v49: swap ALL 520 scattered procedural stacked-cone pines with real sculpted alien_pine_tree.glb?v=54 instances
-        if (parts.length && this._pineMatrices && this._pineMatrices.length) {
-          const n = this._pineMatrices.length;
+          if (isFol && mat.color) { mat.envMapIntensity = 0.36; mat.color.multiplyScalar(0.82); }
+          part.mat = mat; part.isFoliage = isFol;
+        }
+        // v56: fold hero base-perimeter pines (filtered off lake & ore fields!) into the SAME 2 merged InstancedMeshes (65+1560 draws -> 2 draws!)
+        const allMats = [];
+        if (this._pineMatrices) {
+          for (let i = 0; i < this._pineMatrices.length; i++) {
+            const pm = this._pineMatrices[i].clone(); pm.scale(new THREE.Vector3(1.18, 1.05, 1.18));
+            allMats.push(pm);
+          }
+        }
+        const hq = new THREE.Quaternion(), he = new THREE.Euler(), hs = new THREE.Vector3(), hp = new THREE.Vector3();
+        for (const b of BASES) {
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2 + 0.2;
+            const dist = 30 + (k % 3) * 5;
+            const x = b.x + Math.cos(a) * dist, z = b.z + Math.sin(a) * dist;
+            if (Math.abs(x) > 92 || Math.abs(z) > 92 || heightAt(x, z) < 0.8 || nearOre(x, z) < 16) continue;
+            const sc = 1.15 + (k % 3) * 0.22;
+            hp.set(x, heightAt(x, z) - 0.15, z); he.set(0, k * 1.1, 0); hq.setFromEuler(he); hs.set(sc, sc, sc);
+            allMats.push(new THREE.Matrix4().compose(hp, hq, hs));
+          }
+        }
+        if (parts.length && allMats.length) {
+          const n = allMats.length;
           const vis = this._pineFallback ? this._pineFallback.every(im => im.visible) : true;
           for (const part of parts) {
             const im = new THREE.InstancedMesh(part.geo, part.mat, n);
             const cTmp = new THREE.Color();
             for (let i = 0; i < n; i++) {
-              const pm = this._pineMatrices[i].clone(); pm.scale(new THREE.Vector3(1.18, 1.05, 1.18)); im.setMatrixAt(i, pm);
+              im.setMatrixAt(i, allMats[i]);
               if (part.isFoliage) {
                 cTmp.setHSL(0.33 + hash2(i, 6, 3) * 0.04, 0.34 + hash2(i, 7, 3) * 0.10, 0.26 + hash2(i, 8, 3) * 0.10);
                 im.setColorAt(i, cTmp);
@@ -312,30 +363,6 @@ export class Terrain {
             }
           }
         }
-        // Plus hero sculpted pines framing each base perimeter
-        for (const b of BASES) {
-          for (let k = 0; k < 6; k++) {
-            const a = (k / 6) * Math.PI * 2 + 0.2;
-            const dist = 30 + (k % 3) * 5;
-            const x = b.x + Math.cos(a) * dist, z = b.z + Math.sin(a) * dist;
-            if (Math.abs(x) > 92 || Math.abs(z) > 92 || heightAt(x, z) <= -0.25) continue;
-            const c = src.clone(true);
-            c.position.set(x, heightAt(x, z) - 0.15, z);
-            c.rotation.y = k * 1.1;
-            c.scale.setScalar(1.15 + (k % 3) * 0.22);
-            c.traverse(m => {
-              if (!m.isMesh) return;
-              m.castShadow = true; m.receiveShadow = true;
-              if (m.material) {
-                m.material = m.material.clone();
-                m.material.roughness = Math.max(m.material.roughness || 0.78, 0.86);
-                if (m.material.emissive) m.material.emissiveIntensity = 0;
-                if (m.material.color && !/trunk|bark|stem/i.test((m.name || '') + ' ' + (m.material.name || ''))) { m.material.roughness = 0.92; m.material.metalness = 0.0; m.material.envMapIntensity = 0.36; }
-              }
-            });
-            this.v48Props.add(c);
-          }
-        }
       }).catch(() => {});
     }).catch(() => {});
     // skirt / outer ground so the map edge never shows sky
@@ -343,25 +370,26 @@ export class Terrain {
     outer.rotation.x = -Math.PI / 2; outer.position.y = 6; outer.renderOrder = -1;
     const ring = new THREE.RingGeometry(MAP * 0.72, MAP * 3, 64, 1); ring.rotateX(-Math.PI / 2);
     outer.geometry = ring; outer.rotation.x = 0; scene.add(outer); this.outer = outer;
-    // v55: AAA depth-graded reflective lake water with organic shoreline foam & turquoise shallows
+    // v56: AAA 1024x1024 depth-graded lake water with vibrant turquoise shallows & organic shoreline foam
     const wn = waterNormal();
     const wMap = (() => {
-      const S = 512, W = MAP * 1.44, HW = W * 0.5;
+      const S = 1024, W = MAP * 1.44, HW = W * 0.5;
       const c = document.createElement('canvas'); c.width = c.height = S;
       const ctx = c.getContext('2d'), img = ctx.createImageData(S, S), d = img.data;
       for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
         const wx = -HW + (i + 0.5) / S * W, wz = -HW + (j + 0.5) / S * W;
         const h = heightAt(wx, wz), depth = Math.max(0, -2.2 - h);
         const n1 = fbm(wx * 0.14 + 3.1, wz * 0.14 - 2.7, 3);
-        const n2 = fbm(wx * 0.55 - 1.4, wz * 0.55 + 4.2, 2);
-        const tShallow = Math.exp(-depth * 0.95);
-        let r = 0.06 + tShallow * 0.17 + n1 * 0.035;
-        let g = 0.18 + tShallow * 0.36 + n1 * 0.055;
-        let b = 0.27 + tShallow * 0.34 + n1 * 0.050;
-        const foamEdge = Math.max(0, 1 - Math.abs(depth - 0.14) / (0.20 + n2 * 0.12));
-        const foam2 = Math.max(0, 1 - Math.abs(depth - 0.42) / 0.11) * (n2 > 0.48 ? 0.42 : 0);
-        const foam = Math.min(1, foamEdge * (0.58 + n2 * 0.55) + foam2);
-        r = r + (0.86 - r) * foam; g = g + (0.94 - g) * foam; b = b + (0.97 - b) * foam;
+        const n2 = fbm(wx * 0.48 - 1.4, wz * 0.48 + 4.2, 2);
+        const tShallow = Math.exp(-depth * 0.62);
+        let r = 0.04 + tShallow * 0.14 + n1 * 0.03;
+        let g = 0.20 + tShallow * 0.42 + n1 * 0.05;
+        let b = 0.34 + tShallow * 0.38 + n1 * 0.05;
+        // Frothy shoreline foam band + secondary lapping ripple ring
+        const foamEdge = Math.max(0, 1 - Math.abs(depth - 0.18) / (0.34 + n2 * 0.20));
+        const foam2 = Math.max(0, 1 - Math.abs(depth - 0.72) / 0.18) * (n2 > 0.42 ? 0.52 : 0);
+        const foam = Math.min(1, foamEdge * (0.72 + n2 * 0.45) + foam2);
+        r = r + (0.93 - r) * foam; g = g + (0.98 - g) * foam; b = b + (1.00 - b) * foam;
         const k = (j * S + i) * 4;
         d[k] = Math.min(255, r * 255); d[k + 1] = Math.min(255, g * 255); d[k + 2] = Math.min(255, b * 255); d[k + 3] = 255;
       }
@@ -369,7 +397,7 @@ export class Terrain {
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
       return t;
     })();
-    this.waterMat = new THREE.MeshStandardMaterial({ map: wMap, color: 0xffffff, roughness: 0.05, metalness: 0.52, transparent: true, opacity: 0.91, normalMap: wn, normalScale: new THREE.Vector2(0.42, 0.42), envMapIntensity: 3.4 });
+    this.waterMat = new THREE.MeshStandardMaterial({ map: wMap, color: 0xffffff, roughness: 0.16, metalness: 0.12, transparent: true, opacity: 0.93, normalMap: wn, normalScale: new THREE.Vector2(0.36, 0.36), envMapIntensity: 1.25 });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(MAP * 1.44, MAP * 1.44), this.waterMat);
     water.rotation.x = -Math.PI / 2; water.position.y = -2.2; water.receiveShadow = true; scene.add(water); this.water = water;
     this.scatter(scene);
@@ -401,8 +429,8 @@ export class Terrain {
     const trunk = new THREE.CylinderGeometry(0.12, 0.2, 1.6, 6); trunk.translate(0, 0.8, 0);
     const broad = (() => { const g = merge([[0, 2.4, 0, 1.25], [0.6, 2.1, 0.3, 0.9], [-0.5, 2.2, -0.4, 0.95], [0.1, 3.0, -0.1, 0.85]].map(([x, y, z, r], k) => { const b = new THREE.IcosahedronGeometry(r, 1); jitter(b, 0.18, k + 5); b.translate(x, y, z); return b; })); return g; })();
     const forest = (x, z) => fbm(x * 0.03 + 7, z * 0.03) > 0.47 || Math.max(Math.abs(x), Math.abs(z)) > 80;
-    const pinePts = place(520, 40, 15, (x, z) => forest(x, z) && heightAt(x, z) > -0.25 && slopeAt(x, z) < 1.6);
-    const broadPts = place(220, 40, 15, (x, z) => forest(x, z) && heightAt(x, z) > -0.25 && heightAt(x, z) < 8);
+    const pinePts = place(520, 40, 15, (x, z) => forest(x, z) && heightAt(x, z) > 0.6 && slopeAt(x, z) < 1.6);
+    const broadPts = place(220, 40, 15, (x, z) => forest(x, z) && heightAt(x, z) > 0.6 && heightAt(x, z) < 8);
     const sc = [];
     const treeFn = (pts, sMin, sVar) => (x, z, i) => { const k = sMin + hash2(i, 1, pts.length) * sVar; sc[i] = k; p.set(x, heightAt(x, z) - 0.1, z); e.set((hash2(i, 2, 3) - 0.5) * 0.08, hash2(i, 3, 3) * 6.28, (hash2(i, 4, 3) - 0.5) * 0.08); q.setFromEuler(e); s.set(k, k * (0.9 + hash2(i, 5, 3) * 0.3), k); col.setHSL(0.30 + hash2(i, 6, 3) * 0.05, 0.28 + hash2(i, 7, 3) * 0.12, 0.20 + hash2(i, 8, 3) * 0.09); };
     const pineTrIm = inst(trunk, bark, pinePts, treeFn(pinePts, 0.7, 0.6));
@@ -418,11 +446,13 @@ export class Terrain {
     const broadFoIm = inst(broad, fol, broadPts, treeFn(broadPts, 0.7, 0.5), true, 'broad');
     this._broadFallback = [broadTrIm, broadFoIm];
     this._broadMatrices = broadPts.map(([x, z], i) => { const mat = new THREE.Matrix4(); broadFoIm.getMatrixAt(i, mat); return mat; });
-    // rocks / boulders
+    // rocks / boulders (dark volcanic basalt fallback + replaced by merged alien_crystal_rock.glb)
     const rockG = new THREE.DodecahedronGeometry(1, 1); jitter(rockG, 0.25, 77); rockG.scale(1, 0.62, 1);
-    const rockM = new THREE.MeshStandardMaterial({ color: 0x8a857d, roughness: 0.9, flatShading: true, normalMap: groundNormal(), normalScale: new THREE.Vector2(1.5, 1.5) });
-    const rockPts = place(380, 34, 12, (x, z) => slopeAt(x, z) > 0.35 || hash2(x * 10 | 0, z * 10 | 0, 5) > 0.75);
-    inst(rockG, rockM, rockPts, (x, z, i) => { const k = 0.25 + hash2(i, 1, 9) ** 3 * 1.6; p.set(x, heightAt(x, z) - k * 0.15, z); e.set(hash2(i, 2, 9), hash2(i, 3, 9) * 6.28, hash2(i, 4, 9) * 0.5); q.setFromEuler(e); s.set(k * (0.8 + hash2(i, 5, 9) * 0.6), k, k * (0.8 + hash2(i, 6, 9) * 0.6)); col.setHSL(0.08, 0.06 + hash2(i, 7, 9) * 0.08, 0.38 + hash2(i, 8, 9) * 0.2); }, true, 'rock');
+    const rockM = new THREE.MeshStandardMaterial({ color: 0x3b4047, roughness: 0.92, metalness: 0.08, flatShading: true, normalMap: groundNormal(), normalScale: new THREE.Vector2(1.5, 1.5) });
+    const rockPts = place(260, 34, 12, (x, z) => slopeAt(x, z) > 0.35 || hash2(x * 10 | 0, z * 10 | 0, 5) > 0.75);
+    const rockIm = inst(rockG, rockM, rockPts, (x, z, i) => { const k = 0.28 + hash2(i, 1, 9) ** 3 * 1.45; p.set(x, heightAt(x, z) - k * 0.15, z); e.set(0, hash2(i, 3, 9) * 6.28, 0); q.setFromEuler(e); s.set(k * (0.8 + hash2(i, 5, 9) * 0.5), k, k * (0.8 + hash2(i, 6, 9) * 0.5)); col.setHSL(0.60, 0.06, 0.22 + hash2(i, 8, 9) * 0.10); }, true, 'rock');
+    this._rockFallback = [rockIm];
+    this._rockMatrices = rockPts.map(([x, z], i) => { const mat = new THREE.Matrix4(); rockIm.getMatrixAt(i, mat); return mat; });
     // bushes
     const bushG = new THREE.IcosahedronGeometry(0.6, 1); jitter(bushG, 0.15, 33); bushG.scale(1, 0.7, 1);
     const bushPts = place(420, 32, 11, () => true);
@@ -456,8 +486,8 @@ export class Terrain {
       mat.compose(new THREE.Vector3(x, heightAt(x, z) - 0.08, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, hash2(i, 2, 51) * 6.28, 0)), new THREE.Vector3(sc, sc, sc));
       return mat;
     });
-    const gPts = place(1100, 6, 7, (x, z) => { const h = heightAt(x, z); return h > -0.4 && h < 8 && slopeAt(x, z) < 0.6 && nearBase(x, z) > 27; });
-    this.grass = inst(tuft, grassM, gPts, (x, z, i) => { const k = 0.6 + hash2(i, 1, 17) * 0.8; p.set(x, heightAt(x, z) - 0.05, z); e.set(0, hash2(i, 2, 17) * 6.28, 0); q.setFromEuler(e); s.set(k, k * (0.7 + hash2(i, 3, 17) * 0.7), k); col.setHSL(0.33 + hash2(i, 4, 17) * 0.05, 0.26, 0.22 + hash2(i, 5, 17) * 0.08); }, false, 'grass'); // teal-mint to sit on the alien grass layer
+    const gPts = place(550, 6, 7, (x, z) => { const h = heightAt(x, z); return h > -0.4 && h < 8 && slopeAt(x, z) < 0.6 && nearBase(x, z) > 27; });
+    this.grass = inst(tuft, grassM, gPts, (x, z, i) => { const k = 0.75 + hash2(i, 1, 17) * 0.95; p.set(x, heightAt(x, z) - 0.05, z); e.set(0, hash2(i, 2, 17) * 6.28, 0); q.setFromEuler(e); s.set(k, k * (0.7 + hash2(i, 3, 17) * 0.7), k); col.setHSL(0.33 + hash2(i, 4, 17) * 0.05, 0.26, 0.22 + hash2(i, 5, 17) * 0.08); }, false, 'grass'); // teal-mint to sit on the alien grass layer
   }
   addCrater(x, z, r, depth) {
     CRATERS.push({ x, z, r, depth });

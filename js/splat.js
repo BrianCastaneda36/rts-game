@@ -4,7 +4,7 @@
 // v48: multi-scale macro biome blending & slope rock to eliminate repetitive red/green speckle.
 import { THREE } from './T.js';
 import { GLB } from './glb.js';
-const LAYERS = ['grass', 'dirt', 'rock', 'sand'], TILE = [0.0085, 0.011, 0.014, 0.012];
+const LAYERS = ['grass', 'dirt', 'rock', 'sand'], TILE = [0.034, 0.030, 0.032, 0.028];
 
 export async function loadLayers() {
   if (!GLB.ktx2Loader && GLB.ktx2Ready) await GLB.ktx2Ready;
@@ -20,14 +20,14 @@ export async function loadLayers() {
 export function makeSplatMaterial(renderer, base, tx) {
   const { splat, macro } = base.map.userData;
   if (renderer.isWebGPURenderer && THREE.MeshStandardNodeMaterial) return tslSplat(base, tx, splat, macro);
-  const m = new THREE.MeshStandardMaterial({ map: macro, normalMap: base.normalMap, normalScale: base.normalScale, roughness: 0.85, metalness: 0.04, envMapIntensity: 0.72 });
+  const m = new THREE.MeshStandardMaterial({ map: macro, normalMap: base.normalMap, normalScale: base.normalScale, roughnessMap: base.roughnessMap || null, roughness: 0.86, metalness: 0.04, envMapIntensity: 0.72 });
   macro.colorSpace = THREE.NoColorSpace;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, { tG: { value: tx[0] }, tD: { value: tx[1] }, tR: { value: tx[2] }, tS: { value: tx[3] }, tSplat: { value: splat } });
     sh.vertexShader = 'varying vec3 vTW; varying vec3 vTN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTW = (modelMatrix * vec4(transformed, 1.0)).xyz; vTN = normal;');
     sh.fragmentShader = 'uniform sampler2D tG, tD, tR, tS, tSplat; varying vec3 vTW; varying vec3 vTN;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
       vec4 sp = texture2D(tSplat, vMapUv); vec2 w = vTW.xz;
-      vec2 wm = vec2(w.x * 0.009 + w.y * 0.005, w.y * 0.009 - w.x * 0.005);
+      vec2 wm = vec2(w.x * 0.021 + w.y * 0.012, w.y * 0.021 - w.x * 0.012);
       vec3 cg = mix(texture2D(tG, w * ${TILE[0]}).rgb, texture2D(tG, wm).rgb, 0.48);
       vec3 cd = mix(texture2D(tD, w * ${TILE[1]}).rgb, texture2D(tD, wm * 1.1).rgb, 0.48);
       vec3 cs = mix(texture2D(tS, w * ${TILE[3]}).rgb, texture2D(tS, wm).rgb, 0.42);
@@ -52,14 +52,14 @@ export function makeSplatMaterial(renderer, base, tx) {
       col *= mix(1.0, 0.80 + microLum * 0.46, nearF * 0.65);
       diffuseColor.rgb *= col * mac;`);
   };
-  m.customProgramCacheKey = () => 'splat4_v54';
+  m.customProgramCacheKey = () => 'splat4_v56';
   return m;
 }
 
 function tslSplat(base, tx, splat, macro) {
   const { texture, uv, positionWorld, normalGeometry, vec3, vec4, float, max, dot, abs, pow, step, mix } = THREE;
   macro.colorSpace = THREE.NoColorSpace;
-  const m = new THREE.MeshStandardNodeMaterial({ normalMap: base.normalMap, normalScale: base.normalScale, roughness: 0.85, metalness: 0.04, envMapIntensity: 0.72 });
+  const m = new THREE.MeshStandardNodeMaterial({ normalMap: base.normalMap, normalScale: base.normalScale, roughnessMap: base.roughnessMap || null, roughness: 0.86, metalness: 0.04, envMapIntensity: 0.72 });
   const w = positionWorld.xz, wm = w.mul(0.022), sp = texture(splat, uv());
   const cg = mix(texture(tx[0], w.mul(TILE[0])).rgb, texture(tx[0], wm).rgb, float(0.48));
   const cd = mix(texture(tx[1], w.mul(TILE[1])).rgb, texture(tx[1], wm).rgb, float(0.48));

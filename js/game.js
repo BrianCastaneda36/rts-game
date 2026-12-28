@@ -737,7 +737,10 @@ export class Game {
         if (!p.target.dead) {
           const arm = p.target.isBuilding ? 'bld' : p.target.def.armor;
           this.damage(p.target, p.dmg * MULT[p.weapon][arm] * (0.82 + Math.random() * 0.36), p.attacker, p.team);
-          if (p.flank) this.fx.impact(p.aim, 'bullet', 'veh');
+          if (p.flank) {
+            this.fx.impact(p.aim, 'bullet', 'veh');
+            if (p.team === this.me) window.dispatchEvent(new CustomEvent('sf:combat-callout', { detail: { label: 'REAR FLANK +25%', tone: 'crit' } }));
+          }
         }
         if (p.weapon === 'shell' || p.weapon === 'rocket') {
           for (const e of this.entities) {
@@ -792,7 +795,10 @@ export class Game {
         const hpBoost = nextVet === 2 ? 1.22 : 1.12;
         killer.maxHp = Math.round(killer.def.hp * hpBoost);
         killer.hp = Math.min(killer.maxHp, killer.hp + Math.round(killer.maxHp * 0.25));
-        if (killer.team === this.me && this.fx) this.fx.impact(new THREE.Vector3(killer.pos.x, killer.pos.y + 1.4, killer.pos.z), 'bullet', 'veh');
+        if (killer.team === this.me) {
+          if (this.fx) this.fx.impact(new THREE.Vector3(killer.pos.x, killer.pos.y + 1.4, killer.pos.z), 'bullet', 'veh');
+          window.dispatchEvent(new CustomEvent('sf:combat-callout', { detail: { label: nextVet === 2 ? 'ELITE PROMOTED' : 'VETERAN PROMOTED', tone: 'vet' } }));
+        }
       }
     }
     if (e.dead) return;

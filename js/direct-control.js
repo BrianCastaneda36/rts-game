@@ -318,7 +318,7 @@ export class DirectControl {
         ['rifle', 'assets/weapons/fp_pulse_rifle.glb?v=54', [0.24, -0.165, -0.28]],
         ['demolition', 'assets/weapons/fp_sapper_carbine.glb?v=55', [0.24, -0.165, -0.28]],
         ['rocket', 'assets/weapons/fp_rocket_launcher.glb?v=55', [0.26, -0.18, -0.26]],
-        ['cockpit', 'assets/weapons/fp_space_cockpit.glb?v=55', [0, 0, 0]],
+        ['cockpit', 'assets/weapons/fp_space_cockpit.glb?v=56', [0, 0, 0]],
       ];
       for (const [key, path, off] of specs) {
         loader.loadAsync(path).then(gltf => {
@@ -775,37 +775,46 @@ export class DirectControl {
         if (!this._fpVfx) this._fpVfx = [];
         const mPos = new THREE.Vector3(); this.fpMuzzleFlash.getWorldPosition(mPos);
         const dir = new THREE.Vector3(); this.game.camera.getWorldDirection(dir).normalize();
-        // v54: short crisp thin electric-cyan bolt (no translucent cone; _spawnTracer skipped in FPS)
-        const len = 3.2;
-        const bGeo = new THREE.CylinderGeometry(0.005, 0.005, len, 6, 1, true);
-        const bMat = new THREE.MeshBasicMaterial({ color: 0x00e8ff, transparent: true, opacity: 0.96, depthWrite: false, side: THREE.DoubleSide });
+        // v56: crisp visible electric-cyan plasma bolt + additive halo (radius 0.024 reads cleanly on 1080p)
+        const len = 3.8;
+        const bGeo = new THREE.CylinderGeometry(0.024, 0.024, len, 6, 1, false);
+        const bMat = new THREE.MeshBasicMaterial({ color: 0x18f0ff, transparent: true, opacity: 0.98, depthWrite: false });
         const beam = new THREE.Mesh(bGeo, bMat);
-        beam.position.copy(mPos).addScaledVector(dir, len * 0.5 + 0.95);
+        beam.position.copy(mPos).addScaledVector(dir, len * 0.5 + 1.15);
         beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
         this.game.scene.add(beam);
-        this._fpVfx.push({ kind: 'beam', mesh: beam, geo: bGeo, mat: bMat, age: 0, life: 0.14, op0: 0.96 });
+        this._fpVfx.push({ kind: 'beam', mesh: beam, geo: bGeo, mat: bMat, dir: dir.clone(), speed: 24, age: 0, life: 0.16, op0: 0.98 });
+        const hGeo = new THREE.CylinderGeometry(0.052, 0.052, len * 1.04, 6, 1, true);
+        const hMat = new THREE.MeshBasicMaterial({ color: 0x26e2ff, transparent: true, opacity: 0.50, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        const halo = new THREE.Mesh(hGeo, hMat);
+        halo.position.copy(beam.position); halo.quaternion.copy(beam.quaternion);
+        this.game.scene.add(halo);
+        this._fpVfx.push({ kind: 'beam', mesh: halo, geo: hGeo, mat: hMat, dir: dir.clone(), speed: 24, age: 0, life: 0.16, op0: 0.50 });
         if (!this._fpSmokeTex) {
           const scv = document.createElement('canvas'); scv.width = 64; scv.height = 64;
           const sctx = scv.getContext('2d');
-          const sg = sctx.createRadialGradient(32, 32, 4, 32, 32, 26);
-          sg.addColorStop(0, 'rgba(54,60,68,0.92)');
-          sg.addColorStop(0.45, 'rgba(38,44,52,0.58)');
-          sg.addColorStop(1, 'rgba(28,32,38,0)');
-          sctx.fillStyle = sg; sctx.fillRect(0, 0, 64, 64);
+          for (const [cx, cy, r] of [[32, 32, 22], [24, 29, 15], [40, 34, 14], [31, 24, 13]]) {
+            const sg = sctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+            sg.addColorStop(0, 'rgba(66,74,84,0.92)');
+            sg.addColorStop(0.58, 'rgba(48,54,64,0.58)');
+            sg.addColorStop(1, 'rgba(34,40,48,0)');
+            sctx.fillStyle = sg; sctx.beginPath(); sctx.arc(cx, cy, r, 0, Math.PI * 2); sctx.fill();
+          }
           this._fpSmokeTex = new THREE.CanvasTexture(scv);
         }
-        // 3 clearly separated dark-grey smoke puffs right at the muzzle
+        // 3 clearly separated charcoal-slate smoke puffs curling cleanly above & ahead of the muzzle flash
         const rightV = new THREE.Vector3(1, 0, 0).applyQuaternion(this.game.camera.quaternion);
+        const puffOffsets = [[0.22, -0.09, 0.12, 0.16], [0.40, 0.03, 0.23, 0.21], [0.58, 0.12, 0.34, 0.26]];
         for (let k = 0; k < 3; k++) {
-          const op0 = 0.86 - k * 0.10;
-          const smMat = new THREE.SpriteMaterial({ map: this._fpSmokeTex, color: 0x48525e, transparent: true, opacity: op0, depthWrite: false });
+          const [fwd, lat, up, s0] = puffOffsets[k];
+          const op0 = 0.90 - k * 0.10;
+          const smMat = new THREE.SpriteMaterial({ map: this._fpSmokeTex, color: 0x8c98a8, transparent: true, opacity: op0, depthWrite: false });
           const sm = new THREE.Sprite(smMat);
-          sm.position.copy(mPos).addScaledVector(dir, 0.14 + k * 0.15).addScaledVector(rightV, (k - 1) * 0.055);
-          sm.position.y += 0.03 + k * 0.055;
-          const s0 = 0.075 + k * 0.03;
+          sm.position.copy(mPos).addScaledVector(dir, fwd).addScaledVector(rightV, lat);
+          sm.position.y += up;
           sm.scale.set(s0, s0, 1);
           this.game.scene.add(sm);
-          this._fpVfx.push({ kind: 'smoke', mesh: sm, mat: smMat, age: 0, life: 0.48, s0, op0, vy: 0.24 + k * 0.08 });
+          this._fpVfx.push({ kind: 'smoke', mesh: sm, mat: smMat, age: 0, life: 0.52, s0, op0, vy: 0.20 + k * 0.06 });
         }
       } catch (e) {}
     }
@@ -856,17 +865,39 @@ export class DirectControl {
     const end = origin.clone().addScaledVector(dir, hitDist);
     const tracerStart = start;
     if (this.isSpace) {
-      // v55: alternating twin wing-cannon plasma bolts in BOTH 3P and 1P Cockpit (converging onto crosshair)
+      // v56: alternating twin wing-cannon plasma bolts — short 5.2m crisp cyan bolts in Space 1P (no 134m wedges)
       this._wingSide = (this._wingSide || 1) * -1;
       const rightV = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
       const upV = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
-      const wingOff = this.mode === 'fps' ? 0.95 : 1.15;
-      const wStart = (this.mode === 'fps' ? origin.clone() : this.unit.pos.clone())
-        .addScaledVector(rightV, this._wingSide * wingOff)
-        .addScaledVector(upV, this.mode === 'fps' ? -0.34 : -0.10)
-        .addScaledVector(dir, this.mode === 'fps' ? 1.45 : 1.2);
-      this._spawnTracer(wStart, end, w.color || 0x26e8ff, this.mode === 'fps' ? 0.085 : 0.11);
-      if (this.game.fx) this.game.fx.muzzle(wStart, dir, false);
+      if (this.mode === 'fps') {
+        if (!this._fpVfx) this._fpVfx = [];
+        const wOrigin = origin.clone()
+          .addScaledVector(rightV, this._wingSide * 0.85)
+          .addScaledVector(upV, -0.28)
+          .addScaledVector(dir, 3.2);
+        const boltDir = end.clone().sub(wOrigin).normalize();
+        const bLen = 5.2;
+        const bGeo = new THREE.CylinderGeometry(0.022, 0.022, bLen, 6, 1, false);
+        const bMat = new THREE.MeshBasicMaterial({ color: 0x18ecff, transparent: true, opacity: 0.98, depthWrite: false });
+        const bolt = new THREE.Mesh(bGeo, bMat);
+        bolt.position.copy(wOrigin).addScaledVector(boltDir, bLen * 0.5);
+        bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), boltDir);
+        this.game.scene.add(bolt);
+        this._fpVfx.push({ kind: 'beam', mesh: bolt, geo: bGeo, mat: bMat, dir: boltDir.clone(), speed: 68, age: 0, life: 0.24, op0: 0.98 });
+        const hGeo = new THREE.CylinderGeometry(0.048, 0.048, bLen * 1.04, 6, 1, true);
+        const hMat = new THREE.MeshBasicMaterial({ color: 0x26d8ff, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        const halo = new THREE.Mesh(hGeo, hMat);
+        halo.position.copy(bolt.position); halo.quaternion.copy(bolt.quaternion);
+        this.game.scene.add(halo);
+        this._fpVfx.push({ kind: 'beam', mesh: halo, geo: hGeo, mat: hMat, dir: boltDir.clone(), speed: 68, age: 0, life: 0.24, op0: 0.48 });
+      } else {
+        const wStart = this.unit.pos.clone()
+          .addScaledVector(rightV, this._wingSide * 1.15)
+          .addScaledVector(upV, -0.10)
+          .addScaledVector(dir, 1.2);
+        this._spawnTracer(wStart, end, w.color || 0x26e8ff, 0.11);
+        if (this.game.fx) this.game.fx.muzzle(wStart, dir, false);
+      }
     } else if (this.mode !== 'fps') {
       this._spawnTracer(tracerStart, end, w.color, 0.065);
       if (this.game.fx) {
@@ -886,15 +917,17 @@ export class DirectControl {
 
     if (hitEnt) {
       const wasAlive = !hitEnt.dead;
-      let isCrit = false;
+      let isCrit = false, critTag = '';
       if (!hitEnt.isBuilding && !hitEnt.isSpaceShip) {
-        if (hitEnt.def && hitEnt.def.armor === 'inf' && end.y > hitEnt.pos.y + 1.12) isCrit = true;
+        if (hitEnt.def && hitEnt.def.armor === 'inf' && end.y > hitEnt.pos.y + 1.12) { isCrit = true; critTag = 'HEADSHOT CRIT'; }
         else if (hitEnt.mesh) {
           const fx = Math.sin(hitEnt.mesh.rotation.y), fz = Math.cos(hitEnt.mesh.rotation.y);
           const dx = hitEnt.pos.x - this.unit.pos.x, dz = hitEnt.pos.z - this.unit.pos.z, dl = Math.hypot(dx, dz) || 1;
-          if ((dx * fx + dz * fz) / dl > 0.45) isCrit = true;
+          if ((dx * fx + dz * fz) / dl > 0.45) { isCrit = true; critTag = 'REAR FLANK +25%'; }
         }
       }
+      if (!critTag && !this.isSpace && (this.unit.pos.y - hitEnt.pos.y) > 1.2) critTag = 'HIGH GROUND +20%';
+      if (critTag) emit('sf:combat-callout', { label: critTag, tone: isCrit ? 'crit' : 'tactical' });
       if (!isCrit) isCrit = Math.random() < (this.ads ? 0.28 : 0.14);
       const dmg = w.dmg * (isCrit ? 1.6 : 1.0);
       this.game.damage(hitEnt, dmg, this.unit, this.unit.team);
@@ -1331,6 +1364,7 @@ export class DirectControl {
           v.mesh.scale.set(sc, sc, 1);
           v.mat.opacity = v.op0 * (1 - f);
         } else {
+          if (v.dir && v.speed) v.mesh.position.addScaledVector(v.dir, v.speed * sdt);
           v.mat.opacity = v.op0 * (1 - f);
         }
       }

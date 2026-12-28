@@ -192,3 +192,35 @@
   else initLiveHudHooks();
 
 })(window);
+
+// v56: AAA Fighting-Engine tactical callout badges (High Ground, Rear Flank, Headshot, Veteran/Elite)
+(function initCombatCallouts() {
+  if (typeof window === 'undefined' || window.__sfCalloutsInit) return;
+  window.__sfCalloutsInit = true;
+  let host = null, lastMs = 0, lastLabel = '';
+  function ensureHost() {
+    if (host && host.isConnected) return host;
+    host = document.createElement('div');
+    host.id = 'sf-combat-callouts';
+    host.style.cssText = 'position:fixed;top:92px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;z-index:260;';
+    document.body.appendChild(host);
+    return host;
+  }
+  window.addEventListener('sf:combat-callout', (ev) => {
+    const d = (ev && ev.detail) || {};
+    const label = String(d.label || '').trim();
+    if (!label) return;
+    const now = performance.now();
+    if (label === lastLabel && now - lastMs < 950) return;
+    lastMs = now; lastLabel = label;
+    const h = ensureHost();
+    while (h.children.length >= 3) h.firstChild.remove();
+    const tone = d.tone === 'vet' ? ['#ffd45c', 'rgba(38,28,8,0.84)'] : (d.tone === 'crit' ? ['#ff7050', 'rgba(42,14,12,0.84)'] : ['#42e8ff', 'rgba(10,28,42,0.84)']);
+    const el = document.createElement('div');
+    el.textContent = label;
+    el.style.cssText = `font:700 11px/1 Orbitron,Rajdhani,sans-serif;letter-spacing:1.4px;padding:5px 12px;border-radius:4px;color:${tone[0]};background:${tone[1]};border:1px solid ${tone[0]};box-shadow:0 0 12px ${tone[1]};opacity:0;transform:translateY(6px);transition:opacity .18s ease,transform .22s ease;`;
+    h.appendChild(el);
+    requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translateY(0)'; });
+    setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(-8px)'; setTimeout(() => el.remove(), 220); }, 1550);
+  });
+})();
