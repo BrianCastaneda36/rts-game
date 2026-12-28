@@ -970,6 +970,7 @@ export class DirectControl {
     );
     mesh.position.copy(this.unit.pos).addScaledVector(dir, 2.0);
     this.game.scene.add(mesh);
+    emit('sf:combat-callout', { label: 'MISSILE AWAY', tone: 'crit' });
     this.missiles.push({ mesh, pos: mesh.position, vel: dir.clone().multiplyScalar(52), target, life: 4.5, dmg: 65 });
     if (this.shake) this.shake.add(0.25);
     try { audio.play('rocket', this.unit.pos); } catch (e) {}

@@ -311,7 +311,7 @@ function makeShipMesh(kind, team, raceKey) {
   g.userData.muzzle = muzzle;
   g.userData.isSpaceShip = true;
 
-  const glbPath = isCorvette ? 'assets/space/space_corvette.glb?v=54' : 'assets/space/space_interceptor.glb?v=54';
+  const glbPath = isCorvette ? 'assets/space/space_corvette.glb?v=57' : 'assets/space/space_interceptor.glb?v=57';
   loadSpaceGLB(glbPath).then(src => {
     if (!src) return;
     const model = src.clone(true);
@@ -374,7 +374,7 @@ function makeOrbitalStationMesh(team, raceKey) {
   g.userData.habRing = habRing;
   g.userData.beacons = beacons;
 
-  loadSpaceGLB('assets/space/space_station.glb?v=54').then(src => {
+  loadSpaceGLB('assets/space/space_station.glb?v=57').then(src => {
     if (!src) return;
     const model = src.clone(true);
     tintFactionGlow(model, accentHex);
@@ -405,7 +405,7 @@ export class SpaceArena {
     const g = this.game, sc = g.scene;
     // Deep-space background (instant procedural fallback + async 2048x1024 seamless WebP nebula)
     sc.background = makeSpaceBackdropTexture();
-    new THREE.TextureLoader().load('assets/env/orbital_nebula_4096.webp?v=49', tex => {
+    new THREE.TextureLoader().load('assets/env/orbital_nebula_4096.webp?v=57', tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.mapping = THREE.EquirectangularReflectionMapping;
       sc.background = tex;

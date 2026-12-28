@@ -148,7 +148,7 @@ function slopeAt(x, z) { return Math.hypot(heightAt(x + 0.5, z) - heightAt(x - 0
 
 export class Terrain {
   constructor(scene) {
-    const seg = 256;
+    const seg = 160;
     const geo = new THREE.PlaneGeometry(MAP, MAP, seg, seg);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
@@ -429,12 +429,12 @@ export class Terrain {
     const trunk = new THREE.CylinderGeometry(0.12, 0.2, 1.6, 6); trunk.translate(0, 0.8, 0);
     const broad = (() => { const g = merge([[0, 2.4, 0, 1.25], [0.6, 2.1, 0.3, 0.9], [-0.5, 2.2, -0.4, 0.95], [0.1, 3.0, -0.1, 0.85]].map(([x, y, z, r], k) => { const b = new THREE.IcosahedronGeometry(r, 1); jitter(b, 0.18, k + 5); b.translate(x, y, z); return b; })); return g; })();
     const forest = (x, z) => fbm(x * 0.03 + 7, z * 0.03) > 0.47 || Math.max(Math.abs(x), Math.abs(z)) > 80;
-    const pinePts = place(520, 40, 15, (x, z) => forest(x, z) && heightAt(x, z) > 0.6 && slopeAt(x, z) < 1.6);
-    const broadPts = place(220, 40, 15, (x, z) => forest(x, z) && heightAt(x, z) > 0.6 && heightAt(x, z) < 8);
+    const pinePts = place(240, 40, 15, (x, z) => forest(x, z) && heightAt(x, z) > 0.6 && slopeAt(x, z) < 1.6);
+    const broadPts = place(130, 40, 15, (x, z) => forest(x, z) && heightAt(x, z) > 0.6 && heightAt(x, z) < 8);
     const sc = [];
     const treeFn = (pts, sMin, sVar) => (x, z, i) => { const k = sMin + hash2(i, 1, pts.length) * sVar; sc[i] = k; p.set(x, heightAt(x, z) - 0.1, z); e.set((hash2(i, 2, 3) - 0.5) * 0.08, hash2(i, 3, 3) * 6.28, (hash2(i, 4, 3) - 0.5) * 0.08); q.setFromEuler(e); s.set(k, k * (0.9 + hash2(i, 5, 3) * 0.3), k); col.setHSL(0.30 + hash2(i, 6, 3) * 0.05, 0.28 + hash2(i, 7, 3) * 0.12, 0.20 + hash2(i, 8, 3) * 0.09); };
-    const pineTrIm = inst(trunk, bark, pinePts, treeFn(pinePts, 0.7, 0.6));
-    const pineFoIm = inst(pine, fol, pinePts, treeFn(pinePts, 0.7, 0.6), true, 'pine');
+    const pineTrIm = inst(trunk, bark, pinePts, treeFn(pinePts, 0.88, 0.65));
+    const pineFoIm = inst(pine, fol, pinePts, treeFn(pinePts, 0.88, 0.65), true, 'pine');
     this._pineFallback = [pineTrIm, pineFoIm];
     this._pineMatrices = pinePts.map(([x, z], i) => {
       const mat = new THREE.Matrix4();
@@ -455,8 +455,9 @@ export class Terrain {
     this._rockMatrices = rockPts.map(([x, z], i) => { const mat = new THREE.Matrix4(); rockIm.getMatrixAt(i, mat); return mat; });
     // bushes
     const bushG = new THREE.IcosahedronGeometry(0.6, 1); jitter(bushG, 0.15, 33); bushG.scale(1, 0.7, 1);
-    const bushPts = place(420, 32, 11, () => true);
-    inst(bushG, fol, bushPts, (x, z, i) => { const k = 0.6 + hash2(i, 1, 13) * 0.9; p.set(x, heightAt(x, z) + 0.15 * k, z); q.identity(); s.set(k, k, k); col.setHSL(0.22 + hash2(i, 2, 13) * 0.1, 0.4, 0.26 + hash2(i, 3, 13) * 0.1); }, true, 'bush');
+    const bushPts = place(220, 32, 11, () => true);
+    this._coverPts = pinePts.concat(broadPts);
+    inst(bushG, fol, bushPts, (x, z, i) => { const k = 0.75 + hash2(i, 1, 13) * 0.9; p.set(x, heightAt(x, z) + 0.15 * k, z); q.identity(); s.set(k, k, k); col.setHSL(0.22 + hash2(i, 2, 13) * 0.1, 0.4, 0.26 + hash2(i, 3, 13) * 0.1); }, true, 'bush');
     // grass tufts (alpha-tested crossed quads; no shadows for speed)
     const blade = new THREE.PlaneGeometry(1.1, 0.75); blade.translate(0, 0.37, 0);
     const b2 = blade.clone(); b2.rotateY(Math.PI / 2); const b3 = blade.clone(); b3.rotateY(Math.PI / 4);

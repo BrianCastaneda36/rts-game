@@ -112,7 +112,7 @@ export class FordArt {
   async _loadStones() {
     const loader = GLB._loader; if (!loader) return;
     const [gltf, scatter] = await Promise.all([
-      loader.loadAsync(BASE + 'ford_stepping_stones.glb'),
+      loader.loadAsync(BASE + 'ford_stepping_stones.glb?v=57'),
       fetch(BASE + 'scatter.json').then(r => r.json())
     ]);
     const byName = {};

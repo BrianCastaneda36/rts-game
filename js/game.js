@@ -708,8 +708,10 @@ export class Game {
       if ((dx * fx + dz * fz) / dl > 0.45) flank = 1.25;
     }
     const vetMult = u.vetLevel >= 2 ? 1.25 : (u.vetLevel === 1 ? 1.12 : 1.0);
-    const totalDmg = u.def.dmg * (ambush ? 2 : 1) * (t.def.fly ? (u.def.air || 0) : 1) * highGround * flank * vetMult;
-    this.projectiles.push({ mesh: m, target: t, attacker: u, team: u.team, dmg: totalDmg, flank: flank > 1.0, weapon: u.def.weapon, P, aim: t.pos.clone() });
+    const inCov = (flank === 1.0 && u.def.weapon === 'bullet' && this.inCover(t));
+    const coverMult = inCov ? 0.78 : 1.0;
+    const totalDmg = u.def.dmg * (ambush ? 2 : 1) * (t.def.fly ? (u.def.air || 0) : 1) * highGround * flank * vetMult * coverMult;
+    this.projectiles.push({ mesh: m, target: t, attacker: u, team: u.team, dmg: totalDmg, flank: flank > 1.0, highGround: highGround > 1.0, weapon: u.def.weapon, P, aim: t.pos.clone() });
     const dir = new THREE.Vector3(t.pos.x - u.pos.x, 0, t.pos.z - u.pos.z).normalize();
     this.fx.muzzle(m.position, dir, u.def.weapon !== 'bullet');
     if (u.team === this.me || t.team === this.me) audio.combat();
@@ -720,6 +722,23 @@ export class Game {
     if (!(an && audio.has('uattack_' + SND_UNIT[u.type])) && Math.random() < (UNIT[u.type].race ? 0.9 : 0.5)) audio.play(raceSnd, u.pos); // race attack layer (signature units almost always)
     if (u.type === 'rifle') this.fx.casing(new THREE.Vector3(u.pos.x, u.pos.y + 0.9, u.pos.z), dir.x, dir.z);
     if (u.type === 'tank') { this.fx.casing(new THREE.Vector3(u.pos.x, u.pos.y + 1.4, u.pos.z), -dir.x, -dir.z); this.fx.onBoom(u.pos, 0.35); }
+  }
+  inCover(e) {
+    if (!e || e.dead || e.isBuilding || (e.def && (e.def.fly || e.def.armor !== 'inf')) || this.isSpaceMode) return false;
+    const pts = this.terrain && this.terrain._coverPts;
+    if (pts) {
+      for (let i = 0; i < pts.length; i++) {
+        const dx = e.pos.x - pts[i][0], dz = e.pos.z - pts[i][1];
+        if (dx * dx + dz * dz < 17.64) return true; // 4.2m forest/cover radius
+      }
+    }
+    for (const b of this.entities) {
+      if (b.dead || !b.isBuilding || b.team !== e.team) continue;
+      const dx = e.pos.x - b.pos.x, dz = e.pos.z - b.pos.z;
+      const r = (b.r || 2) + 2.6;
+      if (dx * dx + dz * dz < r * r) return true;
+    }
+    return false;
   }
   updateProjectiles(dt) {
     for (const p of this.projectiles) {
@@ -740,6 +759,12 @@ export class Game {
           if (p.flank) {
             this.fx.impact(p.aim, 'bullet', 'veh');
             if (p.team === this.me) window.dispatchEvent(new CustomEvent('sf:combat-callout', { detail: { label: 'REAR FLANK +25%', tone: 'crit' } }));
+          } else if (p.highGround && p.team === this.me) {
+            window.dispatchEvent(new CustomEvent('sf:combat-callout', { detail: { label: 'HIGH GROUND +20%', tone: 'high' } }));
+          }
+          if (!p.target.isBuilding && p.target.def && p.target.def.armor === 'inf' && !p.target.dead) {
+            const supAdd = p.weapon === 'bullet' ? 0.45 : 1.6;
+            p.target.suppressedT = Math.min(2.6, (p.target.suppressedT || 0) + supAdd);
           }
         }
         if (p.weapon === 'shell' || p.weapon === 'rocket') {
