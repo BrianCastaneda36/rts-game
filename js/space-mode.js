@@ -422,6 +422,7 @@ export class SpaceArena {
     if (g.fog && g.fog.mesh) g.fog.mesh.visible = false;
     if (g.fog && g.fog.wmesh) g.fog.wmesh.visible = false;
     if (g.pgrid && g.pgrid.mesh) g.pgrid.mesh.visible = false;
+    const gm = sc.getObjectByName('sfGroundMotesAndBeams'); if (gm) gm.visible = false;
 
     // Dramatic orbital lighting
     if (g.hemi) { g.hemi.color.setHex(0x6daeff); g.hemi.groundColor.setHex(0x13192d); g.hemi.intensity = 0.7; }
@@ -526,7 +527,7 @@ export class SpaceArena {
       this.asteroids.push({ mesh: ast, r, rx: (rand() - 0.5) * 0.18, ry: (rand() - 0.5) * 0.24 });
     }
 
-    loadSpaceGLB('assets/space/space_asteroid_ore.glb?v=50').then(src => {
+    loadSpaceGLB('assets/space/space_asteroid_ore.glb?v=55').then(src => {
       if (!src) return;
       for (let i = 0; i < this.asteroids.length; i++) {
         const a = this.asteroids[i];

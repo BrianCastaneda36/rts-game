@@ -11,7 +11,7 @@ export async function loadLayers() {
   const L = GLB.ktx2Loader; if (!L) throw new Error('no KTX2 loader');
   const tl = new THREE.TextureLoader();
   const tx = await Promise.all(LAYERS.map((n, idx) => idx === 0
-    ? tl.loadAsync('assets/env/terrain_albedo_1024.webp?v=50').catch(() => L.loadAsync(`assets/terrain/alien_${n}_color.ktx2`))
+    ? tl.loadAsync('assets/env/terrain_albedo_1024.webp?v=55').catch(() => L.loadAsync(`assets/terrain/alien_${n}_color.ktx2`))
     : L.loadAsync(`assets/terrain/alien_${n}_color.ktx2`)));
   for (const t of tx) { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; }
   return tx;

@@ -160,13 +160,13 @@ export class Terrain {
     scene.add(this.mesh);
     // v48: async upgrade terrain with seamless 1024 Sobel normal & roughness PBR maps
     const tl = new THREE.TextureLoader();
-    tl.load('assets/env/terrain_normal_1024.webp?v=50', tn => {
+    tl.load('assets/env/terrain_normal_1024.webp?v=55', tn => {
       tn.wrapS = tn.wrapT = THREE.RepeatWrapping; tn.repeat.set(6, 6); tn.anisotropy = 8;
       if (this.bakedMat) { this.bakedMat.normalMap = tn; this.bakedMat.normalScale.set(0.38, 0.38); this.bakedMat.needsUpdate = true; }
       if (this.splatMat) { this.splatMat.normalMap = tn; this.splatMat.normalScale.set(0.38, 0.38); this.splatMat.needsUpdate = true; }
       if (this.mesh && this.mesh.material) { this.mesh.material.normalMap = tn; if (this.mesh.material.normalScale) this.mesh.material.normalScale.set(0.38, 0.38); this.mesh.material.needsUpdate = true; }
     }, undefined, () => {});
-    tl.load('assets/env/terrain_roughness_1024.webp?v=50', tr => {
+    tl.load('assets/env/terrain_roughness_1024.webp?v=55', tr => {
       tr.wrapS = tr.wrapT = THREE.RepeatWrapping; tr.repeat.set(6, 6); tr.anisotropy = 8;
       if (this.bakedMat) { this.bakedMat.roughnessMap = tr; this.bakedMat.needsUpdate = true; }
       if (this.splatMat) { this.splatMat.roughnessMap = tr; this.splatMat.needsUpdate = true; }
@@ -192,7 +192,7 @@ export class Terrain {
           }
         }
       }).catch(() => {});
-      loader.loadAsync('assets/props/alien_broadleaf_tree.glb?v=52').then(g => {
+      loader.loadAsync('assets/props/alien_broadleaf_tree.glb?v=55').then(g => {
         const src = g.scene; src.updateMatrixWorld(true);
         const parts = [];
         src.traverse(m => {
@@ -343,9 +343,33 @@ export class Terrain {
     outer.rotation.x = -Math.PI / 2; outer.position.y = 6; outer.renderOrder = -1;
     const ring = new THREE.RingGeometry(MAP * 0.72, MAP * 3, 64, 1); ring.rotateX(-Math.PI / 2);
     outer.geometry = ring; outer.rotation.x = 0; scene.add(outer); this.outer = outer;
-    // water: glossy PBR with animated normal map and sky reflections
+    // v55: AAA depth-graded reflective lake water with organic shoreline foam & turquoise shallows
     const wn = waterNormal();
-    this.waterMat = new THREE.MeshStandardMaterial({ color: 0x6ea8c8, roughness: 0.04, metalness: 0.78, transparent: true, opacity: 0.86, normalMap: wn, normalScale: new THREE.Vector2(0.30, 0.30), envMapIntensity: 3.4 });
+    const wMap = (() => {
+      const S = 512, W = MAP * 1.44, HW = W * 0.5;
+      const c = document.createElement('canvas'); c.width = c.height = S;
+      const ctx = c.getContext('2d'), img = ctx.createImageData(S, S), d = img.data;
+      for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+        const wx = -HW + (i + 0.5) / S * W, wz = -HW + (j + 0.5) / S * W;
+        const h = heightAt(wx, wz), depth = Math.max(0, -2.2 - h);
+        const n1 = fbm(wx * 0.14 + 3.1, wz * 0.14 - 2.7, 3);
+        const n2 = fbm(wx * 0.55 - 1.4, wz * 0.55 + 4.2, 2);
+        const tShallow = Math.exp(-depth * 0.95);
+        let r = 0.06 + tShallow * 0.17 + n1 * 0.035;
+        let g = 0.18 + tShallow * 0.36 + n1 * 0.055;
+        let b = 0.27 + tShallow * 0.34 + n1 * 0.050;
+        const foamEdge = Math.max(0, 1 - Math.abs(depth - 0.14) / (0.20 + n2 * 0.12));
+        const foam2 = Math.max(0, 1 - Math.abs(depth - 0.42) / 0.11) * (n2 > 0.48 ? 0.42 : 0);
+        const foam = Math.min(1, foamEdge * (0.58 + n2 * 0.55) + foam2);
+        r = r + (0.86 - r) * foam; g = g + (0.94 - g) * foam; b = b + (0.97 - b) * foam;
+        const k = (j * S + i) * 4;
+        d[k] = Math.min(255, r * 255); d[k + 1] = Math.min(255, g * 255); d[k + 2] = Math.min(255, b * 255); d[k + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+      return t;
+    })();
+    this.waterMat = new THREE.MeshStandardMaterial({ map: wMap, color: 0xffffff, roughness: 0.05, metalness: 0.52, transparent: true, opacity: 0.91, normalMap: wn, normalScale: new THREE.Vector2(0.42, 0.42), envMapIntensity: 3.4 });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(MAP * 1.44, MAP * 1.44), this.waterMat);
     water.rotation.x = -Math.PI / 2; water.position.y = -2.2; water.receiveShadow = true; scene.add(water); this.water = water;
     this.scatter(scene);
@@ -446,7 +470,13 @@ export class Terrain {
   }
   update(dt, t, cam) {
     const n = this.waterMat.normalMap; n.offset.x = t * 0.012; n.offset.y = t * 0.007;
-    if (this.grass && cam && this.mesh && this.mesh.visible) this.grass.visible = cam.position.y < 24;
+    if (this.grass && cam) {
+      if (!this.mesh || !this.mesh.visible) { this.grass.visible = false; }
+      else {
+        this.grass.visible = true;
+        this.grass.position.y = cam.position.y < 24 ? 0 : -400;
+      }
+    }
   }
 }
 function jitter(g, amt, seed) {

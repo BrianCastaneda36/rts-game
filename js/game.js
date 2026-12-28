@@ -171,7 +171,7 @@ export class Game {
     this.skyDome = makeSkyDome(); scene.add(this.skyDome);
     this.sunHalo = makeSunHalo(); this.sunHalo.position.set(260, 290, 185); scene.add(this.sunHalo);
     // v48: swap in sculpted seamless 2048x1024 equirectangular WebP ground skybox asynchronously
-    new THREE.TextureLoader().load('assets/env/alien_day_sky_2048.webp', tex => {
+    new THREE.TextureLoader().load('assets/env/alien_day_sky_2048.webp?v=55', tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.mapping = THREE.EquirectangularReflectionMapping;
       if (this.skyDome && this.skyDome.material && !this.isSpaceMode) {
@@ -185,10 +185,10 @@ export class Game {
     scene.environment = skyEnv(); if ('environmentIntensity' in scene) scene.environmentIntensity = 0.78;
     this.later(() => import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync('assets/env/sky_kloppenheim06_256.hdr')) // deferred: the painted sky covers the first seconds
       .then(t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = t; this.envHDR = t; }).catch(e => console.warn('[env] HDRI unavailable, painted sky kept', e.message)));
-    this.hemi = new THREE.HemisphereLight(0xdcecff, 0x8c7f68, 1.06); scene.add(this.hemi);
-    this.fill = new THREE.DirectionalLight(0x88b4ff, 0.85); this.fill.position.set(-75, 45, -60); scene.add(this.fill);
-    this.rim = new THREE.DirectionalLight(0xd8ecff, 0.78); this.rim.position.set(-50, 32, 75); scene.add(this.rim);
-    const sun = this.sun = new THREE.DirectionalLight(0xffe8c6, 3.25); sun.position.set(70, 85, 50); this.sunOff = new THREE.Vector3(70, 85, 50);
+    this.hemi = new THREE.HemisphereLight(0xdceeff, 0x7a6e59, 0.98); scene.add(this.hemi);
+    this.fill = new THREE.DirectionalLight(0x7eaaf5, 0.72); this.fill.position.set(-75, 45, -60); scene.add(this.fill);
+    this.rim = new THREE.DirectionalLight(0xd8ecff, 0.82); this.rim.position.set(-50, 32, 75); scene.add(this.rim);
+    const sun = this.sun = new THREE.DirectionalLight(0xffecd0, 3.45); sun.position.set(82, 68, 52); this.sunOff = new THREE.Vector3(82, 68, 52);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.00035; sun.shadow.normalBias = 0.028; sun.shadow.radius = 2.5;
     Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
     scene.add(sun); scene.add(sun.target);
@@ -345,13 +345,17 @@ export class Game {
   countNear(p, rad, team, bld = false) { let n = 0; for (const e of this.entities) if (!e.dead && this.match(e.team, team) && (bld || !e.isBuilding) && e.type !== 'harvester' && d2(e.pos, p) < rad) n++; return n; }
   threatNear(t) { return this.countNear(this.basePos(t), 35, ~t); }
   nearestEnemy(u, range) {
-    let best = null, bd = 1e9;
+    let best = null, bestScore = 1e9;
     for (const e of this.entities) {
       if (e.dead || e.team === u.team) continue;
-      const d = this.edist(u, e) + (e.isBuilding ? 4 : 0);
-      if (e.disguised && d > 4) continue; // Reptilian shapeshifter: passes as a friendly until close
+      const rawD = this.edist(u, e);
+      const hgBonus = (!u.isBuilding && (u.pos.y - e.pos.y) > 1.2) ? 1.5 : 0;
+      if (rawD > range + hgBonus) continue;
+      if (e.disguised && rawD > 4) continue; // Reptilian shapeshifter: passes as a friendly until close
       if (e.def.fly && !(u.def.air > 0)) continue; // can't hit air
-      if (d < range + (e.isBuilding ? 4 : 0) && d < bd) { bd = d; best = e; }
+      const isThreat = (!e.isBuilding && e.def.dmg > 0) || (e.isBuilding && e.def.turret);
+      const score = rawD + (isThreat ? 0 : (e.type === 'harvester' ? 5.5 : 7.5));
+      if (score < bestScore) { bestScore = score; best = e; }
     }
     return best;
   }
@@ -696,7 +700,16 @@ export class Game {
     if (ud.muzzle) { u.mesh.updateMatrixWorld(true); ud.muzzle.getWorldPosition(m.position); }
     ud.recoil = 1; this.scene.add(m);
     if (this.net && this.authority) this.netEvents.push(['f', u.id, t.id]);
-    this.projectiles.push({ mesh: m, target: t, attacker: u, team: u.team, dmg: u.def.dmg * (ambush ? 2 : 1) * (t.def.fly ? (u.def.air || 0) : 1), weapon: u.def.weapon, P, aim: t.pos.clone() });
+    const highGround = (!u.isBuilding && (u.pos.y - t.pos.y) > 1.2) ? 1.20 : 1.0;
+    let flank = 1.0;
+    if (!t.isBuilding && t.mesh) {
+      const fx = Math.sin(t.mesh.rotation.y), fz = Math.cos(t.mesh.rotation.y);
+      const dx = t.pos.x - u.pos.x, dz = t.pos.z - u.pos.z, dl = Math.hypot(dx, dz) || 1;
+      if ((dx * fx + dz * fz) / dl > 0.45) flank = 1.25;
+    }
+    const vetMult = u.vetLevel >= 2 ? 1.25 : (u.vetLevel === 1 ? 1.12 : 1.0);
+    const totalDmg = u.def.dmg * (ambush ? 2 : 1) * (t.def.fly ? (u.def.air || 0) : 1) * highGround * flank * vetMult;
+    this.projectiles.push({ mesh: m, target: t, attacker: u, team: u.team, dmg: totalDmg, flank: flank > 1.0, weapon: u.def.weapon, P, aim: t.pos.clone() });
     const dir = new THREE.Vector3(t.pos.x - u.pos.x, 0, t.pos.z - u.pos.z).normalize();
     this.fx.muzzle(m.position, dir, u.def.weapon !== 'bullet');
     if (u.team === this.me || t.team === this.me) audio.combat();
@@ -723,7 +736,23 @@ export class Game {
         if (p.weapon !== 'bullet') this.fx.explosion(p.aim, p.P.boom * (p.weapon === 'shell' ? 0.85 : 0.7), { debris: arm === 'veh' || arm === 'bld' ? 4 : 2 });
         if (!p.target.dead) {
           const arm = p.target.isBuilding ? 'bld' : p.target.def.armor;
-          this.damage(p.target, p.dmg * MULT[p.weapon][arm] * (0.8 + Math.random() * 0.4), p.attacker, p.team);
+          this.damage(p.target, p.dmg * MULT[p.weapon][arm] * (0.82 + Math.random() * 0.36), p.attacker, p.team);
+          if (p.flank) this.fx.impact(p.aim, 'bullet', 'veh');
+        }
+        if (p.weapon === 'shell' || p.weapon === 'rocket') {
+          for (const e of this.entities) {
+            if (e.dead || e.team === p.team || e === p.target) continue;
+            const sd = d2(e.pos, p.aim);
+            if (sd < 2.6) {
+              const fall = 1 - sd / 2.6;
+              const sArm = e.isBuilding ? 'bld' : e.def.armor;
+              this.damage(e, p.dmg * 0.35 * fall * MULT[p.weapon][sArm], p.attacker, p.team);
+              if (!e.isBuilding && e.def.armor === 'inf' && !e.dead) {
+                const kx = (e.pos.x - p.aim.x) / (sd || 1), kz = (e.pos.z - p.aim.z) / (sd || 1);
+                e.pos.x += kx * 0.32 * fall; e.pos.z += kz * 0.32 * fall;
+              }
+            }
+          }
         }
       } else pos.addScaledVector(tmp, step / L);
     }
@@ -740,7 +769,7 @@ export class Game {
     this.fx.hitFlash(t.mesh); if (this.showDmg) { this.dmgNums.push({ x: t.pos.x + (Math.random() - .5), y: t.pos.y + (t.isBuilding ? 4 : 2), z: t.pos.z + (Math.random() - .5), amt: Math.round(amt), t: 0, big: amt >= 30 }); if (this.dmgNums.length > 60) this.dmgNums.shift(); } this.teams[t.team].taken += amt; t.lastHit = this.time;
     if (!t.isBuilding && t.type !== 'harvester' && !t.target && attacker && !attacker.dead && (!this.isHuman(t.team) || this.time - t.orderTime > 3)) { t.target = attacker; t.chase = false; }
     if (this.sandbox && attacker && !attacker.isBuilding) this.sandbox.awardCombatXp(attacker, t.hp <= 0 ? 45 : 10);
-    if (t.hp <= 0) this.kill(t, team);
+    if (t.hp <= 0) this.kill(t, team, attacker);
   }
   // Nordic raids: steal credits from the victim (15% cap per raid event, 60 s cooldown per victim); Vaults reduce it
   raid(team, t, amt, attacker) {
@@ -754,7 +783,18 @@ export class Game {
     if (team === this.me) { this.raidAcc = (this.raidAcc || 0) + got; if (!this.raidMsgT || this.time > this.raidMsgT) { this.raidMsgT = this.time + 4; setTimeout(() => { toast(`🪓 Raid! +$${Math.round(this.raidAcc)} plundered`); this.raidAcc = 0; }, 600); } }
     else if (t.team === this.me && (!this.raidWarnT || this.time > this.raidWarnT)) { this.raidWarnT = this.time + 8; toast(`⚠ Raiders are stealing your credits!${vaults < 2 ? ' Build a Vault.' : ''}`); }
   }
-  kill(e, by) {
+  kill(e, by, killer = null) {
+    if (killer && !killer.dead && !killer.isBuilding && killer.team !== e.team) {
+      killer.kills = (killer.kills || 0) + 1;
+      const nextVet = killer.kills >= 3 ? 2 : (killer.kills >= 1 ? 1 : 0);
+      if (nextVet > (killer.vetLevel || 0)) {
+        killer.vetLevel = nextVet;
+        const hpBoost = nextVet === 2 ? 1.22 : 1.12;
+        killer.maxHp = Math.round(killer.def.hp * hpBoost);
+        killer.hp = Math.min(killer.maxHp, killer.hp + Math.round(killer.maxHp * 0.25));
+        if (killer.team === this.me && this.fx) this.fx.impact(new THREE.Vector3(killer.pos.x, killer.pos.y + 1.4, killer.pos.z), 'bullet', 'veh');
+      }
+    }
     if (e.dead) return;
     e.dead = true; this.selected.delete(e);
     if (this.net && this.authority) this.netEvents.push(['k', e.id, by ?? -1]);

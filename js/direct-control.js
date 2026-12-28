@@ -316,9 +316,9 @@ export class DirectControl {
       });
       const specs = [
         ['rifle', 'assets/weapons/fp_pulse_rifle.glb?v=54', [0.24, -0.165, -0.28]],
-        ['demolition', 'assets/weapons/fp_sapper_carbine.glb?v=53', [0.24, -0.165, -0.28]],
-        ['rocket', 'assets/weapons/fp_rocket_launcher.glb?v=53', [0.26, -0.18, -0.26]],
-        ['cockpit', 'assets/weapons/fp_space_cockpit.glb?v=49', [0, 0, 0]],
+        ['demolition', 'assets/weapons/fp_sapper_carbine.glb?v=55', [0.24, -0.165, -0.28]],
+        ['rocket', 'assets/weapons/fp_rocket_launcher.glb?v=55', [0.26, -0.18, -0.26]],
+        ['cockpit', 'assets/weapons/fp_space_cockpit.glb?v=55', [0, 0, 0]],
       ];
       for (const [key, path, off] of specs) {
         loader.loadAsync(path).then(gltf => {
@@ -855,12 +855,24 @@ export class DirectControl {
 
     const end = origin.clone().addScaledVector(dir, hitDist);
     const tracerStart = start;
-    if (this.mode !== 'fps') {
-      this._spawnTracer(tracerStart, end, w.color, this.isSpace ? 0.11 : 0.065);
-    }
-    if (this.game.fx && this.mode !== 'fps') {
-      this.game.fx.muzzle(start, dir, !this.isSpace && w.role !== 'rifle');
-      if (!this.isSpace && this.game.fx.dust) this.game.fx.dust(tracerStart, 0.18);
+    if (this.isSpace) {
+      // v55: alternating twin wing-cannon plasma bolts in BOTH 3P and 1P Cockpit (converging onto crosshair)
+      this._wingSide = (this._wingSide || 1) * -1;
+      const rightV = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+      const upV = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+      const wingOff = this.mode === 'fps' ? 0.95 : 1.15;
+      const wStart = (this.mode === 'fps' ? origin.clone() : this.unit.pos.clone())
+        .addScaledVector(rightV, this._wingSide * wingOff)
+        .addScaledVector(upV, this.mode === 'fps' ? -0.34 : -0.10)
+        .addScaledVector(dir, this.mode === 'fps' ? 1.45 : 1.2);
+      this._spawnTracer(wStart, end, w.color || 0x26e8ff, this.mode === 'fps' ? 0.085 : 0.11);
+      if (this.game.fx) this.game.fx.muzzle(wStart, dir, false);
+    } else if (this.mode !== 'fps') {
+      this._spawnTracer(tracerStart, end, w.color, 0.065);
+      if (this.game.fx) {
+        this.game.fx.muzzle(start, dir, w.role !== 'rifle');
+        if (this.game.fx.dust) this.game.fx.dust(tracerStart, 0.18);
+      }
     }
     try { audio.play(this.isSpace ? 'cannon' : (w.role === 'rifle' ? 'rifle' : 'cannon'), this.unit.pos); } catch (e) {}
 
@@ -868,13 +880,37 @@ export class DirectControl {
     emit('sf:weapon-fired', { weapon: w.name, mag: this.ammo, magSize: w.magSize });
     this._emitWeaponState();
 
+    const kickPitch = (this.ads ? 0.008 : 0.015) * (w.role === 'rifle' ? 1.0 : 1.8);
+    this.pitch = Math.min(1.2, this.pitch + kickPitch);
+    this._recoilRecover = (this._recoilRecover || 0) + kickPitch;
+
     if (hitEnt) {
       const wasAlive = !hitEnt.dead;
-      const isCrit = Math.random() < (this.ads ? 0.35 : 0.18);
-      const dmg = w.dmg * (isCrit ? 1.5 : 1.0);
+      let isCrit = false;
+      if (!hitEnt.isBuilding && !hitEnt.isSpaceShip) {
+        if (hitEnt.def && hitEnt.def.armor === 'inf' && end.y > hitEnt.pos.y + 1.12) isCrit = true;
+        else if (hitEnt.mesh) {
+          const fx = Math.sin(hitEnt.mesh.rotation.y), fz = Math.cos(hitEnt.mesh.rotation.y);
+          const dx = hitEnt.pos.x - this.unit.pos.x, dz = hitEnt.pos.z - this.unit.pos.z, dl = Math.hypot(dx, dz) || 1;
+          if ((dx * fx + dz * fz) / dl > 0.45) isCrit = true;
+        }
+      }
+      if (!isCrit) isCrit = Math.random() < (this.ads ? 0.28 : 0.14);
+      const dmg = w.dmg * (isCrit ? 1.6 : 1.0);
       this.game.damage(hitEnt, dmg, this.unit, this.unit.team);
-      if (this.game.fx) this.game.fx.impact(end, w.role === 'rifle' ? 'bullet' : 'cannon', hitEnt.isBuilding ? 'bld' : (hitEnt.def.armor || 'light'));
+      if (this.game.fx) {
+        this.game.fx.impact(end, w.role === 'rifle' ? 'bullet' : 'cannon', hitEnt.isBuilding ? 'bld' : (hitEnt.def.armor || 'light'));
+        if (w.role !== 'rifle' && !this.isSpace) this.game.fx.explosion(end, 1.35, { debris: 5 });
+      }
+      if (w.role !== 'rifle' && !this.isSpace) {
+        for (const e of this.game.entities) {
+          if (e.dead || e.team === this.unit.team || e === hitEnt) continue;
+          const sd = Math.hypot(e.pos.x - end.x, e.pos.z - end.z);
+          if (sd < 3.2) this.game.damage(e, w.dmg * 0.45 * (1 - sd / 3.2), this.unit, this.unit.team);
+        }
+      }
       const killed = wasAlive && hitEnt.dead;
+      if (this.shake) this.shake.add(killed ? 0.26 : (isCrit ? 0.13 : 0.05));
       emit('sf:hit-confirm', {
         kind: killed ? 'kill' : (isCrit ? 'crit' : 'hit'),
         victim: hitEnt.def ? hitEnt.def.name : hitEnt.type,
@@ -1139,8 +1175,14 @@ export class DirectControl {
     const upIn = (k.Space ? 1 : 0) - (k.KeyC ? 1 : 0);
     const rollIn = (k.KeyQ ? 1 : 0) - (k.KeyE ? 1 : 0);
 
-    if (rollIn !== 0) this.roll = clamp(this.roll + rollIn * 1.8 * dt, -1.1, 1.1);
-    else this.roll *= Math.max(0, 1 - dt * 3.5);
+    const yawVel = this._prevSpaceYaw !== undefined ? (this.yaw - this._prevSpaceYaw) / Math.max(0.016, dt) : 0;
+    this._prevSpaceYaw = this.yaw;
+    if (rollIn !== 0) {
+      this.roll = clamp(this.roll + rollIn * 1.9 * dt, -1.15, 1.15);
+    } else {
+      const targetBank = clamp(-strIn * 0.38 + clamp(yawVel * 0.22, -0.35, 0.35), -0.58, 0.58);
+      this.roll += (targetBank - this.roll) * Math.min(1, dt * 5.2);
+    }
 
     const boosting = !!(k.ShiftLeft || k.ShiftRight) && this.boost > 0.05;
     if (boosting) this.boost = Math.max(0, this.boost - dt * 0.38);
@@ -1247,6 +1289,11 @@ export class DirectControl {
     }
     cam.quaternion.copy(q);
 
+    if (this._recoilRecover > 0.0002) {
+      const rec = Math.min(this._recoilRecover, dt * 0.095);
+      this.pitch = Math.max(-1.2, this.pitch - rec);
+      this._recoilRecover -= rec;
+    }
     // Animate 1st-person weapon bob, ADS centering, recoil kickback, reload dip
     if (this.mode === 'fps' && this.fpTankGroup && this.fpTankGroup.visible && !this.isSpace) {
       this.kickZ *= Math.max(0, 1 - dt * 12);

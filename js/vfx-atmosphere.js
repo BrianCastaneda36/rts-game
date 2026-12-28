@@ -510,47 +510,131 @@ export class AtmosphereVFX {
   }
 }
 
-/** Lightweight ground atmospheric dust motes + subtle volumetric sunbeams (preserves WebP skybox). */
+function makeCumulusCloudTexture() {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  // Cool shadowed underside puffs
+  const under = [[72, 82, 42, 24], [128, 86, 56, 26], [184, 82, 40, 22], [100, 74, 38, 22], [156, 75, 42, 22]];
+  for (const [cx, cy, rx, ry] of under) {
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(1, ry / rx);
+    const g = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx);
+    g.addColorStop(0.0, 'rgba(116,138,166,0.52)');
+    g.addColorStop(0.58, 'rgba(128,150,178,0.28)');
+    g.addColorStop(1.0, 'rgba(128,150,178,0.0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  // Sunlit warm cream cumulus tops
+  const tops = [[66, 68, 36, 24], [102, 52, 44, 30], [136, 46, 48, 32], [168, 56, 40, 26], [194, 70, 32, 20]];
+  for (const [cx, cy, rx, ry] of tops) {
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(1, ry / rx);
+    const g = ctx.createRadialGradient(-rx * 0.12, -rx * 0.18, rx * 0.08, 0, 0, rx);
+    g.addColorStop(0.0, 'rgba(255,246,232,0.88)');
+    g.addColorStop(0.48, 'rgba(226,234,244,0.56)');
+    g.addColorStop(1.0, 'rgba(205,220,236,0.0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeHorizonMistTexture() {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(128, 36, 8, 128, 36, 122);
+  g.addColorStop(0.0, 'rgba(226,214,196,0.34)');
+  g.addColorStop(0.45, 'rgba(182,202,222,0.18)');
+  g.addColorStop(1.0, 'rgba(155,180,206,0.0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 64);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** AAA Ground environment atmosphere: drifting sunlit cumulus cloud deck, golden horizon mist & wind-driven dust motes. */
 export function createGroundMotesAndBeams(scene) {
   const group = new THREE.Group();
   group.name = 'sfGroundMotesAndBeams';
   const rand = seededRand(51007);
 
-  // 220 drifting warm sunlit circular dust motes
-  const count = 220;
+  // 1. 280 wind-driven warm sunlit dust & golden pollen motes (low altitude, never crossing the sky planet)
+  const count = 280;
   const pos = new Float32Array(count * 3);
   const col = new Float32Array(count * 3);
   const vel = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     pos[i * 3] = (rand() - 0.5) * 145;
-    pos[i * 3 + 1] = 1.2 + rand() * 9.5;
+    pos[i * 3 + 1] = 0.9 + rand() * 8.8;
     pos[i * 3 + 2] = (rand() - 0.5) * 145;
-    vel[i * 3] = (rand() - 0.5) * 0.55;
-    vel[i * 3 + 1] = 0.08 + rand() * 0.22;
-    vel[i * 3 + 2] = (rand() - 0.5) * 0.55;
-    const warm = rand() < 0.72;
-    col[i * 3] = warm ? 1.0 : 0.78;
-    col[i * 3 + 1] = warm ? 0.90 : 0.92;
-    col[i * 3 + 2] = warm ? 0.68 : 1.0;
+    vel[i * 3] = 0.35 + (rand() - 0.3) * 0.55;
+    vel[i * 3 + 1] = 0.06 + rand() * 0.18;
+    vel[i * 3 + 2] = -0.18 + (rand() - 0.5) * 0.45;
+    const warm = rand() < 0.78;
+    col[i * 3] = warm ? 1.0 : 0.80;
+    col[i * 3 + 1] = warm ? 0.89 : 0.93;
+    col[i * 3 + 2] = warm ? 0.64 : 1.0;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const motes = new THREE.Points(geo, new THREE.PointsMaterial({
-    size: 0.52,
-    map: makeGlowDotTexture(64, 0.20, false),
+    size: 0.60,
+    map: makeGlowDotTexture(64, 0.22, false),
     vertexColors: true,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.76,
     alphaTest: 0.01,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   }));
   group.add(motes);
 
-  // v53: removed vertical sunbeam planes so zero pale streaks ever cross the Ground sky planet
-  const beamTex = null;
-  const beams = [];
+  // 2. Sculpted drifting sunlit cumulus cloud deck around the perimeter sky (framing the sky planet)
+  const cloudGroup = new THREE.Group();
+  const cloudTex = makeCumulusCloudTexture();
+  const cloudMats = [];
+  for (let i = 0; i < 14; i++) {
+    const ang = (i / 14) * Math.PI * 2 + (rand() - 0.5) * 0.22;
+    const dist = 168 + rand() * 58;
+    const y = 30 + rand() * 26;
+    const w = 52 + rand() * 44;
+    const h = w * (0.42 + rand() * 0.14);
+    const mat = new THREE.SpriteMaterial({
+      map: cloudTex,
+      color: i % 3 === 0 ? 0xfff0dc : 0xe4eef8,
+      transparent: true,
+      opacity: 0.46 + rand() * 0.22,
+      depthWrite: false,
+      fog: false,
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.position.set(Math.cos(ang) * dist, y, Math.sin(ang) * dist);
+    sp.scale.set(w, h, 1);
+    cloudGroup.add(sp);
+    cloudMats.push(mat);
+  }
+  group.add(cloudGroup);
+
+  // 3. Soft warm-slate horizon mist ring along the distant valley perimeter for AAA aerial perspective
+  const mistTex = makeHorizonMistTexture();
+  const mistMats = [];
+  for (let i = 0; i < 10; i++) {
+    const ang = (i / 10) * Math.PI * 2 + 0.15;
+    const dist = 136 + (i % 2) * 18;
+    const mat = new THREE.SpriteMaterial({
+      map: mistTex,
+      color: 0xdce6f0,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+      fog: false,
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.position.set(Math.cos(ang) * dist, 5.5 + (i % 3) * 2.2, Math.sin(ang) * dist);
+    sp.scale.set(115, 24, 1);
+    group.add(sp);
+    mistMats.push(mat);
+  }
 
   scene.add(group);
   let t = 0;
@@ -563,16 +647,20 @@ export function createGroundMotesAndBeams(scene) {
         p[i * 3] += vel[i * 3] * dt;
         p[i * 3 + 1] += vel[i * 3 + 1] * dt;
         p[i * 3 + 2] += vel[i * 3 + 2] * dt;
-        if (p[i * 3 + 1] > 11) p[i * 3 + 1] = 1.2;
+        if (p[i * 3] > 74) p[i * 3] = -74;
+        if (p[i * 3 + 1] > 10.2) p[i * 3 + 1] = 0.9;
       }
       geo.attributes.position.needsUpdate = true;
-      for (const b of beams) b.mat.opacity = 0.042 + 0.022 * Math.sin(t * 0.65 + b.phase);
+      cloudGroup.rotation.y = t * 0.0045;
     },
     dispose() {
       scene.remove(group);
       geo.dispose();
       motes.material.dispose();
-      if (beamTex) beamTex.dispose();
+      cloudTex.dispose();
+      mistTex.dispose();
+      for (const m of cloudMats) m.dispose();
+      for (const m of mistMats) m.dispose();
     },
   };
 }
