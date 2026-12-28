@@ -115,11 +115,15 @@ export class FordArt {
       loader.loadAsync(BASE + 'ford_stepping_stones.glb?v=57'),
       fetch(BASE + 'scatter.json').then(r => r.json())
     ]);
-    const byName = {};
-    gltf.scene.traverse(o => { if (o.isMesh && o.name) byName[o.name] = o; });
+    const byName = {}, list = [];
+    gltf.scene.traverse(o => { if (o.isMesh) { if (o.name) byName[o.name] = o; list.push(o); } });
     const noRay = function () {};
+    let idx = 0;
     for (const inst of scatter.instances || []) {
-      const src = byName[inst.mesh]; if (!src) { console.warn('[ford] missing stone mesh', inst.mesh); continue; }
+      const m = /(\d+)/.exec(inst.mesh || '');
+      const src = byName[inst.mesh] || (list.length ? list[(m ? Math.max(0, parseInt(m[1], 10) - 1) : idx) % list.length] : null);
+      idx++;
+      if (!src) { console.warn('[ford] missing stone mesh', inst.mesh); continue; }
       const mesh = src.clone();
       mesh.position.set(inst.x, inst.y, inst.z);
       mesh.rotation.set(0, inst.rotY, 0);

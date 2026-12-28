@@ -247,7 +247,7 @@ export class Terrain {
           }
         }
       }).catch(() => {});
-      loader.loadAsync('assets/props/alien_crystal_rock.glb?v=56').then(g => {
+      loader.loadAsync('assets/props/alien_crystal_rock.glb?v=59').then(g => {
         const parts = buildMergedParts(g.scene, m => /crystal|amber|gold|shard|emiss/i.test((m.name || '') + ' ' + ((m.material && m.material.name) || '')) ? 'crystal' : 'rock');
         for (const part of parts) {
           const isCry = part.tag === 'crystal';
@@ -381,14 +381,14 @@ export class Terrain {
         const h = heightAt(wx, wz), depth = Math.max(0, -2.2 - h);
         const n1 = fbm(wx * 0.14 + 3.1, wz * 0.14 - 2.7, 3);
         const n2 = fbm(wx * 0.48 - 1.4, wz * 0.48 + 4.2, 2);
-        const tShallow = Math.exp(-depth * 0.62);
-        let r = 0.04 + tShallow * 0.14 + n1 * 0.03;
-        let g = 0.20 + tShallow * 0.42 + n1 * 0.05;
-        let b = 0.34 + tShallow * 0.38 + n1 * 0.05;
-        // Frothy shoreline foam band + secondary lapping ripple ring
-        const foamEdge = Math.max(0, 1 - Math.abs(depth - 0.18) / (0.34 + n2 * 0.20));
-        const foam2 = Math.max(0, 1 - Math.abs(depth - 0.72) / 0.18) * (n2 > 0.42 ? 0.52 : 0);
-        const foam = Math.min(1, foamEdge * (0.72 + n2 * 0.45) + foam2);
+        const tShallow = Math.exp(-depth * 0.30);
+        let r = 0.03 + tShallow * 0.18 + n1 * 0.03;
+        let g = 0.19 + tShallow * 0.54 + n1 * 0.05;
+        let b = 0.34 + tShallow * 0.46 + n1 * 0.05;
+        // v59: Bold frothy shoreline foam band + lapping ripple ring readable from aerial camera
+        const foamEdge = Math.max(0, 1 - Math.abs(depth - 0.32) / (0.62 + n2 * 0.32));
+        const foam2 = Math.max(0, 1 - Math.abs(depth - 1.15) / 0.32) * (n2 > 0.38 ? 0.65 : 0);
+        const foam = Math.min(1, foamEdge * (0.88 + n2 * 0.35) + foam2);
         r = r + (0.93 - r) * foam; g = g + (0.98 - g) * foam; b = b + (1.00 - b) * foam;
         const k = (j * S + i) * 4;
         d[k] = Math.min(255, r * 255); d[k + 1] = Math.min(255, g * 255); d[k + 2] = Math.min(255, b * 255); d[k + 3] = 255;

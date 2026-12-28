@@ -273,7 +273,7 @@ export class DirectControl {
 
     const mLight = new THREE.PointLight(0x88f0ff, 0, 14, 2);
     mLight.position.set(0.18, -0.14, -1.1);
-    this.fpRig.add(mLight);
+    (this.game && this.game.camera ? this.game.camera : this.fpRig).add(mLight);
     this.fpMuzzleLight = mLight;
 
     wg.scale.setScalar(0.58);
@@ -318,7 +318,7 @@ export class DirectControl {
         ['rifle', 'assets/weapons/fp_pulse_rifle.glb?v=54', [0.24, -0.165, -0.28]],
         ['demolition', 'assets/weapons/fp_sapper_carbine.glb?v=55', [0.24, -0.165, -0.28]],
         ['rocket', 'assets/weapons/fp_rocket_launcher.glb?v=55', [0.26, -0.18, -0.26]],
-        ['cockpit', 'assets/weapons/fp_space_cockpit.glb?v=56', [0, 0, 0]],
+        ['cockpit', 'assets/weapons/fp_space_cockpit.glb?v=59', [0, 0, 0]],
       ];
       for (const [key, path, off] of specs) {
         loader.loadAsync(path).then(gltf => {
@@ -335,6 +335,7 @@ export class DirectControl {
             const ma = sc.getObjectByName('muzzle_anchor');
             if (ma && this.fpMuzzleFlash) this.fpMuzzleFlash.position.copy(ma.position);
           }
+          this.precompile(true);
         }).catch(() => {});
       }
     }).catch(() => {});
@@ -552,11 +553,12 @@ export class DirectControl {
     this.setMode(next);
   }
 
-  precompile() {
-    if (this._precompiled) return;
+  precompile(force = false) {
+    if (this._precompiled && !force) return;
     const g = this.game;
     if (!g || !g.renderer || !g.scene || !g.camera) return;
     this._precompiled = true;
+    if (this.mode !== 'aerial') return; // already in DC
     const prev = {
       rig: this.fpRig ? this.fpRig.visible : false,
       wp: this.fpWeaponGroup ? this.fpWeaponGroup.visible : false,
@@ -564,24 +566,41 @@ export class DirectControl {
       ck: this.fpCockpitGroup ? this.fpCockpitGroup.visible : false,
       sky: g.skyDome ? g.skyDome.visible : false,
     };
+    const restore = () => {
+      if (this.mode !== 'aerial') return;
+      if (this.fpRig) this.fpRig.visible = prev.rig;
+      if (this.fpWeaponGroup) this.fpWeaponGroup.visible = prev.wp;
+      if (this.fpTankGroup) this.fpTankGroup.visible = prev.tk;
+      if (this.fpCockpitGroup) this.fpCockpitGroup.visible = prev.ck;
+      if (g.skyDome) g.skyDome.visible = prev.sky;
+    };
     try {
       if (this.fpRig) this.fpRig.visible = true;
       if (this.fpWeaponGroup) this.fpWeaponGroup.visible = true;
       if (this.fpTankGroup) this.fpTankGroup.visible = true;
       if (this.fpCockpitGroup) this.fpCockpitGroup.visible = true;
       if (g.skyDome) g.skyDome.visible = true;
-      if (typeof g.renderer.compileAsync === 'function') {
-        Promise.resolve(g.renderer.compileAsync(g.scene, g.camera)).catch(() => {});
-      } else if (typeof g.renderer.compile === 'function') {
+      if (this.fpMuzzleFlash) this.fpMuzzleFlash.visible = true;
+      if (this.fpTankFlash) this.fpTankFlash.visible = true;
+      if (typeof g.renderer.compile === 'function') {
         g.renderer.compile(g.scene, g.camera);
+        if (!g.renderer.isWebGPURenderer && THREE.WebGLRenderTarget) {
+          const rt = new THREE.WebGLRenderTarget(4, 4);
+          const prevRt = g.renderer.getRenderTarget();
+          g.renderer.setRenderTarget(rt);
+          g.renderer.render(g.scene, g.camera);
+          g.renderer.setRenderTarget(prevRt);
+          rt.dispose();
+        }
+        if (this.fpMuzzleFlash) this.fpMuzzleFlash.visible = false;
+        if (this.fpTankFlash) this.fpTankFlash.visible = false;
+        restore();
+      } else if (typeof g.renderer.compileAsync === 'function') {
+        this._precompilePromise = Promise.resolve(g.renderer.compileAsync(g.scene, g.camera)).catch(() => {}).finally(restore);
+      } else {
+        restore();
       }
-    } catch (e) {} finally {
-      if (this.fpRig) this.fpRig.visible = prev.rig;
-      if (this.fpWeaponGroup) this.fpWeaponGroup.visible = prev.wp;
-      if (this.fpTankGroup) this.fpTankGroup.visible = prev.tk;
-      if (this.fpCockpitGroup) this.fpCockpitGroup.visible = prev.ck;
-      if (g.skyDome) g.skyDome.visible = prev.sky;
-    }
+    } catch (e) { restore(); }
   }
 
   setMode(nextMode) {
@@ -808,18 +827,18 @@ export class DirectControl {
         const mPos = new THREE.Vector3(); this.fpMuzzleFlash.getWorldPosition(mPos);
         const dir = new THREE.Vector3(); this.game.camera.getWorldDirection(dir).normalize();
         // v58: single bold white-cyan plasma bolt with child additive halo (zero duplicate bolt, crisp at 1080p)
-        const len = 3.2;
-        const bGeo = new THREE.CylinderGeometry(0.044, 0.044, len, 8, 1, false);
-        const bMat = new THREE.MeshBasicMaterial({ color: 0xd8ffff, transparent: true, opacity: 1.0, depthWrite: false });
+        const len = 5.8;
+        const bGeo = new THREE.CylinderGeometry(0.052, 0.052, len, 8, 1, false);
+        const bMat = new THREE.MeshBasicMaterial({ color: 0xe6ffff, transparent: true, opacity: 1.0, depthWrite: false });
         const beam = new THREE.Mesh(bGeo, bMat);
-        beam.position.copy(mPos).addScaledVector(dir, len * 0.5 + 0.55);
+        beam.position.copy(mPos).addScaledVector(dir, len * 0.5 + 0.75);
         beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-        const hGeo = new THREE.CylinderGeometry(0.095, 0.095, len * 1.06, 8, 1, true);
-        const hMat = new THREE.MeshBasicMaterial({ color: 0x14e8ff, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        const hGeo = new THREE.CylinderGeometry(0.115, 0.115, len * 1.08, 8, 1, true);
+        const hMat = new THREE.MeshBasicMaterial({ color: 0x14e8ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
         const halo = new THREE.Mesh(hGeo, hMat);
         beam.add(halo);
         this.game.scene.add(beam);
-        this._fpVfx.push({ kind: 'beam', mesh: beam, geo: bGeo, mat: bMat, extraGeo: hGeo, extraMat: hMat, dir: dir.clone(), speed: 22, age: 0, life: 0.18, op0: 1.0 });
+        this._fpVfx.push({ kind: 'beam', mesh: beam, geo: bGeo, mat: bMat, extraGeo: hGeo, extraMat: hMat, dir: dir.clone(), speed: 55, age: 0, life: 0.22, op0: 1.0 });
         if (!this._fpSmokeTex) {
           const scv = document.createElement('canvas'); scv.width = 64; scv.height = 64;
           const sctx = scv.getContext('2d');
@@ -834,7 +853,7 @@ export class DirectControl {
         }
         // 3 clearly separated charcoal-slate smoke puffs curling cleanly above & ahead of the muzzle flash
         const rightV = new THREE.Vector3(1, 0, 0).applyQuaternion(this.game.camera.quaternion);
-        const puffOffsets = [[0.22, -0.10, 0.14, 0.24], [0.42, 0.04, 0.26, 0.30], [0.64, 0.14, 0.38, 0.36]];
+        const puffOffsets = [[0.28, -0.24, 0.14, 0.26], [0.68, 0.02, 0.34, 0.32], [1.10, 0.26, 0.52, 0.38]];
         for (let k = 0; k < 3; k++) {
           const [fwd, lat, up, s0] = puffOffsets[k];
           const op0 = 0.94 - k * 0.08;

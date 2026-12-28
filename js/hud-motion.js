@@ -202,7 +202,7 @@
     if (host && host.isConnected) return host;
     host = document.createElement('div');
     host.id = 'sf-combat-callouts';
-    host.style.cssText = 'position:fixed;top:92px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;z-index:260;';
+    host.style.cssText = 'position:fixed;top:92px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;z-index:9500;';
     document.body.appendChild(host);
     return host;
   }

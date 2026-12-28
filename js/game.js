@@ -171,7 +171,7 @@ export class Game {
     this.skyDome = makeSkyDome(); scene.add(this.skyDome);
     this.sunHalo = makeSunHalo(); this.sunHalo.position.set(260, 290, 185); scene.add(this.sunHalo);
     // v48: swap in sculpted seamless 2048x1024 equirectangular WebP ground skybox asynchronously
-    new THREE.TextureLoader().load('assets/env/alien_day_sky_2048.webp?v=55', tex => {
+    new THREE.TextureLoader().load('assets/env/alien_day_sky_2048.webp?v=59', tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.mapping = THREE.EquirectangularReflectionMapping;
       if (this.skyDome && this.skyDome.material && !this.isSpaceMode) {
@@ -584,7 +584,7 @@ export class Game {
   updateUnit(u, dt) {
     if (u.dcControlled) return;
     if (u.type === 'harvester') return this.updateHarvester(u, dt);
-    const d = u.def; u.cd -= dt;
+    const d = u.def; u.cd -= dt; if (u.suppressedT > 0) u.suppressedT = Math.max(0, u.suppressedT - dt);
     if (u.target && (u.target.dead || (u.target.def.fly && !(d.air > 0)))) u.target = null;
     if (u.target && u.moveTo && !u.attackMove && !u.chase) u.target = null; // an explicit move order beats auto-acquire/retaliation until it arrives (arrived() is pathLeft-based and re-paths stalls)
     if (!u.target && (!u.moveTo || u.attackMove)) { const e = this.nearestEnemy(u, u.hold ? d.range : d.range + 3 + (d.sight || 0)); if (e) { u.target = e; u.chase = false; } }
@@ -610,7 +610,7 @@ export class Game {
       else {
         this.faceDir(u, u.target.pos.x - u.pos.x, u.target.pos.z - u.pos.z, dt);
         const an = u.mesh.userData.anim; if (an && !u.atkCued && u.cd <= 0.3) { if (u.cd < 0.3 - dt) u.cd = 0.3; u.atkCued = true; an.attack(u.pos); } // Attack clip at timeScale 1: hit frame (0.3 s) = damage tick
-        if (u.cd <= 0) { u.atkCued = false; this.fire(u, u.target); u.cd = d.rof * (0.85 + Math.random() * 0.3) * (u.type === 'berserker' && u.hp < u.maxHp / 2 ? 0.66 : 1); }
+        if (u.cd <= 0) { u.atkCued = false; this.fire(u, u.target); u.cd = d.rof * (0.85 + Math.random() * 0.3) * (u.type === 'berserker' && u.hp < u.maxHp / 2 ? 0.66 : 1) * (u.suppressedT > 0 ? 1.22 : 1); }
       }
     } else if (u.moveTo) {
       if (this.arrived(u, 0.8)) { u.moveTo = null; u.attackMove = false; u.nav = null; }

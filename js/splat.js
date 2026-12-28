@@ -4,7 +4,7 @@
 // v48: multi-scale macro biome blending & slope rock to eliminate repetitive red/green speckle.
 import { THREE } from './T.js';
 import { GLB } from './glb.js';
-const LAYERS = ['grass', 'dirt', 'rock', 'sand'], TILE = [0.034, 0.030, 0.032, 0.028];
+const LAYERS = ['grass', 'dirt', 'rock', 'sand'], TILE = [0.022, 0.022, 0.026, 0.022];
 
 export async function loadLayers() {
   if (!GLB.ktx2Loader && GLB.ktx2Ready) await GLB.ktx2Ready;
