@@ -31,7 +31,7 @@ export class MenuScene {
     const part = async (name, fn) => { await yieldTask(); if (gone()) throw 0; const a = performance.now(); fn(); this.parts.push([name, Math.round(performance.now() - a)]); };
     try {
       await part('sky', () => { this.scene.environment = skyEnv(); if ('environmentIntensity' in this.scene) this.scene.environmentIntensity = 0.6; });
-      await part('terrain', () => { this.terrain = new Terrain(this.scene); });
+      await part('terrain', () => { this.terrain = new Terrain(this.scene, this.r); });
       await glbReady;
       if (GLB && GLB.allReady) await GLB.allReady;
       if (GLB.ok) for (const fn of this.populateParts()) await part('props', fn);

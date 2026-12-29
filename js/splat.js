@@ -50,14 +50,17 @@ export function makeSplatMaterial(renderer, base, tx) {
       vec3 micro = mix(texture2D(tG, w * 0.14).rgb, texture2D(tD, w * 0.16).rgb, wt.y);
       float microLum = dot(micro, vec3(0.30, 0.58, 0.12));
       col *= mix(1.0, 0.80 + microLum * 0.46, nearF * 0.65);
+      // v60: wet dark sand/mud shoreline blend near water plane (y=-2.2), replacing pale grey rim
+      float wetShore = smoothstep(-1.55, -2.25, vTW.y);
+      col = mix(col, col * vec3(0.42, 0.36, 0.27), wetShore * 0.85);
       diffuseColor.rgb *= col * mac;`);
   };
-  m.customProgramCacheKey = () => 'splat4_v56';
+  m.customProgramCacheKey = () => 'splat4_v60';
   return m;
 }
 
 function tslSplat(base, tx, splat, macro) {
-  const { texture, uv, positionWorld, normalGeometry, vec3, vec4, float, max, dot, abs, pow, step, mix } = THREE;
+  const { texture, uv, positionWorld, normalGeometry, vec3, vec4, float, max, dot, abs, pow, step, mix, smoothstep } = THREE;
   macro.colorSpace = THREE.NoColorSpace;
   const m = new THREE.MeshStandardNodeMaterial({ normalMap: base.normalMap, normalScale: base.normalScale, roughnessMap: base.roughnessMap || null, roughness: 0.86, metalness: 0.04, envMapIntensity: 0.72 });
   const w = positionWorld.xz, wm = w.mul(0.022), sp = texture(splat, uv());
@@ -70,9 +73,12 @@ function tslSplat(base, tx, splat, macro) {
   const hgt = vec4(dot(cg, third), dot(cd, third), dot(cr, third), dot(cs, third)).mul(1.25);
   let wt = sp.add(hgt.mul(0.22).mul(step(0.02, sp)));
   const mx = max(max(wt.x, wt.y), max(wt.z, wt.w));
-  wt = max(wt.sub(mx.sub(0.45)), 0.0); wt = wt.div(max(1e-4, dot(wt, vec4(1.0))));
-  const col = cg.mul(wt.x).add(cd.mul(wt.y)).add(cr.mul(wt.z)).add(cs.mul(wt.w));
-  const mac = mix(float(0.84), float(1.18), texture(macro, uv()).r);
+  wt = max(wt.sub(mx.sub(0.64)), 0.0); wt = wt.div(max(1e-4, dot(wt, vec4(1.0))));
+  let col = cg.mul(wt.x).add(cd.mul(wt.y)).add(cr.mul(wt.z)).add(cs.mul(wt.w));
+  // v60: wet dark sand/mud shoreline blend near water plane (y=-2.2)
+  const wetShore = smoothstep(float(-1.55), float(-2.25), positionWorld.y);
+  col = mix(col, col.mul(vec3(0.42, 0.36, 0.27)), wetShore.mul(0.85));
+  const mac = mix(float(0.78), float(1.24), texture(macro, uv()).r);
   m.colorNode = vec4(col.mul(mac), float(1));
   return m;
 }

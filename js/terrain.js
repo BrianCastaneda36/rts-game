@@ -79,7 +79,7 @@ export function preloadTerrainBake() {
   if (/[?&]bake=1\b/.test(location.search)) return normals.then(() => null);
   const base = 'assets/terrain/', mask = f => new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).loadAsync(base + f).then(bm => {
     const x = new THREE.Texture(bm); x.flipY = false; x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.needsUpdate = true; return x; });
-  return Promise.all([new THREE.TextureLoader().loadAsync(base + 'baked_albedo_2048.webp'), mask('baked_splat_512.png'), mask('baked_macro_512.png'), normals]).then(([t, spl, mac]) => {
+  return Promise.all([new THREE.TextureLoader().loadAsync(base + 'baked_albedo_2048.webp?v=60'), mask('baked_splat_1024.png?v=60'), mask('baked_macro_1024.png?v=60'), normals]).then(([t, spl, mac]) => {
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
     t.userData.splat = spl; t.userData.macro = mac; return (PREBAKED = t);
   }).catch(e => { console.warn('[terrain] pre-baked albedo unavailable, baking in JS', e && e.message); return null; });
@@ -90,7 +90,7 @@ export function bakeAlbedo(S = 2048) {
   const H = (gx, gz) => { gx = Math.max(0, Math.min(G - 0.001, gx)); gz = Math.max(0, Math.min(G - 0.001, gz)); const i = gx | 0, j = gz | 0, fx = gx - i, fz = gz - j, k = j * (G + 1) + i;
     return (hg[k] * (1 - fx) + hg[k + 1] * fx) * (1 - fz) + (hg[k + G + 1] * (1 - fx) + hg[k + G + 2] * fx) * fz; };
   const c = document.createElement('canvas'); c.width = c.height = S; const ctx = c.getContext('2d'), img = ctx.createImageData(S, S), d = img.data;
-  const SS = 512, SK = S / SS, spl = new Uint8Array(SS * SS * 4), mac = new Uint8Array(SS * SS * 4); // 6c: splat weights (R grass G dirt B rock A sand) + macro (AO x variation)
+  const SS = 1024, SK = S / SS, spl = new Uint8Array(SS * SS * 4), mac = new Uint8Array(SS * SS * 4); // v60: 1024 splat weights (R grass G dirt B rock A sand) + macro (AO x variation)
   const cell = MAP / G;
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
     const x = -HALF + (i + 0.5) / S * MAP, z = -HALF + (j + 0.5) / S * MAP, gx = (i + 0.5) / S * G, gz = (j + 0.5) / S * G;
@@ -114,11 +114,14 @@ export function bakeAlbedo(S = 2048) {
     col = mix(col, rock, rockT);
     // snow caps on outer peaks
     col = mix(col, [0.88, 0.9, 0.93], Math.min(1, Math.max(0, (h - 13.5 + n2 * 2) * 0.6)) * Math.max(0, 1 - slope * 0.6));
-    // sand near water, wet sand at waterline, foam line
+    // v60: sand near water, wet dark sand/mud at waterline so shore blends naturally
     const sandT = Math.min(1, Math.max(0, (-0.4 - h + (n2 - 0.5) * 1.2) * 0.9));
-    col = mix(col, [0.74 + n3 * 0.05, 0.66 + n3 * 0.05, 0.47 + n3 * 0.04], sandT);
-    if (h < -1.9) col = mix(col, [0.45, 0.42, 0.33], Math.min(1, (-1.9 - h) * 2));
-    if (h < -2.2) col = mix(col, [0.22, 0.27, 0.25], Math.min(1, (-2.2 - h) * 0.6));
+    col = mix(col, [0.70 + n3 * 0.05, 0.62 + n3 * 0.05, 0.44 + n3 * 0.04], sandT);
+    if (h < -1.65) {
+      const wetT = Math.min(1, (-1.65 - h) / 0.65);
+      col = mix(col, [0.26 + n3 * 0.03, 0.21 + n3 * 0.02, 0.14 + n3 * 0.02], wetT * 0.88);
+    }
+    if (h < -2.2) col = mix(col, [0.13, 0.16, 0.14], Math.min(1, (-2.2 - h) * 0.65));
     // cheap baked AO from local concavity
     const lap = (H(gx + 2, gz) + H(gx - 2, gz) + H(gx, gz + 2) + H(gx, gz - 2)) / 4 - h;
     const ao = Math.max(0.58, Math.min(1.10, 1 - lap * 0.85));
@@ -126,7 +129,8 @@ export function bakeAlbedo(S = 2048) {
       const q = ((SS - 1 - j / SK) * SS + i / SK) * 4, wd = Math.min(1, dirtT + Math.min(0.85, oreT)), wr = rockT, ws = Math.max(sandT, h < -1.9 ? 1 : 0);
       let wg = Math.max(0, 1 - wd), w2 = wd * (1 - wr), w3 = wr, w4 = ws; wg *= (1 - wr) * (1 - ws); const wsum = wg + w2 * (1 - ws) + w3 * (1 - ws) + w4 || 1;
       spl[q] = wg / wsum * 255; spl[q + 1] = w2 * (1 - ws) / wsum * 255; spl[q + 2] = w3 * (1 - ws) / wsum * 255; spl[q + 3] = w4 / wsum * 255;
-      const m = ao * (0.88 + n1 * 0.24) * (h < -2.2 ? 0.7 : 1); mac[q] = mac[q + 1] = mac[q + 2] = Math.min(255, m * 127.5); mac[q + 3] = 255;
+      const wetMac = h < -1.65 ? 1 - Math.min(1, (-1.65 - h) / 0.65) * 0.36 : 1;
+      const m = ao * (0.88 + n1 * 0.24) * wetMac; mac[q] = mac[q + 1] = mac[q + 2] = Math.min(255, m * 127.5); mac[q + 3] = 255;
     }
     const k = (j * S + i) * 4;
     d[k] = Math.min(255, col[0] * ao * 255); d[k + 1] = Math.min(255, col[1] * ao * 255); d[k + 2] = Math.min(255, col[2] * ao * 255); d[k + 3] = 255;
@@ -147,7 +151,7 @@ function canPlant(x, z, minB = 40, minO = 15) {
 function slopeAt(x, z) { return Math.hypot(heightAt(x + 0.5, z) - heightAt(x - 0.5, z), heightAt(x, z + 0.5) - heightAt(x, z - 0.5)); }
 
 export class Terrain {
-  constructor(scene) {
+  constructor(scene, renderer = null) {
     const seg = 160;
     const geo = new THREE.PlaneGeometry(MAP, MAP, seg, seg);
     geo.rotateX(-Math.PI / 2);
@@ -370,34 +374,72 @@ export class Terrain {
     outer.rotation.x = -Math.PI / 2; outer.position.y = 6; outer.renderOrder = -1;
     const ring = new THREE.RingGeometry(MAP * 0.72, MAP * 3, 64, 1); ring.rotateX(-Math.PI / 2);
     outer.geometry = ring; outer.rotation.x = 0; scene.add(outer); this.outer = outer;
-    // v56: AAA 1024x1024 depth-graded lake water with vibrant turquoise shallows & organic shoreline foam
+    // v60: 1024x1024 depth-graded lake water + 0-to-1 shore mask (depth < 0.6m) + scrolling RGBA shore_foam_512.webp
     const wn = waterNormal();
-    const wMap = (() => {
-      const S = 1024, W = MAP * 1.44, HW = W * 0.5;
+    const { wMap, shoreMaskTex } = (() => {
+      const S = 1024, MS = 512, W = MAP * 1.44, HW = W * 0.5;
       const c = document.createElement('canvas'); c.width = c.height = S;
       const ctx = c.getContext('2d'), img = ctx.createImageData(S, S), d = img.data;
+      const md = new Uint8Array(MS * MS * 4);
       for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
         const wx = -HW + (i + 0.5) / S * W, wz = -HW + (j + 0.5) / S * W;
-        const h = heightAt(wx, wz), depth = Math.max(0, -2.2 - h);
+        const h = heightAt(wx, wz), rawDepth = -2.2 - h, depth = Math.max(0, rawDepth);
         const n1 = fbm(wx * 0.14 + 3.1, wz * 0.14 - 2.7, 3);
-        const n2 = fbm(wx * 0.48 - 1.4, wz * 0.48 + 4.2, 2);
-        const tShallow = Math.exp(-depth * 0.30);
-        let r = 0.03 + tShallow * 0.18 + n1 * 0.03;
-        let g = 0.19 + tShallow * 0.54 + n1 * 0.05;
-        let b = 0.34 + tShallow * 0.46 + n1 * 0.05;
-        // v59: Bold frothy shoreline foam band + lapping ripple ring readable from aerial camera
-        const foamEdge = Math.max(0, 1 - Math.abs(depth - 0.32) / (0.62 + n2 * 0.32));
-        const foam2 = Math.max(0, 1 - Math.abs(depth - 1.15) / 0.32) * (n2 > 0.38 ? 0.65 : 0);
-        const foam = Math.min(1, foamEdge * (0.88 + n2 * 0.35) + foam2);
-        r = r + (0.93 - r) * foam; g = g + (0.98 - g) * foam; b = b + (1.00 - b) * foam;
+        const tShallow = Math.exp(-depth * 0.32);
+        const r = 0.03 + tShallow * 0.17 + n1 * 0.03;
+        const g = 0.19 + tShallow * 0.50 + n1 * 0.05;
+        const b = 0.34 + tShallow * 0.44 + n1 * 0.05;
         const k = (j * S + i) * 4;
         d[k] = Math.min(255, r * 255); d[k + 1] = Math.min(255, g * 255); d[k + 2] = Math.min(255, b * 255); d[k + 3] = 255;
+        if ((i & 1) === 0 && (j & 1) === 0) {
+          const sMask = (rawDepth > -0.10 && rawDepth < 0.68)
+            ? Math.min(1, (rawDepth + 0.10) / 0.12) * Math.max(0, 1 - Math.max(0, rawDepth) / 0.66)
+            : 0;
+          const mk = ((MS - 1 - (j >> 1)) * MS + (i >> 1)) * 4;
+          const mv = Math.round(sMask * 255);
+          md[mk] = md[mk + 1] = md[mk + 2] = mv; md[mk + 3] = 255;
+        }
       }
       ctx.putImageData(img, 0, 0);
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-      return t;
+      const sm = new THREE.DataTexture(md, MS, MS, THREE.RGBAFormat);
+      sm.flipY = false; sm.magFilter = THREE.LinearFilter; sm.minFilter = THREE.LinearMipmapLinearFilter; sm.generateMipmaps = true; sm.needsUpdate = true;
+      return { wMap: t, shoreMaskTex: sm };
     })();
-    this.waterMat = new THREE.MeshStandardMaterial({ map: wMap, color: 0xffffff, roughness: 0.16, metalness: 0.12, transparent: true, opacity: 0.93, normalMap: wn, normalScale: new THREE.Vector2(0.36, 0.36), envMapIntensity: 1.25 });
+    const foamTex = new THREE.TextureLoader().load('assets/env/shore_foam_512.webp?v=60', t => { t.needsUpdate = true; });
+    foamTex.wrapS = foamTex.wrapT = THREE.RepeatWrapping; foamTex.colorSpace = THREE.SRGBColorSpace; foamTex.anisotropy = 8;
+    if (renderer && renderer.isWebGPURenderer && THREE.MeshStandardNodeMaterial) {
+      const { texture, uv, positionWorld, vec3, uniform, mix } = THREE;
+      const uFoamOff = uniform(new THREE.Vector2(0, 0));
+      const m = new THREE.MeshStandardNodeMaterial({
+        color: 0xffffff, roughness: 0.16, metalness: 0.12, transparent: true, opacity: 0.93,
+        normalMap: wn, normalScale: new THREE.Vector2(0.36, 0.36), envMapIntensity: 1.25
+      });
+      const baseWater = texture(wMap, uv()).rgb;
+      const sMask = texture(shoreMaskTex, uv()).r;
+      const fAlpha = texture(foamTex, positionWorld.xz.mul(0.15).add(uFoamOff)).a;
+      const foamAmt = fAlpha.mul(sMask).mul(0.95).clamp(0, 1);
+      m.colorNode = mix(baseWater, vec3(0.95, 0.98, 1.0), foamAmt);
+      this.waterMat = m; this._waterFoamOff = uFoamOff;
+    } else {
+      const uFoamOff = { value: new THREE.Vector2(0, 0) };
+      const m = new THREE.MeshStandardMaterial({
+        map: wMap, color: 0xffffff, roughness: 0.16, metalness: 0.12, transparent: true, opacity: 0.93,
+        normalMap: wn, normalScale: new THREE.Vector2(0.36, 0.36), envMapIntensity: 1.25
+      });
+      m.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, { uFoamTex: { value: foamTex }, uShoreMask: { value: shoreMaskTex }, uFoamOff });
+        sh.vertexShader = 'varying vec3 vWaterW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWaterW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = 'uniform sampler2D uFoamTex, uShoreMask; uniform vec2 uFoamOff; varying vec3 vWaterW;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+          #include <map_fragment>
+          float sMask = texture2D(uShoreMask, vMapUv).r;
+          float fAlpha = texture2D(uFoamTex, vWaterW.xz * 0.15 + uFoamOff).a;
+          float foamAmt = clamp(fAlpha * sMask * 0.95, 0.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.98, 1.0), foamAmt);`);
+      };
+      m.customProgramCacheKey = () => 'water_foam_v60';
+      this.waterMat = m; this._waterFoamOff = uFoamOff;
+    }
     const water = new THREE.Mesh(new THREE.PlaneGeometry(MAP * 1.44, MAP * 1.44), this.waterMat);
     water.rotation.x = -Math.PI / 2; water.position.y = -2.2; water.receiveShadow = true; scene.add(water); this.water = water;
     this.scatter(scene);
@@ -500,7 +542,8 @@ export class Terrain {
     for (const im of this.instanced) { let ch = false; for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m4); v.setFromMatrixPosition(m4); if (Math.hypot(v.x - x, v.z - z) < R) { im.setMatrixAt(i, zero); ch = true; } } if (ch) im.instanceMatrix.needsUpdate = true; }
   }
   update(dt, t, cam) {
-    const n = this.waterMat.normalMap; n.offset.x = t * 0.012; n.offset.y = t * 0.007;
+    const n = this.waterMat.normalMap; if (n) { n.offset.x = t * 0.012; n.offset.y = t * 0.007; }
+    if (this._waterFoamOff) this._waterFoamOff.value.set(t * 0.016, t * 0.010);
     if (this.grass && cam) {
       if (!this.mesh || !this.mesh.visible) { this.grass.visible = false; }
       else {

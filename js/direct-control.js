@@ -318,7 +318,7 @@ export class DirectControl {
         ['rifle', 'assets/weapons/fp_pulse_rifle.glb?v=54', [0.24, -0.165, -0.28]],
         ['demolition', 'assets/weapons/fp_sapper_carbine.glb?v=55', [0.24, -0.165, -0.28]],
         ['rocket', 'assets/weapons/fp_rocket_launcher.glb?v=55', [0.26, -0.18, -0.26]],
-        ['cockpit', 'assets/weapons/fp_space_cockpit.glb?v=59', [0, 0, 0]],
+        ['cockpit', 'assets/weapons/fp_space_cockpit.glb?v=60', [0, 0, 0]],
       ];
       for (const [key, path, off] of specs) {
         loader.loadAsync(path).then(gltf => {
@@ -558,6 +558,7 @@ export class DirectControl {
     const g = this.game;
     if (!g || !g.renderer || !g.scene || !g.camera) return;
     this._precompiled = true;
+    if (g.renderer.isWebGPURenderer) return; // v60: WebGPU/gpuwebgl compiles node materials lazily; compileAsync here threw isShadowNodeMaterial
     if (this.mode !== 'aerial') return; // already in DC
     const prev = {
       rig: this.fpRig ? this.fpRig.visible : false,

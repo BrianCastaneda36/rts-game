@@ -16,8 +16,8 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   lm_interstellar: { f: 'L3_interstellar_orbital_spire', size: 7.0 },
   lm_dominion: { f: 'L4_galactic_dominion_wonder_citadel', size: 8.4 },
   // v50/v51 hero ground units & core base structures (sculpted PBR GLBs with faction_armor/faction_glow + turret_group)
-  rifle: { url: 'assets/units/unit_rifleman.glb?v=59', size: 1.45, preserveTree: true },
-  rocket: { url: 'assets/units/unit_rocketeer.glb?v=56', size: 1.55, preserveTree: true },
+  rifle: { url: 'assets/units/unit_rifleman.glb?v=60', size: 1.45, preserveTree: true },
+  rocket: { url: 'assets/units/unit_rocketeer.glb?v=60', size: 1.55, preserveTree: true },
   harvester: { url: 'assets/units/unit_harvester.glb?v=55', size: 3.1, preserveTree: true },
   tank: { url: 'assets/units/unit_tank.glb?v=59', size: 3.5, preserveTree: true },
   cy: { url: 'assets/buildings/hq_command.glb?v=59', size: 8.8, preserveTree: true },
@@ -293,7 +293,7 @@ export function glbMesh(key, tint = null, amt = 0.55) {
         if (mn.includes('faction_armor')) {
           const nm = m.clone();
           // v52/v54: military anodized alloy blend (never flat plastic toy saturation)
-          nm.color.copy(tintCol).lerp(new THREE.Color(0x161e28), 0.64);
+          nm.color.copy(tintCol).lerp(new THREE.Color(0x161e28), 0.38);
           nm.metalness = Math.max(nm.metalness ?? 0.42, 0.54);
           nm.roughness = Math.min(Math.max(nm.roughness ?? 0.44, 0.36), 0.50);
           nm.envMapIntensity = 0.78;

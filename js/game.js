@@ -162,7 +162,7 @@ export class Game {
     this.tdefs = this.mods.map((m, i) => this.makeDefs(m, 0, i));
     const scene = this.scene = new THREE.Scene();
     // renderer: ACES tone mapping, sRGB output, soft shadows (works for WebGL and WebGPURenderer)
-    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.14;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = (renderer.isWebGPURenderer && renderer.backend && renderer.backend.isWebGLBackend) ? 1.24 : 1.14;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const fogCol = new THREE.Color(0xbcd3e6);
@@ -184,7 +184,7 @@ export class Game {
     // 6b lighting + v48 3-point bounce/rim: CC0 HDRI sky for IBL reflections + warm ground hemisphere lift + cool fill + crisp back-rim
     scene.environment = skyEnv(); if ('environmentIntensity' in scene) scene.environmentIntensity = 0.78;
     this.later(() => import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync('assets/env/sky_kloppenheim06_256.hdr')) // deferred: the painted sky covers the first seconds
-      .then(t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = t; this.envHDR = t; }).catch(e => console.warn('[env] HDRI unavailable, painted sky kept', e.message)));
+      .then(t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = t; this.envHDR = t; if (this.dc && this.dc.precompile) setTimeout(() => { try { this.dc.precompile(true); } catch (e) {} }, 0); }).catch(e => console.warn('[env] HDRI unavailable, painted sky kept', e.message)));
     this.hemi = new THREE.HemisphereLight(0xdceeff, 0x7a6e59, 0.98); scene.add(this.hemi);
     this.fill = new THREE.DirectionalLight(0x7eaaf5, 0.72); this.fill.position.set(-75, 45, -60); scene.add(this.fill);
     this.rim = new THREE.DirectionalLight(0xd8ecff, 0.82); this.rim.position.set(-50, 32, 75); scene.add(this.rim);
@@ -204,7 +204,7 @@ export class Game {
       .finally(() => { this.pipePending = false; this.setQuality(this.quality, true); });
     this.isSpaceMode = opts.arena === 'space' || /[?&]arena=space\b/.test(location.search);
     const _preTerrain = new Set(scene.children);
-    this.terrain = new Terrain(scene); this.anims = new AnimSystem(this);
+    this.terrain = new Terrain(scene, renderer); this.anims = new AnimSystem(this);
     if (this.isSpaceMode) { for (const ch of scene.children) if (!_preTerrain.has(ch)) ch.visible = false; }
     this.pgrid = new PlacementGrid(scene, heightAt); this.terrain.bakedMat = this.terrain.mesh.material; // 6c: splat terrain swaps in once its layers load
     if (!(opts.arena === 'space' || /[?&]arena=space\b/.test(location.search))) this.later(() => loadLayers().then(tx => { this.terrain.splatMat = makeSplatMaterial(renderer, this.terrain.bakedMat, tx); this.applyTerrainTier(); }).catch(e => console.warn('[terrain] splat layers unavailable, baked albedo kept', e.message))); // deferred: baked albedo first
