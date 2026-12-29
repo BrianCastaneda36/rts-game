@@ -108,6 +108,7 @@ export class FordArt {
     this.group.add(shallow); this.shallow = shallow;
     this._makeRipplePool();
     try { await this._loadStones(); } catch (e) { console.warn('[ford] stones unavailable', e && e.message); }
+    if (this.g.dc && this.g.dc.precompile) setTimeout(() => { try { this.g.dc.precompile(true); } catch (e) {} }, 0);
   }
   async _loadStones() {
     const loader = GLB._loader; if (!loader) return;

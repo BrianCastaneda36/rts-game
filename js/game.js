@@ -162,7 +162,7 @@ export class Game {
     this.tdefs = this.mods.map((m, i) => this.makeDefs(m, 0, i));
     const scene = this.scene = new THREE.Scene();
     // renderer: ACES tone mapping, sRGB output, soft shadows (works for WebGL and WebGPURenderer)
-    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = (renderer.isWebGPURenderer && renderer.backend && renderer.backend.isWebGLBackend) ? 1.24 : 1.14;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = (renderer.isWebGPURenderer && renderer.backend && renderer.backend.isWebGLBackend) ? 1.44 : 1.34;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const fogCol = new THREE.Color(0xbcd3e6);
@@ -182,13 +182,14 @@ export class Game {
       this._groundSkyTex = tex;
     }, undefined, () => {});
     // 6b lighting + v48 3-point bounce/rim: CC0 HDRI sky for IBL reflections + warm ground hemisphere lift + cool fill + crisp back-rim
-    scene.environment = skyEnv(); if ('environmentIntensity' in scene) scene.environmentIntensity = 0.78;
+    // v61 G1: high-contrast outdoor rig — one strong warm key sun, cut ambient/fill/rim/env for deep cast shadows
+    scene.environment = skyEnv(); if ('environmentIntensity' in scene) scene.environmentIntensity = 0.48;
     this.later(() => import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync('assets/env/sky_kloppenheim06_256.hdr')) // deferred: the painted sky covers the first seconds
       .then(t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = t; this.envHDR = t; if (this.dc && this.dc.precompile) setTimeout(() => { try { this.dc.precompile(true); } catch (e) {} }, 0); }).catch(e => console.warn('[env] HDRI unavailable, painted sky kept', e.message)));
-    this.hemi = new THREE.HemisphereLight(0xdceeff, 0x7a6e59, 0.98); scene.add(this.hemi);
-    this.fill = new THREE.DirectionalLight(0x7eaaf5, 0.72); this.fill.position.set(-75, 45, -60); scene.add(this.fill);
-    this.rim = new THREE.DirectionalLight(0xd8ecff, 0.82); this.rim.position.set(-50, 32, 75); scene.add(this.rim);
-    const sun = this.sun = new THREE.DirectionalLight(0xffecd0, 3.45); sun.position.set(82, 68, 52); this.sunOff = new THREE.Vector3(82, 68, 52);
+    this.hemi = new THREE.HemisphereLight(0xd4eaff, 0x524838, 0.46); scene.add(this.hemi);
+    this.fill = new THREE.DirectionalLight(0x6e9ef0, 0.24); this.fill.position.set(-75, 45, -60); scene.add(this.fill);
+    this.rim = new THREE.DirectionalLight(0xcfe6ff, 0.36); this.rim.position.set(-50, 32, 75); scene.add(this.rim);
+    const sun = this.sun = new THREE.DirectionalLight(0xffe8c4, 4.15); sun.position.set(82, 68, 52); this.sunOff = new THREE.Vector3(82, 68, 52);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.00035; sun.shadow.normalBias = 0.028; sun.shadow.radius = 2.5;
     Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 320 }); sun.shadow.camera.updateProjectionMatrix();
     scene.add(sun); scene.add(sun.target);
@@ -205,6 +206,15 @@ export class Game {
     this.isSpaceMode = opts.arena === 'space' || /[?&]arena=space\b/.test(location.search);
     const _preTerrain = new Set(scene.children);
     this.terrain = new Terrain(scene, renderer); this.anims = new AnimSystem(this);
+    // v61 G3: single InstancedMesh soft contact shadow quads under every ground unit & building
+    const csTex = new THREE.TextureLoader().load('assets/fx/contact_shadow_256.png?v=61', t => { t.needsUpdate = true; });
+    const csGeo = new THREE.PlaneGeometry(1, 1); csGeo.rotateX(-Math.PI / 2);
+    const csMat = new THREE.MeshBasicMaterial({ map: csTex, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    this.contactShadows = new THREE.InstancedMesh(csGeo, csMat, 512);
+    this.contactShadows.count = 0; this.contactShadows.frustumCulled = false; this.contactShadows.renderOrder = 1;
+    this.contactShadows.raycast = () => {};
+    if (!this.isSpaceMode) scene.add(this.contactShadows);
+    this._csDummy = new THREE.Object3D();
     if (this.isSpaceMode) { for (const ch of scene.children) if (!_preTerrain.has(ch)) ch.visible = false; }
     this.pgrid = new PlacementGrid(scene, heightAt); this.terrain.bakedMat = this.terrain.mesh.material; // 6c: splat terrain swaps in once its layers load
     if (!(opts.arena === 'space' || /[?&]arena=space\b/.test(location.search))) this.later(() => loadLayers().then(tx => { this.terrain.splatMat = makeSplatMaterial(renderer, this.terrain.bakedMat, tx); this.applyTerrainTier(); }).catch(e => console.warn('[terrain] splat layers unavailable, baked albedo kept', e.message))); // deferred: baked albedo first
@@ -284,6 +294,7 @@ export class Game {
       const u = unit[k] = { ...d };
       u.dmg *= m.dmg * A.dmg; u.rof *= m.rof; u.hp = Math.round(u.hp * A.hp); u.range = +(u.range * A.range).toFixed(1);
       if (k === 'tank') { u.hp = Math.round(u.hp * tHp); u.dmg *= tDmg; u.speed *= tSpd; u.name = ['Tank', 'Tank Mk II', 'Tank Mk III'][tier]; u.tier = tier; }
+      if (k === 'rocket' && age < 1) u.cost = Math.round(u.cost * 1.25); // v61 P1: Barracks can train Rocketeers at Age 0 for 1.25x cost
       if (u.armor === 'inf') { u.hp = Math.round(u.hp * m.infHp * (R.infHp || 1)); u.dmg *= m.infDmg; }
       u.hp = Math.round(u.hp * R.hp); u.dmg *= R.dmg; if (!(k === 'harvester' && R.speed > 1.1)) u.speed *= R.speed; /* Blue Avian swiftness skips harvesters */ u.range = +(u.range * R.range).toFixed(1); u.sight = R.sight || 0; u.time /= R.prod || 1;
     }
@@ -298,7 +309,7 @@ export class Game {
       const dx = -Math.sign(b.x), dz = -Math.sign(b.z);
       for (let i = 0; i < 3; i++) this.createUnit(t, 'rifle', b.x + dx * 9 + i * 1.5, b.z + dz * 7);
       for (let i = 0; i < 2; i++) this.createUnit(t, 'tank', b.x + dx * 12 + i * 3, b.z + dz * 11);
-      if (this.isHuman(t) && !this.isSpaceMode) this.createUnit(t, 'demolition', b.x + dx * 10.5, b.z + dz * 9.5);
+      if (this.isHuman(t) && !this.isSpaceMode) { this.createUnit(t, 'demolition', b.x + dx * 10.5, b.z + dz * 9.5); this.createUnit(t, 'harvester', b.x + dx * 7.5, b.z + dz * 11.5); }
     });
   }
   bdef(team, type) { const d = BUILD[type], n = d.defense && this.raceOf(team).defNames; return n && n[type] ? { ...d, name: n[type] } : d; }
@@ -482,9 +493,9 @@ export class Game {
     return nb;
   }
   enqueue(team, type) {
-    const def = UNIT[type], tm = this.teams[team];
-    if (tm.credits < def.cost || this.unitWhy(team, type) || tm.queues[def.from].length >= 8) return false;
-    tm.credits -= def.cost; tm.queues[def.from].push({ type, t: 0 });
+    const def = UNIT[type], tm = this.teams[team], cost = (this.tdefs[team] && this.tdefs[team].unit[type] ? this.tdefs[team].unit[type].cost : def.cost);
+    if (tm.credits < cost || this.unitWhy(team, type) || tm.queues[def.from].length >= 8) return false;
+    tm.credits -= cost; tm.queues[def.from].push({ type, t: 0, cost });
     if (team === this.me) window.dispatchEvent(new CustomEvent('sf:build-queued', { detail: { type, kind: 'unit' } }));
     return true;
   }
@@ -492,7 +503,7 @@ export class Game {
   queueUnit(type) { const why = this.queueWhy(this.me, type); if (why) { sfNotify(why, { variant: 'error' }); return false; } return this.command({ c: 'queue', type }); } // player's unit buttons: failed queue -> one short message
   cancel(team, type) {
     const q = this.teams[team].queues[UNIT[type].from];
-    for (let i = q.length - 1; i >= 0; i--) if (q[i].type === type) { q.splice(i, 1); this.teams[team].credits += UNIT[type].cost; return; }
+    for (let i = q.length - 1; i >= 0; i--) if (q[i].type === type) { const refund = q[i].cost ?? (this.tdefs[team]?.unit[type]?.cost ?? UNIT[type].cost); q.splice(i, 1); this.teams[team].credits += refund; return; }
   }
   spawnFrom(b, type) {
     let dx = -b.pos.x, dz = -b.pos.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
@@ -613,8 +624,12 @@ export class Game {
         if (u.cd <= 0) { u.atkCued = false; this.fire(u, u.target); u.cd = d.rof * (0.85 + Math.random() * 0.3) * (u.type === 'berserker' && u.hp < u.maxHp / 2 ? 0.66 : 1) * (u.suppressedT > 0 ? 1.22 : 1); }
       }
     } else if (u.moveTo) {
-      if (this.arrived(u, 0.8)) { u.moveTo = null; u.attackMove = false; u.nav = null; }
-      else this.moveToward(u, u.moveTo, dt);
+      if (this.arrived(u, 0.8)) {
+        if (u.waypoints && u.waypoints.length) {
+          const wp = u.waypoints.shift();
+          u.moveTo = new THREE.Vector3(wp.x, 0, wp.z); u.attackMove = !!wp.am; u.moveSet = this.time; u.nav = null;
+        } else { u.moveTo = null; u.attackMove = false; u.nav = null; }
+      } else this.moveToward(u, u.moveTo, dt);
     }
   }
   updateHarvester(u, dt) {
@@ -676,7 +691,7 @@ export class Game {
         const k = nav.nearestFree(nav.idx(a.pos.x, a.pos.z), a.team, 6);
         if (k >= 0) { a.pos.x += (nav.wx(k % NAV_N) - a.pos.x) * 0.25; a.pos.z += (nav.wx(Math.floor(k / NAV_N)) - a.pos.z) * 0.25; }
       }
-      a.pos.y = heightAt(a.pos.x, a.pos.z) + (a.def.fly || 0);
+      if (!a.dcControlled) a.pos.y = heightAt(a.pos.x, a.pos.z) + (a.def.fly || 0);
     }
   }
   fire(u, t) {
@@ -705,13 +720,14 @@ export class Game {
     if (!t.isBuilding && t.mesh) {
       const fx = Math.sin(t.mesh.rotation.y), fz = Math.cos(t.mesh.rotation.y);
       const dx = t.pos.x - u.pos.x, dz = t.pos.z - u.pos.z, dl = Math.hypot(dx, dz) || 1;
-      if ((dx * fx + dz * fz) / dl > 0.45) flank = 1.25;
+      // v61 P2: hits within +/-60 deg (cos 60 = 0.5) of a tank/heavy vehicle rear deal 2x damage
+      if ((dx * fx + dz * fz) / dl >= 0.5) flank = (t.type === 'tank' || (t.def && t.def.armor === 'veh')) ? 2.0 : 1.25;
     }
     const vetMult = u.vetLevel >= 2 ? 1.25 : (u.vetLevel === 1 ? 1.12 : 1.0);
     const inCov = (flank === 1.0 && u.def.weapon === 'bullet' && this.inCover(t));
     const coverMult = inCov ? 0.78 : 1.0;
     const totalDmg = u.def.dmg * (ambush ? 2 : 1) * (t.def.fly ? (u.def.air || 0) : 1) * highGround * flank * vetMult * coverMult;
-    this.projectiles.push({ mesh: m, target: t, attacker: u, team: u.team, dmg: totalDmg, flank: flank > 1.0, highGround: highGround > 1.0, weapon: u.def.weapon, P, aim: t.pos.clone() });
+    this.projectiles.push({ mesh: m, target: t, attacker: u, team: u.team, dmg: totalDmg, flank: flank > 1.0, flankMult: flank, highGround: highGround > 1.0, weapon: u.def.weapon, P, aim: t.pos.clone() });
     const dir = new THREE.Vector3(t.pos.x - u.pos.x, 0, t.pos.z - u.pos.z).normalize();
     this.fx.muzzle(m.position, dir, u.def.weapon !== 'bullet');
     if (u.team === this.me || t.team === this.me) audio.combat();
@@ -755,10 +771,11 @@ export class Game {
         if (p.weapon !== 'bullet') this.fx.explosion(p.aim, p.P.boom * (p.weapon === 'shell' ? 0.85 : 0.7), { debris: arm === 'veh' || arm === 'bld' ? 4 : 2 });
         if (!p.target.dead) {
           const arm = p.target.isBuilding ? 'bld' : p.target.def.armor;
-          this.damage(p.target, p.dmg * MULT[p.weapon][arm] * (0.82 + Math.random() * 0.36), p.attacker, p.team);
+          const armMult = (p.weapon === 'bullet' && arm === 'veh') ? Math.max(0.15, MULT[p.weapon][arm]) : MULT[p.weapon][arm];
+          this.damage(p.target, p.dmg * armMult * (0.82 + Math.random() * 0.36), p.attacker, p.team);
           if (p.flank) {
             this.fx.impact(p.aim, 'bullet', 'veh');
-            if (p.team === this.me) window.dispatchEvent(new CustomEvent('sf:combat-callout', { detail: { label: 'REAR FLANK +25%', tone: 'crit' } }));
+            if (p.team === this.me) window.dispatchEvent(new CustomEvent('sf:combat-callout', { detail: { label: p.flankMult >= 2 ? 'REAR FLANK 2×' : 'REAR FLANK +25%', tone: 'crit' } }));
           } else if (p.highGround && p.team === this.me) {
             window.dispatchEvent(new CustomEvent('sf:combat-callout', { detail: { label: 'HIGH GROUND +20%', tone: 'high' } }));
           }
@@ -887,6 +904,12 @@ export class Game {
   teamName(t) { return (this.slots[t] && this.slots[t].name) || 'Team ' + t; }
   checkWin() {
     for (let t = 0; t < this.teams.length; t++) {
+      if (this.isSpaceMode && this.teams[t].alive && !this.getCY(t)) {
+        this.teams[t].alive = false;
+        console.info(`[elim] space: team ${t} Orbital Command Station destroyed at ${this.time.toFixed(1)}s`);
+        if (this.net) this.netEvents.push(['x', t]);
+        continue;
+      }
       if (this.teams[t].alive && !this.getCY(t) && !this.entities.some(e => !e.dead && e.team === t && (!e.isBuilding && (e.type !== 'harvester' || this.has(t, 'refinery')) || e.type === 'barracks' || e.type === 'factory'))) { /* harvesters with no refinery left can never earn or act: they don't keep a team alive */ this.teams[t].alive = false; console.info(`[elim] team ${t} eliminated at ${this.time.toFixed(1)}s: no Construction Yard, no units, no Barracks/War Factory (buildings left: ${this.buildings(t).map(b => b.type).join(',') || 'none'})`); if (this.net) this.netEvents.push(['x', t]); }
     }
     const alive = this.teams.map((tm, i) => tm.alive ? i : -1).filter(i => i >= 0);
@@ -1052,8 +1075,29 @@ export class Game {
     }
     const m = this.rallyMk; m.visible = true; m.position.set(rb.rally.x, heightAt(rb.rally.x, rb.rally.z), rb.rally.z); m.userData.ring.scale.setScalar(1 + 0.15 * Math.sin(vt * 4));
   }
+  updateContactShadows() {
+    const cs = this.contactShadows; if (!cs) return;
+    if (this.isSpaceMode) { cs.visible = false; return; }
+    cs.visible = true;
+    const d = this._csDummy; let idx = 0;
+    for (const e of this.entities) {
+      if (e.dead || idx >= 512) continue;
+      if (e.mesh && !e.mesh.visible && !e.dcControlled) continue;
+      const gy = heightAt(e.pos.x, e.pos.z);
+      const alt = Math.max(0, e.pos.y - gy);
+      const altFade = Math.max(0.25, 1 - alt * 0.14);
+      const diam = (e.r || 1) * 2.0 * 1.3 * altFade;
+      d.position.set(e.pos.x, gy + 0.04, e.pos.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(diam, 1, diam);
+      d.updateMatrix();
+      cs.setMatrixAt(idx++, d.matrix);
+    }
+    cs.count = idx;
+    cs.instanceMatrix.needsUpdate = true;
+  }
   updateVisuals(dt) {
-    const vt = (this.vt = (this.vt || 0) + dt), fx = this.fx; this.updateRally(vt);
+    const vt = (this.vt = (this.vt || 0) + dt), fx = this.fx; this.updateRally(vt); this.updateContactShadows();
     for (const e of this.entities) {
       if (e.dead) continue;
       const ud = e.mesh.userData, lp = ud.lp || (ud.lp = e.pos.clone());
@@ -1450,14 +1494,19 @@ export class Game {
         const n = movers.length, cols = Math.ceil(Math.sqrt(n));
         movers.forEach((u, i) => {
           const ox = (i % cols - (cols - 1) / 2) * 2.4, oz = (Math.floor(i / cols) - (cols - 1) / 2) * 2.4;
-          u.moveTo = new THREE.Vector3(g.x + ox, 0, g.z + oz); u.moveSet = this.time; u.target = null; u.attackMove = !!c.am; u.chase = false; u.hold = false;
+          if (c.q && u.moveTo) {
+            (u.waypoints = u.waypoints || []).push({ x: g.x + ox, z: g.z + oz, am: !!c.am });
+          } else {
+            u.waypoints = [];
+            u.moveTo = new THREE.Vector3(g.x + ox, 0, g.z + oz); u.moveSet = this.time; u.target = null; u.attackMove = !!c.am; u.chase = false; u.hold = false;
+          }
           u.orderTime = this.time; u.mood = c.am ? 'ordered: attack-move' : 'ordered: move';
         });
         return true;
       }
       case 'stop': case 'hold': { // S = stop, H = hold position
         const ids = new Set(c.ids), sel = this.entities.filter(e => ids.has(e.id) && !e.dead && !e.isBuilding && e.team === team && e.type !== 'harvester'); if (!sel.length) return false;
-        for (const u of sel) { u.moveTo = null; u.nav = null; u.target = null; u.chase = false; u.attackMove = false; u.hold = c.c === 'hold'; u.orderTime = this.time; u.mood = c.c === 'hold' ? 'holding position' : 'stopped'; }
+        for (const u of sel) { u.waypoints = []; u.moveTo = null; u.nav = null; u.target = null; u.chase = false; u.attackMove = false; u.hold = c.c === 'hold'; u.orderTime = this.time; u.mood = c.c === 'hold' ? 'holding position' : 'stopped'; }
         return true;
       }
       case 'rally': { const b = this.entities.find(e => e.id === c.id && !e.dead && e.isBuilding && e.team === team && (e.type === 'barracks' || e.type === 'factory')); if (!b) return false; b.rally = { x: c.x, z: c.z }; return true; }
@@ -1484,7 +1533,7 @@ export class Game {
     return false;
   }
   myUnitsSel() { return [...this.selected].filter(e => !e.dead && !e.isBuilding && e.team === this.me); }
-  orderAt(sx, sy, groundOverride, am) {
+  orderAt(sx, sy, groundOverride, am, queue = false) {
     const sel = this.myUnitsSel();
     if (!sel.length) { // a Barracks / War Factory selected: right-click on the ground sets its rally point
       const bs = [...this.selected].filter(e => !e.dead && e.isBuilding && e.team === this.me && (e.type === 'barracks' || e.type === 'factory') && !e.constructing), gr = groundOverride || this.groundAt(sx, sy);
@@ -1495,17 +1544,17 @@ export class Game {
     const ent = groundOverride ? null : this.pick(sx, sy), g = groundOverride || this.groundAt(sx, sy);
     if (ent && ent.team !== this.me) { audio.play('attack'); this.command({ c: 'order', ids: sel.map(u => u.id), target: ent.id }); this.effect(ent.pos, 1.5, 0xff2222, 0.3); return true; }
     if (!g) return false;
-    audio.play(am ? 'attack' : 'move'); this.command({ c: 'order', ids: sel.map(u => u.id), x: +g.x.toFixed(2), z: +g.z.toFixed(2), am: am ? 1 : 0 });
-    this.effect(g, 1, am ? 0xff5533 : 0x33ff66, 0.3); return true;
+    audio.play(am ? 'attack' : 'move'); this.command({ c: 'order', ids: sel.map(u => u.id), x: +g.x.toFixed(2), z: +g.z.toFixed(2), am: am ? 1 : 0, q: queue ? 1 : 0 });
+    this.effect(g, 1, am ? 0xff5533 : (queue ? 0x38d9ff : 0x33ff66), 0.3); return true;
   }
   bindInput() {
     const c = this.renderer.domElement;
     c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('mousedown', e => {
       if (this.over) return;
-      if (this.amove) { this.setAmove(false); if (e.button === 0) { this.orderAt(e.clientX, e.clientY, null, true); return; } if (e.button === 2) return; }
+      if (this.amove) { this.setAmove(false); if (e.button === 0) { this.orderAt(e.clientX, e.clientY, null, true, e.shiftKey); return; } if (e.button === 2) return; }
       if (e.button === 0) { if (this.placing) { this.tryPlace(); if (this.lineStart) this.lineDrag = true; return; } this.drag = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, shift: e.shiftKey }; }
-      else if (e.button === 2) { if (this.placing) this.cancelPlacing(); else this.orderAt(e.clientX, e.clientY); }
+      else if (e.button === 2) { if (this.placing) this.cancelPlacing(); else this.orderAt(e.clientX, e.clientY, null, false, e.shiftKey); }
     });
     window.addEventListener('mousemove', e => { this.mouse.x = e.clientX; this.mouse.y = e.clientY; this.mouse.inside = true; if (this.drag) { this.drag.x1 = e.clientX; this.drag.y1 = e.clientY; } });
     document.documentElement.addEventListener('mouseleave', () => { this.mouse.inside = false; });
@@ -1532,6 +1581,7 @@ export class Game {
         if (e.code === 'F10') e.preventDefault();
         if (e.code === 'Escape' && !pz.isOpen && this.placing) { this.cancelPlacing(); return; }
         if (e.code === 'Escape' && !pz.isOpen && this.amove) { this.setAmove(false); return; }
+        if (e.code === 'Escape' && !pz.isOpen && this.selected.size > 0) { this.setSel([], false); return; }
         if (e.code === 'Escape' && pz.isOpen) { pz.toggle(); return; } if (e.code !== 'Escape' && pz.isOpen) { pz.close(); return; }
         pz.open(); return;
       }

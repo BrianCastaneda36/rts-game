@@ -39,7 +39,7 @@ function build() {
   video.addEventListener('error', () => { console.warn('Cutscene failed to load', video.src); stop('error'); });
   window.addEventListener('keydown', e => {
     if (root.classList.contains('hidden')) {
-      if (e.code === 'KeyC' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) openList();
+      if (e.code === 'KeyC' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '') && !(window.game && window.game.dc && (window.game.dc.active || window.game.dc._deathCamT > 0))) openList();
       return;
     }
     if (listEl.dataset.open === '1') { if (e.code === 'Escape') { e.preventDefault(); closeList(); } return; }

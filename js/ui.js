@@ -130,12 +130,14 @@ export class UI {
     };
     for (const t of [...LANDMARKS, 'wonder']) mk('ageBtns', t, BUILD[t], () => this.g.startPlacing(t));
     for (const t of this.bldTypes) mk('buildBtns', t, this.g.bdef(this.g.me, t), () => this.g.startPlacing(t));
-    for (const t of this.unitTypes) mk('unitBtns', t, { ...UNIT[t], name: this.g.tdefs[this.g.me].unit[t].name }, () => this.g.queueUnit(t), () => this.g.command({ c: 'cancel', type: t }));
+    for (const t of this.unitTypes) mk('unitBtns', t, { ...UNIT[t], name: this.g.tdefs[this.g.me].unit[t].name, cost: this.g.tdefs[this.g.me].unit[t].cost }, () => this.g.queueUnit(t), () => this.g.command({ c: 'cancel', type: t }));
+    if (this.g.isSpaceMode) { const sb = $('sidebar'); if (sb) sb.style.display = 'none'; }
   }
   onAge() { const a = AGES[this.g.teams[this.g.me].age || 0], K = HMK();
     if (K) { K.ageBanner(`${a.name.toUpperCase()} AGE`, this.kit, { sub: 'New units and structures unlocked' }); K.slideUpCommandCard($('sidebar'), { buttons: '.pbtn', cols: 6 }); }
     audio.play('age_slam'); setTimeout(() => audio.play('age_wipe'), 80 + 600 + 1800); // kit banner: track-in 80+600 ms, hold 1.8 s, then the wipe
-    this.alert(`${a.name} Age reached`, 'good'); const n = this.btns.tank && this.btns.tank.querySelector('.name'); if (n) n.textContent = this.g.tdefs[this.g.me].unit.tank.name; }
+    this.alert(`${a.name} Age reached`, 'good'); const n = this.btns.tank && this.btns.tank.querySelector('.name'); if (n) n.textContent = this.g.tdefs[this.g.me].unit.tank.name;
+    for (const t of this.unitTypes) { const c = this.btns[t] && this.btns[t].querySelector('.cost'); if (c && this.g.tdefs[this.g.me].unit[t]) c.textContent = '$' + this.g.tdefs[this.g.me].unit[t].cost; } }
   bindMinimap() {
     const toWorld = e => { const r = this.mm.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * MAP - MAP / 2, z: (e.clientY - r.top) / r.height * MAP - MAP / 2 }; };
     let down = false;

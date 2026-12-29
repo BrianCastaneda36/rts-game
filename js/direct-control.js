@@ -318,7 +318,7 @@ export class DirectControl {
         ['rifle', 'assets/weapons/fp_pulse_rifle.glb?v=54', [0.24, -0.165, -0.28]],
         ['demolition', 'assets/weapons/fp_sapper_carbine.glb?v=55', [0.24, -0.165, -0.28]],
         ['rocket', 'assets/weapons/fp_rocket_launcher.glb?v=55', [0.26, -0.18, -0.26]],
-        ['cockpit', 'assets/weapons/fp_space_cockpit.glb?v=60', [0, 0, 0]],
+        ['cockpit', 'assets/weapons/fp_space_cockpit.glb?v=61', [0, 0, 0]],
       ];
       for (const [key, path, off] of specs) {
         loader.loadAsync(path).then(gltf => {
@@ -507,9 +507,15 @@ export class DirectControl {
           }
         }
         if (e.code === 'KeyC' && !this.isSpace) { this.crouching = !this.crouching; this._emitAimState(); }
+        if (e.code === 'KeyQ' && !this.isSpace) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          this.cycleOwnedUnit();
+          return;
+        }
         if (e.code === 'Space' && !this.isSpace && this.grounded) {
           e.preventDefault();
-          this.vy = 7.4;
+          this.vy = 6.6;
           this.grounded = false;
         }
         if (e.code === 'Tab' && this.isSpace) {
@@ -548,6 +554,62 @@ export class DirectControl {
     return best;
   }
 
+  _findNearestSameClass(unitType, refPos) {
+    const g = this.game;
+    const pool = g.entities.filter(e => !e.dead && !e.isBuilding && e.team === g.me && e.type === unitType);
+    if (!pool.length) return null;
+    const ref = refPos || g.camTarget;
+    let best = pool[0], bd = Infinity;
+    for (const u of pool) {
+      const d = Math.hypot(u.pos.x - ref.x, u.pos.z - ref.z);
+      if (d < bd) { bd = d; best = u; }
+    }
+    return best;
+  }
+
+  _possessUnit(next) {
+    if (!next || next.dead) return;
+    if (this.unit && this.unit !== next) {
+      this.unit.dcControlled = false;
+      if (this.unit.mesh) this.unit.mesh.visible = true;
+    }
+    this.unit = next;
+    this.unit.dcControlled = true;
+    this.weapon = weaponProfileFor(next, this.isSpace);
+    this.ammo = this.weapon.magSize;
+    this.reserve = this.weapon.reserve;
+    this.reloading = false;
+    this.reloadT = 0;
+    this.vy = 0;
+    this.grounded = true;
+    this.game.setSel([next], false);
+    const isVehicle = !!(next.type === 'tank' || next.type === 'harvester' || next.type === 'queen' || next.type === 'orb' || (next.def && next.def.armor === 'veh'));
+    if (this.unit.mesh) this.unit.mesh.visible = this.mode !== 'fps';
+    if (this.fpWeaponGroup) this.fpWeaponGroup.visible = this.mode === 'fps' && !this.isSpace && !isVehicle;
+    if (this.fpTankGroup) this.fpTankGroup.visible = this.mode === 'fps' && !this.isSpace && isVehicle;
+    if (this.mode === 'fps' && !this.isSpace && !isVehicle && this._swapFpWeaponModel) this._swapFpWeaponModel(next.type);
+    this._emitWeaponState();
+    emit('sf:direct-control-changed', {
+      mode: this.mode,
+      active: this.active,
+      unit: next.def ? next.def.name : next.type,
+      role: this.weapon.role,
+      weapon: { name: this.weapon.name, mag: this.ammo, magSize: this.weapon.magSize, reserve: this.reserve },
+    });
+  }
+
+  cycleOwnedUnit() {
+    if (!this.active || this._deathCamT > 0) return;
+    const g = this.game;
+    const mine = g.entities.filter(e => !e.dead && !e.isBuilding && e.team === g.me);
+    const combat = mine.filter(u => u.type !== 'harvester');
+    const pool = combat.length ? combat : mine;
+    if (pool.length <= 1) return;
+    const idx = pool.indexOf(this.unit);
+    const next = pool[(idx + 1) % pool.length];
+    this._possessUnit(next);
+  }
+
   cycleMode() {
     const next = this.mode === 'aerial' ? 'tps' : (this.mode === 'tps' ? 'fps' : 'aerial');
     this.setMode(next);
@@ -583,6 +645,9 @@ export class DirectControl {
       if (g.skyDome) g.skyDome.visible = true;
       if (this.fpMuzzleFlash) this.fpMuzzleFlash.visible = true;
       if (this.fpTankFlash) this.fpTankFlash.visible = true;
+      const prevGrassY = g.terrain && g.terrain.grass ? g.terrain.grass.position.y : null;
+      const prevGrassVis = g.terrain && g.terrain.grass ? g.terrain.grass.visible : null;
+      if (g.terrain && g.terrain.grass) { g.terrain.grass.position.y = 0; g.terrain.grass.visible = true; }
       if (typeof g.renderer.compile === 'function') {
         g.renderer.compile(g.scene, g.camera);
         if (!g.renderer.isWebGPURenderer && THREE.WebGLRenderTarget) {
@@ -595,6 +660,7 @@ export class DirectControl {
         }
         if (this.fpMuzzleFlash) this.fpMuzzleFlash.visible = false;
         if (this.fpTankFlash) this.fpTankFlash.visible = false;
+        if (g.terrain && g.terrain.grass && prevGrassY !== null) { g.terrain.grass.position.y = prevGrassY; g.terrain.grass.visible = prevGrassVis; }
         restore();
       } else if (typeof g.renderer.compileAsync === 'function') {
         this._precompilePromise = Promise.resolve(g.renderer.compileAsync(g.scene, g.camera)).catch(() => {}).finally(restore);
@@ -825,52 +891,62 @@ export class DirectControl {
       // v52: frame-driven (sim-time) 3D cyan-white tracer beam + 3 expanding muzzle smoke puffs (never expires on slow frames)
       try {
         if (!this._fpVfx) this._fpVfx = [];
+        this.game.camera.updateMatrixWorld(true);
+        this.game.camera.matrixWorldInverse.copy(this.game.camera.matrixWorld).invert();
         const mPos = new THREE.Vector3(); this.fpMuzzleFlash.getWorldPosition(mPos);
-        const dir = new THREE.Vector3(); this.game.camera.getWorldDirection(dir).normalize();
-        // v58: single bold white-cyan plasma bolt with child additive halo (zero duplicate bolt, crisp at 1080p)
-        const len = 5.8;
-        const bGeo = new THREE.CylinderGeometry(0.052, 0.052, len, 8, 1, false);
-        const bMat = new THREE.MeshBasicMaterial({ color: 0xe6ffff, transparent: true, opacity: 1.0, depthWrite: false });
-        const beam = new THREE.Mesh(bGeo, bMat);
-        beam.position.copy(mPos).addScaledVector(dir, len * 0.5 + 0.75);
-        beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-        const hGeo = new THREE.CylinderGeometry(0.115, 0.115, len * 1.08, 8, 1, true);
-        const hMat = new THREE.MeshBasicMaterial({ color: 0x14e8ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-        const halo = new THREE.Mesh(hGeo, hMat);
-        beam.add(halo);
-        this.game.scene.add(beam);
-        this._fpVfx.push({ kind: 'beam', mesh: beam, geo: bGeo, mat: bMat, extraGeo: hGeo, extraMat: hMat, dir: dir.clone(), speed: 55, age: 0, life: 0.22, op0: 1.0 });
+        this._fpMuzzleW = mPos.clone(); // v60: bolt is spawned after the hit point is known (muzzle -> crosshair hit, diagonal streak)
         if (!this._fpSmokeTex) {
           const scv = document.createElement('canvas'); scv.width = 64; scv.height = 64;
           const sctx = scv.getContext('2d');
           for (const [cx, cy, r] of [[32, 32, 22], [24, 29, 15], [40, 34, 14], [31, 24, 13]]) {
             const sg = sctx.createRadialGradient(cx, cy, 2, cx, cy, r);
-            sg.addColorStop(0, 'rgba(66,74,84,0.92)');
-            sg.addColorStop(0.58, 'rgba(48,54,64,0.58)');
-            sg.addColorStop(1, 'rgba(34,40,48,0)');
+            sg.addColorStop(0, 'rgba(150,156,162,0.85)');
+            sg.addColorStop(0.58, 'rgba(112,118,126,0.55)');
+            sg.addColorStop(1, 'rgba(90,94,100,0)');
             sctx.fillStyle = sg; sctx.beginPath(); sctx.arc(cx, cy, r, 0, Math.PI * 2); sctx.fill();
           }
           this._fpSmokeTex = new THREE.CanvasTexture(scv);
         }
-        // 3 clearly separated charcoal-slate smoke puffs curling cleanly above & ahead of the muzzle flash
-        const rightV = new THREE.Vector3(1, 0, 0).applyQuaternion(this.game.camera.quaternion);
-        const puffOffsets = [[0.28, -0.24, 0.14, 0.26], [0.68, 0.02, 0.34, 0.32], [1.10, 0.26, 0.52, 0.38]];
+        // v60: three separate muzzle-smoke puffs, spawned 70 ms apart and drifting up and to the right.
+        const cam = this.game.camera;
+        const localMuzzle = mPos.clone().applyMatrix4(cam.matrixWorldInverse);
+        const px = 2 * Math.tan((cam.fov || 70) * Math.PI / 360); // vertical view size per metre of depth
+        const depth = 1.0;
+        const puffs = [[30, 28, 38], [112, 72, 58], [205, 122, 80]]; // x/y offsets and diameter, as fractions of 720 px
         for (let k = 0; k < 3; k++) {
-          const [fwd, lat, up, s0] = puffOffsets[k];
-          const op0 = 0.94 - k * 0.08;
-          const smMat = new THREE.SpriteMaterial({ map: this._fpSmokeTex, color: 0xb8c4d4, transparent: true, opacity: op0, depthWrite: false });
+          const [ox, oy, size] = puffs[k];
+          const op0 = 0.9 - k * 0.07;
+          const smMat = new THREE.SpriteMaterial({ map: this._fpSmokeTex, color: k === 0 ? 0xffffff : 0xe0e4e8, transparent: true, opacity: k === 0 ? op0 : 0, depthWrite: false });
           const sm = new THREE.Sprite(smMat);
-          sm.position.copy(mPos).addScaledVector(dir, fwd).addScaledVector(rightV, lat);
-          sm.position.y += up;
-          sm.scale.set(s0, s0, 1);
-          this.game.scene.add(sm);
-          this._fpVfx.push({ kind: 'smoke', mesh: sm, mat: smMat, age: 0, life: 0.52, s0, op0, vy: 0.20 + k * 0.06 });
+          const u = px / 720;
+          const local = new THREE.Vector3(localMuzzle.x / Math.max(0.2, -localMuzzle.z) * depth + ox * u * depth,
+                                         localMuzzle.y / Math.max(0.2, -localMuzzle.z) * depth + oy * u * depth, -depth);
+          const s0 = size * u * depth;
+          sm.position.copy(local).applyMatrix4(cam.matrixWorld);
+          sm.scale.set(s0, s0, 1); sm.renderOrder = 10;
+          sm.visible = k === 0;
+          cam.attach(sm); // first-person smoke stays with the viewmodel while the camera kicks
+          sm.position.copy(local);
+          this._fpVfx.push({ kind: 'smoke', mesh: sm, mat: smMat, age: 0, life: 0.85, s0, op0, delay: k * 0.07, vy: (42 + k * 12) * u, drift: new THREE.Vector3((35 + k * 18) * u, 0, 0), localSmoke: true });
         }
       } catch (e) {}
     }
     if (this.fpTankFlash && this.fpTankGroup && this.fpTankGroup.visible) { this.fpTankFlash.visible = true; this.fpTankFlash.rotation.z = Math.random() * 6.28; }
     if (this.fpMuzzleLight) { this.fpMuzzleLight.color.setHex(w.color || 0x88f0ff); this.fpMuzzleLight.intensity = 3.6; }
-    if (this.recoil) { this.recoil.kickPitch = w.recoilPitch; this.recoil.fire(this.ads ? 0.55 : 1.0); }
+    const groundFp = !this.isSpace && this.mode === 'fps';
+    if (this.recoil && !groundFp) { this.recoil.kickPitch = w.recoilPitch; this.recoil.fire(this.ads ? 0.55 : 1.0); }
+    // v60 Loop 14: visible FPS camera kick — spring impulse sized so the critically damped peak is ~0.034 rad
+    // (rifle, hip), small random yaw, ~180 ms return; plus viewmodel kickback. No new materials or lights.
+    if (!this.isSpace && this.mode === 'fps') {
+      const heavy = w.role === 'rifle' ? 1.0 : 1.5;
+      const adsK = this.ads ? 0.72 : 1.0;
+      const peak = Math.min(0.04, 0.034 * (heavy > 1 ? 1.15 : 1) * (this.ads ? 0.9 : 1));
+      // Bound automatic-fire accumulation so the visible kick stays within the intended range.
+      this._rkP = Math.min(this._rkP || 0, 0.012);
+      this._rkPV = peak * 23 * Math.E * (1 - this._rkP / 0.04);
+      this._rkYV = (Math.random() - 0.5) * 0.7 * adsK;
+      this._vmKV = 2.4 * heavy;
+    }
     if (this.shake) this.shake.add(this.isSpace ? 0.14 : 0.18);
 
     // Compute world ray from center of camera crosshair
@@ -913,6 +989,12 @@ export class DirectControl {
     }
 
     const end = origin.clone().addScaledVector(dir, hitDist);
+    // v60 Loop 14: Ground 1P bolt flies from the real muzzle (low-right of the eye) to the crosshair hit point,
+    // so it crosses the screen diagonally as a streak instead of projecting as a blob along the view axis.
+    if (!this.isSpace && this.mode === 'fps' && this._fpMuzzleW && this.fpWeaponGroup && this.fpWeaponGroup.visible) {
+      try { this._spawnFpBolt(this._fpMuzzleW, end, hitEnt); } catch (e) {}
+      this._fpMuzzleW = null;
+    }
     const tracerStart = start;
     if (this.isSpace) {
       // v56: alternating twin wing-cannon plasma bolts — short 5.2m crisp cyan bolts in Space 1P (no 134m wedges)
@@ -941,11 +1023,15 @@ export class DirectControl {
         this.game.scene.add(halo);
         this._fpVfx.push({ kind: 'beam', mesh: halo, geo: hGeo, mat: hMat, dir: boltDir.clone(), speed: 68, age: 0, life: 0.24, op0: 0.48 });
       } else {
+        // v61 (c): clamp Space 3P plasma bolt streak to <= 7.5m (like 1P's 5.2m bolt), never a 124m rod
         const wStart = this.unit.pos.clone()
           .addScaledVector(rightV, this._wingSide * 1.15)
           .addScaledVector(upV, -0.10)
           .addScaledVector(dir, 1.2);
-        this._spawnTracer(wStart, end, w.color || 0x26e8ff, 0.11);
+        const boltDir = end.clone().sub(wStart).normalize();
+        const segLen = Math.min(wStart.distanceTo(end), 7.5);
+        const wEnd = wStart.clone().addScaledVector(boltDir, segLen);
+        this._spawnTracer(wStart, wEnd, w.color || 0x26e8ff, 0.11);
         if (this.game.fx) this.game.fx.muzzle(wStart, dir, false);
       }
     } else if (this.mode !== 'fps') {
@@ -973,13 +1059,19 @@ export class DirectControl {
         else if (hitEnt.mesh) {
           const fx = Math.sin(hitEnt.mesh.rotation.y), fz = Math.cos(hitEnt.mesh.rotation.y);
           const dx = hitEnt.pos.x - this.unit.pos.x, dz = hitEnt.pos.z - this.unit.pos.z, dl = Math.hypot(dx, dz) || 1;
-          if ((dx * fx + dz * fz) / dl > 0.45) { isCrit = true; critTag = 'REAR FLANK +25%'; }
+          if ((dx * fx + dz * fz) / dl >= 0.5) {
+            isCrit = true;
+            critTag = (hitEnt.type === 'tank' || (hitEnt.def && hitEnt.def.armor === 'veh')) ? 'REAR FLANK 2×' : 'REAR FLANK +25%';
+          }
         }
       }
       if (!critTag && !this.isSpace && (this.unit.pos.y - hitEnt.pos.y) > 1.2) critTag = 'HIGH GROUND +20%';
       if (critTag) emit('sf:combat-callout', { label: critTag, tone: isCrit ? 'crit' : 'tactical' });
       if (!isCrit) isCrit = Math.random() < (this.ads ? 0.28 : 0.14);
-      const dmg = w.dmg * (isCrit ? 1.6 : 1.0);
+      const isVehTarget = !hitEnt.isBuilding && hitEnt.def && hitEnt.def.armor === 'veh';
+      const armorScale = (!this.isSpace && w.role === 'rifle' && isVehTarget) ? 0.15 : 1.0;
+      const rearMult = (critTag === 'REAR FLANK 2×') ? 2.0 : (isCrit ? 1.6 : 1.0);
+      const dmg = w.dmg * armorScale * rearMult;
       this.game.damage(hitEnt, dmg, this.unit, this.unit.team);
       if (this.game.fx) {
         this.game.fx.impact(end, w.role === 'rifle' ? 'bullet' : 'cannon', hitEnt.isBuilding ? 'bld' : (hitEnt.def.armor || 'light'));
@@ -1026,6 +1118,89 @@ export class DirectControl {
     try { audio.play('rocket', this.unit.pos); } catch (e) {}
     emit('sf:weapon-fire', { weapon: 'LOCK-ON MISSILE', missile: true });
     return true;
+  }
+
+  // v60: build the ribbon in projected screen space so its width stays consistent at every depth.
+  _ribbonGeo(a, b, wA, wB, cam, g = null) {
+    const la = a.clone().applyMatrix4(cam.matrixWorldInverse), lb = b.clone().applyMatrix4(cam.matrixWorldInverse);
+    const da = Math.max(0.2, -la.z), db = Math.max(0.2, -lb.z);
+    const ax = la.x / da, ay = la.y / da, bx = lb.x / db, by = lb.y / db;
+    let dx = bx - ax, dy = by - ay;
+    const l = Math.hypot(dx, dy);
+    if (l < 1e-6) { dx = 1; dy = 0; } else { dx /= l; dy /= l; }
+    const k = 2 * Math.tan((cam.fov || 70) * Math.PI / 360) / (innerHeight || 720);
+    const vert = (x, y, d, w) => new THREE.Vector3((x - dy * w * k) * d, (y + dx * w * k) * d, -d).applyMatrix4(cam.matrixWorld).toArray();
+    const arr = [].concat(vert(ax, ay, da, wA), vert(ax, ay, da, -wA), vert(bx, by, db, wB), vert(bx, by, db, -wB));
+    if (g) {
+      g.attributes.position.array.set(arr);
+      g.attributes.position.needsUpdate = true;
+      return g;
+    }
+    g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    g.setIndex([0, 1, 2, 2, 1, 3]);
+    return g;
+  }
+
+  _updateFpStreak(v) {
+    const cam = this.game.camera;
+    cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    const muzzle = this.fpMuzzleFlash ? this.fpMuzzleFlash.getWorldPosition(new THREE.Vector3()) : v.from;
+    const M = muzzle.clone().applyMatrix4(cam.matrixWorldInverse);
+    const T = v.target.clone().applyMatrix4(cam.matrixWorldInverse);
+    const visible = M.z < -0.1 && T.z < -0.1;
+    v.mesh.visible = visible; v.halo.me.visible = visible;
+    if (!visible) return;
+    const md = -M.z, td = -T.z;
+    const point = (f) => {
+      const d = 1 / ((1 - f) / md + f / td);
+      const x = (1 - f) * M.x / md + f * T.x / td;
+      const y = (1 - f) * M.y / md + f * T.y / td;
+      return new THREE.Vector3(x * d, y * d, -d).applyMatrix4(cam.matrixWorld);
+    };
+    // Progress in screen space: a linear world-space bolt reaches the crosshair almost immediately.
+    const t = Math.min(1, v.age / v.flight);
+    const head = Math.min(1, 0.35 + t / 0.65 * 0.65);
+    const tail = t <= 0.55 ? 0 : Math.min(0.88, (t - 0.55) / 0.45 * 0.88);
+    const A = point(tail), B = point(head);
+    this._ribbonGeo(A, B, tail > 0 ? 1.5 : 2.8, 4.2, cam, v.geo);
+    this._ribbonGeo(A, B, tail > 0 ? 5 : 8, 12, cam, v.halo.geo);
+    const fade = v.age <= v.flight ? 1 : Math.max(0, 1 - (v.age - v.flight) / (v.life - v.flight));
+    v.mat.opacity = fade; v.halo.mat.opacity = 0.55 * fade;
+  }
+
+  _spawnFpBolt(muzzle, hitPoint, hitEnt) {
+    if (!this._fpVfx) this._fpVfx = [];
+    const cam = this.game.camera;
+    const fwd = new THREE.Vector3(); cam.getWorldDirection(fwd).normalize();
+    const m = muzzle.clone();
+    let target = hitPoint.clone();
+    if (target.distanceTo(m) < 6) target = cam.getWorldPosition(new THREE.Vector3()).addScaledVector(fwd, 40);
+    const bdir = target.clone().sub(m).normalize();
+    const dist = m.distanceTo(target);
+    const flight = 0.28, life = 0.36;
+    cam.updateMatrixWorld(true); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+    const mk = (color, op, order) => {
+      const geo = this._ribbonGeo(m, m.clone().lerp(target, 0.02), 1, 1, cam);
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide });
+      const me = new THREE.Mesh(geo, mat); me.frustumCulled = false; me.renderOrder = order;
+      this.game.scene.add(me);
+      return { geo, mat, me };
+    };
+    const halo = mk(0x22d8ff, 0.55, 11);
+    const core = mk(0xf4ffff, 1.0, 12);
+    const v = { kind: 'streak', mesh: core.me, geo: core.geo, mat: core.mat, halo, from: m, target, dir: bdir, dist, speed: dist / flight, flight, age: 0, life, op0: 1.0 };
+    this._fpVfx.push(v);
+    this._updateFpStreak(v);
+    if (hitEnt || dist < 89) {
+      const sMat = new THREE.SpriteMaterial({ map: this.fpMuzzleFlash && this.fpMuzzleFlash.material ? this.fpMuzzleFlash.material.map : null, color: hitEnt ? 0xffd28a : 0xb8f6ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+      const sp = new THREE.Sprite(sMat);
+      sp.position.copy(target);
+      const size = Math.max(0.9, Math.min(3.5, dist * 0.035));
+      sp.scale.set(size, size, 1); sp.visible = false; sp.renderOrder = 12;
+      this.game.scene.add(sp);
+      this._fpVfx.push({ kind: 'smoke', mesh: sp, mat: sMat, age: 0, life: 0.22, s0: size, op0: 0.95, delay: flight, vy: 0, spark: true });
+    }
   }
 
   _spawnTracer(start, end, colorHex, thickness) {
@@ -1130,19 +1305,40 @@ export class DirectControl {
 
     if (!this.active) return;
 
-    // If possessed unit died, hop to nearest survivor or return cleanly to Aerial
+    // v61 P4: 2.5s death cam on possessed unit death, then take over nearest same-class unit or return to RTS
+    if (this._deathCamT > 0) {
+      this._deathCamT -= dt;
+      const cam = this.game.camera;
+      if (cam && this._deadPos) {
+        const p = 1 - Math.max(0, this._deathCamT) / 2.5;
+        const ang = this.yaw + p * 0.9;
+        const dist = 5.5 + p * 5.0;
+        cam.position.set(this._deadPos.x + Math.sin(ang) * dist, this._deadPos.y + 3.2 + p * 4.5, this._deadPos.z + Math.cos(ang) * dist);
+        cam.lookAt(this._deadPos.x, this._deadPos.y + 0.8, this._deadPos.z);
+      }
+      if (this._deathCamT <= 0) {
+        this._deathCamT = 0;
+        const next = this._findNearestSameClass(this._deadType, this._deadPos);
+        if (next) this._possessUnit(next);
+        else this._exitToAerial();
+      }
+      return;
+    }
     if (!this.unit || this.unit.dead) {
-      const next = this.pickUnit();
-      if (next) {
-        this.unit = next;
-        this.unit.dcControlled = true;
-        this.weapon = weaponProfileFor(next, this.isSpace);
-        this.ammo = this.weapon.magSize;
-        if (this.unit.mesh) this.unit.mesh.visible = this.mode !== 'fps';
-      } else {
-        this._exitToAerial();
+      if (this.unit && this.unit.dead) {
+        this._deathCamT = 2.5;
+        this._deadPos = this.unit.pos ? this.unit.pos.clone() : this.game.camTarget.clone();
+        this._deadType = this.unit.type;
+        this.firing = false;
+        this.ads = false;
+        this.reloading = false;
+        this.unit.dcControlled = false;
+        if (this.fpWeaponGroup) this.fpWeaponGroup.visible = false;
+        if (this.fpTankGroup) this.fpTankGroup.visible = false;
         return;
       }
+      this._exitToAerial();
+      return;
     }
 
     const k = this.game.keys;
@@ -1314,8 +1510,16 @@ export class DirectControl {
     const shRaw = this.shake ? this.shake.update(dt) : null;
     const sh = shRaw ? { x: shRaw.offset.x, y: shRaw.offset.y, z: shRaw.offset.z, roll: shRaw.rot.roll } : { x: 0, y: 0, z: 0, roll: 0 };
 
-    const effYaw = this.yaw + rec.yaw;
-    const effPitch = clamp(this.pitch + rec.pitch, -1.25, 1.25);
+    if (this._rkPV || this._rkP || this._rkYV || this._rkY) {
+      const w0 = 23, e = Math.exp(-w0 * dt); // peak at 1/w0 ~43 ms, ~5% left at 180 ms
+      let b = this._rkPV + w0 * (this._rkP || 0); this._rkP = ((this._rkP || 0) + b * dt) * e; this._rkPV = (this._rkPV - w0 * b * dt) * e;
+      b = this._rkYV + w0 * (this._rkY || 0); this._rkY = ((this._rkY || 0) + b * dt) * e; this._rkYV = (this._rkYV - w0 * b * dt) * e;
+      if (Math.abs(this._rkP) < 1e-5 && Math.abs(this._rkPV) < 1e-4) { this._rkP = 0; this._rkPV = 0; }
+      if (Math.abs(this._rkY) < 1e-5 && Math.abs(this._rkYV) < 1e-4) { this._rkY = 0; this._rkYV = 0; }
+    }
+    const effYaw = this.yaw + rec.yaw + (this._rkY || 0);
+    // Keep the existing aim recoil, but replace its visible Ground 1P camera motion with the new spring.
+    const effPitch = clamp(this.pitch + rec.pitch + (this._rkP || 0) - ((!this.isSpace && this.mode === 'fps') ? (this._recoilRecover || 0) : 0), -1.25, 1.25);
     const effRoll = (this.isSpace ? this.roll : 0) + sh.roll;
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(effPitch, effYaw, effRoll, 'YXZ'));
 
@@ -1390,10 +1594,24 @@ export class DirectControl {
       const targetX = this.ads ? 0.0 : 0.155;
       const targetY = this.reloading ? -0.36 : (this.ads ? -0.085 : -0.088);
       const targetZ = (this.ads ? -0.25 : -0.33) + this.kickZ;
+      const prevVk = this._vmApplied || 0;
+      this.fpWeaponGroup.position.z -= prevVk;
+      this.fpWeaponGroup.position.y -= prevVk * 0.3;
       this.fpWeaponGroup.position.x += (targetX + bobX - this.fpWeaponGroup.position.x) * Math.min(1, dt * 14);
       this.fpWeaponGroup.position.y += (targetY - bobY - this.fpWeaponGroup.position.y) * Math.min(1, dt * 14);
       this.fpWeaponGroup.position.z += (targetZ - this.fpWeaponGroup.position.z) * Math.min(1, dt * 18);
-      this.fpWeaponGroup.rotation.x = this.reloading ? -0.55 : (this.kickZ * 1.4);
+      if (this._vmKV || this._vmK) {
+        const w1 = 22, e1 = Math.exp(-w1 * dt);
+        const bb = (this._vmKV || 0) + w1 * (this._vmK || 0);
+        this._vmK = ((this._vmK || 0) + bb * dt) * e1; this._vmKV = ((this._vmKV || 0) - w1 * bb * dt) * e1;
+        if (Math.abs(this._vmK) < 1e-5 && Math.abs(this._vmKV) < 1e-4) { this._vmK = 0; this._vmKV = 0; }
+      }
+      const vk = Math.max(0, this._vmK || 0);
+      this._vmApplied = vk;
+      this.fpWeaponGroup.position.z += vk;
+      this.fpWeaponGroup.position.y += vk * 0.3;
+      this.fpWeaponGroup.rotation.x = this.reloading ? -0.55 : (this.kickZ * 1.4 + vk * 2.4);
+      this.fpWeaponGroup.rotation.z = vk * 0.8;
     }
 
     // v52: advance sim-time 1P tracer beams & muzzle smoke puffs
@@ -1401,8 +1619,11 @@ export class DirectControl {
       const sdt = Math.min(dt, 0.05);
       for (let i = this._fpVfx.length - 1; i >= 0; i--) {
         const v = this._fpVfx[i]; v.age += sdt;
-        const f = v.age / v.life;
+        if (v.delay && v.age < v.delay) continue;
+        if (v.delay && !v.mesh.visible) { v.mesh.visible = true; }
+        const f = v.delay ? (v.age - v.delay) / v.life : v.age / v.life;
         if (f >= 1) {
+          if (v.halo) { this.game.scene.remove(v.halo.me); v.halo.geo.dispose(); v.halo.mat.dispose(); }
           this.game.scene.remove(v.mesh);
           if (v.geo) v.geo.dispose();
           if (v.mat) v.mat.dispose();
@@ -1411,9 +1632,12 @@ export class DirectControl {
           this._fpVfx.splice(i, 1);
           continue;
         }
-        if (v.kind === 'smoke') {
+        if (v.kind === 'streak') {
+          this._updateFpStreak(v);
+        } else if (v.kind === 'smoke') {
           v.mesh.position.y += v.vy * sdt;
-          const sc = v.s0 + f * 0.16;
+          if (v.drift) v.mesh.position.addScaledVector(v.drift, sdt);
+          const sc = v.spark ? v.s0 * (1 + f * 1.2) : v.s0 * (1 + f * 0.9);
           v.mesh.scale.set(sc, sc, 1);
           v.mat.opacity = v.op0 * (1 - f);
         } else {

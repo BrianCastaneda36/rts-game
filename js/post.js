@@ -34,19 +34,32 @@ async function makeTSL(THREE, renderer, scene, camera, sun) {
   const scenePass = pass(scene, camera);
   scenePass.setMRT(mrt({ output, normal: transformedNormalView }));
   const base = scenePass.getTextureNode('output');
-  // GTAO (half res, blurred to hide the 4x4 noise)
-  let aoMul = null;
+  // v61 G2: GTAO denoised (DenoiseNode if available in r170, else gaussianBlur) and weighted to indirect/shadowed light
+  let aoRaw = null;
   if (!off('ao')) {
     const { ao } = await import('three/addons/tsl/display/GTAONode.js');
-    const { gaussianBlur } = await import('three/addons/tsl/display/GaussianBlurNode.js');
-    const aoN = ao(scenePass.getTextureNode('depth'), scenePass.getTextureNode('normal'), camera);
-    aoN.resolutionScale = 0.5; aoN.radius.value = 1.85; aoN.thickness.value = 2.6; aoN.distanceExponent.value = 1.35; aoN.scale.value = 1.48;
-    aoMul = mix(float(1), gaussianBlur(aoN.getTextureNode(), null, 2).r, 0.90);
+    const depthN = scenePass.getTextureNode('depth'), normN = scenePass.getTextureNode('normal');
+    const aoN = ao(depthN, normN, camera);
+    aoN.resolutionScale = 0.5; aoN.radius.value = 1.85; aoN.thickness.value = 2.6; aoN.distanceExponent.value = 1.35; aoN.scale.value = 1.35;
+    let denoised = null;
+    try {
+      const { denoise } = await import('three/addons/tsl/display/DenoiseNode.js');
+      if (typeof denoise === 'function') {
+        denoised = denoise(aoN.getTextureNode(), depthN, normN, camera).r;
+        info.aoDenoise = 'DenoiseNode';
+      }
+    } catch (e) {}
+    if (!denoised) {
+      const { gaussianBlur } = await import('three/addons/tsl/display/GaussianBlurNode.js');
+      denoised = gaussianBlur(aoN.getTextureNode(), null, 2).r;
+      info.aoDenoise = 'gaussianBlur';
+    }
+    aoRaw = denoised;
   }
   const { bloom } = await import('three/addons/tsl/display/BloomNode.js');
   const { fxaa } = await import('three/addons/tsl/display/FXAANode.js');
   const { smaa } = await import('three/addons/tsl/display/SMAANode.js');
-  const contrast = uniform(1.1), sat = uniform(1.12), vigAmt = uniform(0.26);
+  const contrast = uniform(1.12), sat = uniform(1.14), vigAmt = uniform(0.20);
   const grade = c => { // linear HDR: contrast around mid-grey, cool shadows / warm highlights, vibrance, vignette
     if (off('grade')) return c;
     const mid = float(0.18); let g = c.rgb.max(0.0).div(mid).pow(contrast).mul(mid);
@@ -57,8 +70,12 @@ async function makeTSL(THREE, renderer, scene, camera, sun) {
   const outputs = {};
   for (const tier of TIERS) {
     let col = base;
-    if (tier === 'High' && aoMul) col = col.mul(aoMul);
-    if (tier !== 'Low' && !off('bloom')) col = col.add(bloom(col, tier === 'High' ? 0.48 : 0.36, 0.42, 1.05));
+    if (tier === 'High' && aoRaw) {
+      // Indirect-light-weighted AO: strong in crevices/shadows, preserves direct sunlight
+      const indirectW = float(1.0).sub(smoothstep(0.18, 0.58, luminance(col)).mul(0.75));
+      col = col.mul(mix(float(1.0), aoRaw, indirectW.mul(0.62)));
+    }
+    if (tier !== 'Low' && !off('bloom')) col = col.add(bloom(col, tier === 'High' ? 0.36 : 0.22, 0.35, 1.35));
     col = grade(col);
     outputs[tier] = off('aa') ? null : (tier === 'High' ? smaa : fxaa)(renderOutput(col));
     if (!outputs[tier]) outputs[tier] = col;

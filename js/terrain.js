@@ -79,7 +79,7 @@ export function preloadTerrainBake() {
   if (/[?&]bake=1\b/.test(location.search)) return normals.then(() => null);
   const base = 'assets/terrain/', mask = f => new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).loadAsync(base + f).then(bm => {
     const x = new THREE.Texture(bm); x.flipY = false; x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.needsUpdate = true; return x; });
-  return Promise.all([new THREE.TextureLoader().loadAsync(base + 'baked_albedo_2048.webp?v=60'), mask('baked_splat_1024.png?v=60'), mask('baked_macro_1024.png?v=60'), normals]).then(([t, spl, mac]) => {
+  return Promise.all([new THREE.TextureLoader().loadAsync(base + 'baked_albedo_2048.webp?v=61'), mask('baked_splat_1024.png?v=61'), mask('baked_macro_1024.png?v=61'), normals]).then(([t, spl, mac]) => {
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter;
     t.userData.splat = spl; t.userData.macro = mac; return (PREBAKED = t);
   }).catch(e => { console.warn('[terrain] pre-baked albedo unavailable, baking in JS', e && e.message); return null; });
@@ -114,14 +114,14 @@ export function bakeAlbedo(S = 2048) {
     col = mix(col, rock, rockT);
     // snow caps on outer peaks
     col = mix(col, [0.88, 0.9, 0.93], Math.min(1, Math.max(0, (h - 13.5 + n2 * 2) * 0.6)) * Math.max(0, 1 - slope * 0.6));
-    // v60: sand near water, wet dark sand/mud at waterline so shore blends naturally
-    const sandT = Math.min(1, Math.max(0, (-0.4 - h + (n2 - 0.5) * 1.2) * 0.9));
-    col = mix(col, [0.70 + n3 * 0.05, 0.62 + n3 * 0.05, 0.44 + n3 * 0.04], sandT);
-    if (h < -1.65) {
-      const wetT = Math.min(1, (-1.65 - h) / 0.65);
-      col = mix(col, [0.26 + n3 * 0.03, 0.21 + n3 * 0.02, 0.14 + n3 * 0.02], wetT * 0.88);
+    // v61: warm sand near water, strong wet dark sand/mud band from h=-0.85 to waterline (-2.2), zero grey rim
+    const sandT = Math.min(1, Math.max(0, (-0.35 - h + (n2 - 0.5) * 1.0) * 0.9));
+    col = mix(col, [0.58 + n3 * 0.05, 0.49 + n3 * 0.04, 0.33 + n3 * 0.03], sandT);
+    if (h < -0.85) {
+      const wetT = Math.min(1, (-0.85 - h) / 1.35);
+      col = mix(col, [0.20 + n3 * 0.02, 0.16 + n3 * 0.02, 0.10 + n3 * 0.015], wetT * 0.92);
     }
-    if (h < -2.2) col = mix(col, [0.13, 0.16, 0.14], Math.min(1, (-2.2 - h) * 0.65));
+    if (h < -2.2) col = mix(col, [0.10, 0.14, 0.13], Math.min(1, (-2.2 - h) * 0.7));
     // cheap baked AO from local concavity
     const lap = (H(gx + 2, gz) + H(gx - 2, gz) + H(gx, gz + 2) + H(gx, gz - 2)) / 4 - h;
     const ao = Math.max(0.58, Math.min(1.10, 1 - lap * 0.85));
@@ -129,7 +129,7 @@ export function bakeAlbedo(S = 2048) {
       const q = ((SS - 1 - j / SK) * SS + i / SK) * 4, wd = Math.min(1, dirtT + Math.min(0.85, oreT)), wr = rockT, ws = Math.max(sandT, h < -1.9 ? 1 : 0);
       let wg = Math.max(0, 1 - wd), w2 = wd * (1 - wr), w3 = wr, w4 = ws; wg *= (1 - wr) * (1 - ws); const wsum = wg + w2 * (1 - ws) + w3 * (1 - ws) + w4 || 1;
       spl[q] = wg / wsum * 255; spl[q + 1] = w2 * (1 - ws) / wsum * 255; spl[q + 2] = w3 * (1 - ws) / wsum * 255; spl[q + 3] = w4 / wsum * 255;
-      const wetMac = h < -1.65 ? 1 - Math.min(1, (-1.65 - h) / 0.65) * 0.36 : 1;
+      const wetMac = h < -0.85 ? 1 - Math.min(1, (-0.85 - h) / 1.35) * 0.48 : 1;
       const m = ao * (0.88 + n1 * 0.24) * wetMac; mac[q] = mac[q + 1] = mac[q + 2] = Math.min(255, m * 127.5); mac[q + 3] = 255;
     }
     const k = (j * S + i) * 4;
@@ -392,8 +392,9 @@ export class Terrain {
         const k = (j * S + i) * 4;
         d[k] = Math.min(255, r * 255); d[k + 1] = Math.min(255, g * 255); d[k + 2] = Math.min(255, b * 255); d[k + 3] = 255;
         if ((i & 1) === 0 && (j & 1) === 0) {
-          const sMask = (rawDepth > -0.10 && rawDepth < 0.68)
-            ? Math.min(1, (rawDepth + 0.10) / 0.12) * Math.max(0, 1 - Math.max(0, rawDepth) / 0.66)
+          // v61 (b): stronger, aerial-readable shore mask (peaks at waterline, tapers cleanly out to ~1.3m depth)
+          const sMask = (rawDepth > -0.15 && rawDepth < 1.35)
+            ? Math.min(1, (rawDepth + 0.15) / 0.18) * Math.pow(Math.max(0, 1 - Math.max(0, rawDepth) / 1.32), 0.75)
             : 0;
           const mk = ((MS - 1 - (j >> 1)) * MS + (i >> 1)) * 4;
           const mv = Math.round(sMask * 255);
@@ -418,7 +419,7 @@ export class Terrain {
       const baseWater = texture(wMap, uv()).rgb;
       const sMask = texture(shoreMaskTex, uv()).r;
       const fAlpha = texture(foamTex, positionWorld.xz.mul(0.15).add(uFoamOff)).a;
-      const foamAmt = fAlpha.mul(sMask).mul(0.95).clamp(0, 1);
+      const foamAmt = fAlpha.max(0.0001).pow(0.62).mul(sMask).mul(1.48).clamp(0, 1);
       m.colorNode = mix(baseWater, vec3(0.95, 0.98, 1.0), foamAmt);
       this.waterMat = m; this._waterFoamOff = uFoamOff;
     } else {
@@ -434,7 +435,7 @@ export class Terrain {
           #include <map_fragment>
           float sMask = texture2D(uShoreMask, vMapUv).r;
           float fAlpha = texture2D(uFoamTex, vWaterW.xz * 0.15 + uFoamOff).a;
-          float foamAmt = clamp(fAlpha * sMask * 0.95, 0.0, 1.0);
+          float foamAmt = clamp(pow(max(fAlpha, 0.0001), 0.62) * sMask * 1.48, 0.0, 1.0);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.98, 1.0), foamAmt);`);
       };
       m.customProgramCacheKey = () => 'water_foam_v60';

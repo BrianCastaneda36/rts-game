@@ -543,6 +543,18 @@ export class SpaceArena {
     });
 
     sc.add(this.group);
+    // v61 P3: hide ground build panel in space and show objective line at top
+    const sb = document.getElementById('sidebar');
+    if (sb) sb.style.display = 'none';
+    let obj = document.getElementById('spaceObjective');
+    if (!obj) {
+      obj = document.createElement('div');
+      obj.id = 'spaceObjective';
+      obj.style.cssText = 'position:fixed;top:90px;left:50%;transform:translateX(-50%);z-index:120;padding:5px 16px;background:rgba(8,16,30,0.82);border:1px solid rgba(56,217,255,0.55);border-radius:6px;color:#dff6ff;font:600 13px/1.3 Rajdhani,sans-serif;letter-spacing:0.08em;text-transform:uppercase;pointer-events:none;box-shadow:0 2px 12px rgba(0,0,0,0.45)';
+      document.body.appendChild(obj);
+    }
+    obj.textContent = 'Destroy the enemy station';
+    obj.style.display = '';
   }
 
   // Convert spawned bases & starting units into Orbital Stations & Starfighter/Corvette squadrons
@@ -653,12 +665,33 @@ export class SpaceArena {
     if (this.planetClouds) this.planetClouds.rotation.y += dt * 0.026;
 
     // Gentle orbital bob + banking for AI/non-possessed ships
-    for (const e of this.game.entities) {
-      if (e.dead || !e.isSpaceShip || e.dcControlled) continue;
-      const targetAlt = (e.baseAlt || 8) + Math.sin(this._t * 1.4 + e.id) * 1.25;
-      e.pos.y += (targetAlt - e.pos.y) * Math.min(1, dt * 3);
-      e.mesh.rotation.z = Math.sin(this._t * 1.1 + e.id * 0.7) * 0.18;
-      e.mesh.rotation.x = 0;
+    const g = this.game;
+    const enemyShips = [];
+    const playerTargets = [];
+    for (const e of g.entities) {
+      if (e.dead) continue;
+      if (e.isSpaceShip && !e.dcControlled) {
+        const targetAlt = (e.baseAlt || 8) + Math.sin(this._t * 1.4 + e.id) * 1.25;
+        e.pos.y += (targetAlt - e.pos.y) * Math.min(1, dt * 3);
+        e.mesh.rotation.z = Math.sin(this._t * 1.1 + e.id * 0.7) * 0.18;
+        e.mesh.rotation.x = 0;
+      }
+      if (!e.isBuilding && e.team !== g.me) enemyShips.push(e);
+      if (e.team === g.me) playerTargets.push(e);
+    }
+    // v61 P3: when the enemy has 3 ships or fewer, they turn aggressive and hunt the player
+    if (enemyShips.length > 0 && enemyShips.length <= 3 && playerTargets.length > 0) {
+      for (const es of enemyShips) {
+        if (es.target && !es.target.dead) continue;
+        let best = playerTargets[0], bd = Infinity;
+        for (const pt of playerTargets) {
+          const d = Math.hypot(pt.pos.x - es.pos.x, pt.pos.z - es.pos.z);
+          if (d < bd) { bd = d; best = pt; }
+        }
+        es.target = best;
+        es.chase = true;
+        es.attackMove = true;
+      }
     }
   }
 }
