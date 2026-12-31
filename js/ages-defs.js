@@ -4,7 +4,7 @@
 export const AGES_RESOURCES = ['food', 'wood', 'stone', 'ore'];
 
 export const AGES_START = {
-  food: 200,
+  food: 300,
   wood: 200,
   stone: 100,
   ore: 0,
@@ -18,8 +18,8 @@ export const AGES_GATHER_SCALE = 2.35;
 // Gather rates (units/s per worker before age harvest multiplier) and node amounts
 export const AGES_NODES = {
   tree:  { resource: 'wood',  action: 'chop',   amount: 100,      rate: 0.40, dropoff: ['tc', 'lumber_camp'] },
-  berry: { resource: 'food',  action: 'farm',   amount: 125,      rate: 0.38, dropoff: ['tc', 'mill'] },
-  deer:  { resource: 'food',  action: 'farm',   amount: 100,      rate: 0.50, dropoff: ['tc', 'mill'] },
+  berry: { resource: 'food',  action: 'farm',   amount: 125,      rate: 0.38, perStart: 8, dropoff: ['tc', 'mill'] },
+  deer:  { resource: 'food',  action: 'farm',   amount: 100,      rate: 0.60, dropoff: ['tc', 'mill'] },
   farm:  { resource: 'food',  action: 'farm',   amount: Infinity, rate: 0.34, dropoff: ['tc', 'mill'] },
   stone: { resource: 'stone', action: 'quarry', amount: 350,      rate: 0.30, dropoff: ['tc', 'mining_camp'] },
   ore:   { resource: 'ore',   action: 'mine',   amount: 800,      rate: 0.28, dropoff: ['tc', 'mining_camp', 'refinery'] },
@@ -77,15 +77,15 @@ export const AGES_BUILD = {
 
   // Age-up Landmarks (AoE4 style)
   lm_bronze:      { name: 'Bronze Foundry',  cost: { food: 300, wood: 150 },             hp: 1200, r: 3.0, power: 0,   time: 30,  landmark: 1, reqEraBuildings: { era: 0, count: 2 }, model: 'lm_bronze' },
-  lm_iron:        { name: 'Iron Keep',       cost: { food: 900, stone: 350, ore: 250 },  hp: 1600, r: 3.2, power: 0,   time: 65,  landmark: 2, reqEraBuildings: { era: 1, count: 2 }, model: 'lm_iron' },
-  lm_industrial:  { name: 'Industrial Spire',cost: { food: 1250, stone: 500, ore: 750 }, hp: 2000, r: 3.4, power: 0,   time: 85,  landmark: 3, reqEraBuildings: { era: 2, count: 2 }, model: 'lm_industrial' },
-  lm_space:       { name: 'Starfall Gate',   cost: { food: 1300, stone: 650, ore: 1100 },hp: 2600, r: 4.0, power: 0,   time: 80,  landmark: 4, req: 'factory', model: 'lm_space' },
+  lm_iron:        { name: 'Iron Keep',       cost: { food: 900, stone: 350, ore: 250 },  hp: 1600, r: 3.2, power: 0,   time: 60,  landmark: 2, reqEraBuildings: { era: 1, count: 2 }, model: 'lm_iron' },
+  lm_industrial:  { name: 'Industrial Spire',cost: { food: 1250, stone: 500, ore: 750 }, hp: 2000, r: 3.4, power: 0,   time: 100,  landmark: 3, reqEraBuildings: { era: 2, count: 2 }, model: 'lm_industrial' },
+  lm_space:       { name: 'Starfall Gate',   cost: { food: 1430, stone: 715, ore: 1210 },hp: 2600, r: 4.0, power: 0,   time: 110,  landmark: 4, req: 'factory', model: 'lm_space' },
 };
 
 // Units in Ages mode (exact spec values)
 export const AGES_UNIT = {
   // Stone Age (0)
-  worker:       { name: 'Worker',       cost: { food: 50 },               hp: 25,   speed: 3.4, range: 1.5, dmg: 2,  rof: 1.2, weapon: 'bullet', armor: 'inf', r: 0.46, from: 'tc',             time: 18, pop: 1, melee: true, worker: true, cap: 10, age: 0, model: 'worker' },
+  worker:       { name: 'Worker',       cost: { food: 50 },               hp: 25,   speed: 3.4, range: 1.5, dmg: 2,  rof: 1.2, weapon: 'bullet', armor: 'inf', r: 0.46, from: 'tc',             time: 15, pop: 1, melee: true, worker: true, cap: 10, age: 0, model: 'worker' },
   scout:        { name: 'Scout',        cost: { food: 80 },               hp: 60,   speed: 6.5, range: 1.8, dmg: 3,  rof: 1.0, weapon: 'bullet', armor: 'inf', r: 0.50, from: 'tc',             time: 14, pop: 1, melee: true, sight: 16, age: 0, model: 'scout' },
   clubman:      { name: 'Clubman',      cost: { food: 50 },               hp: 45,   speed: 3.6, range: 1.8, dmg: 4,  rof: 1.0, weapon: 'bullet', armor: 'inf', r: 0.48, from: 'hut_barracks',   time: 10, pop: 1, melee: true, age: 0, model: 'clubman' },
   spearman:     { name: 'Spearman',     cost: { food: 35, wood: 25 },     hp: 50,   speed: 3.6, range: 2.0, dmg: 5,  rof: 1.0, weapon: 'bullet', armor: 'inf', r: 0.50, from: 'hut_barracks',   time: 11, pop: 1, melee: true, vsCav: 3, age: 0, model: 'spearman' },

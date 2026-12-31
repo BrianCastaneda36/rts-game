@@ -85,9 +85,9 @@ export function spawnAgesNodes(game) {
     }
 
     const [bbx, bbz] = safeSpot(b.x, b.z, inward + 0.55, 15.5);
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
-      addNode('berry', bbx + Math.cos(a) * 2.4, bbz + Math.sin(a) * 2.4, makeBerryBush(bi * 6 + k));
+    for (let k = 0; k < AGES_NODES.berry.perStart; k++) {
+      const a = (k / AGES_NODES.berry.perStart) * Math.PI * 2;
+      addNode('berry', bbx + Math.cos(a) * 2.4, bbz + Math.sin(a) * 2.4, makeBerryBush(bi * AGES_NODES.berry.perStart + k));
     }
 
     const [dx0, dz0] = safeSpot(b.x, b.z, inward - 0.55, 19);
