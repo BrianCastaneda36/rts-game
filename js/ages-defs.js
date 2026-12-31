@@ -4,7 +4,7 @@
 export const AGES_RESOURCES = ['food', 'wood', 'stone', 'ore'];
 
 export const AGES_START = {
-  food: 300,
+  food: 200,
   wood: 200,
   stone: 100,
   ore: 0,
@@ -14,8 +14,8 @@ export const AGES_MAX_POP = 200;
 
 // Ages-mode AI economy only. Hard keeps the previous Normal/standard gathering pace.
 export const AGES_AI_DIFFICULTY = {
-  easy:   { gather: 0.65, firstAgeUpDelay: 65 },
-  normal: { gather: 0.82, firstAgeUpDelay: 45 },
+  easy:   { gather: 0.65, firstAgeUpDelay: 20 },
+  normal: { gather: 0.82, firstAgeUpDelay: 25 },
   hard:   { gather: 1.00, firstAgeUpDelay: 0 },
 };
 export function agesAIDifficulty(difficulty) {
@@ -99,7 +99,7 @@ export const AGES_BUILD = {
 // Units in Ages mode (exact spec values)
 export const AGES_UNIT = {
   // Stone Age (0)
-  worker:       { name: 'Worker',       cost: { food: 50 },               hp: 25,   speed: 3.4, range: 1.5, dmg: 2,  rof: 1.2, weapon: 'bullet', armor: 'inf', r: 0.46, from: 'tc',             time: 15, pop: 1, melee: true, worker: true, cap: 10, age: 0, model: 'worker' },
+  worker:       { name: 'Worker',       cost: { food: 50 },               hp: 25,   speed: 3.4, range: 1.5, dmg: 2,  rof: 1.2, weapon: 'bullet', armor: 'inf', r: 0.46, from: 'tc',             time: 17, pop: 1, melee: true, worker: true, cap: 10, age: 0, model: 'worker' },
   scout:        { name: 'Scout',        cost: { food: 80 },               hp: 60,   speed: 6.5, range: 1.8, dmg: 3,  rof: 1.0, weapon: 'bullet', armor: 'inf', r: 0.50, from: 'tc',             time: 14, pop: 1, melee: true, sight: 16, age: 0, model: 'scout' },
   clubman:      { name: 'Clubman',      cost: { food: 50 },               hp: 45,   speed: 3.6, range: 1.8, dmg: 4,  rof: 1.0, weapon: 'bullet', armor: 'inf', r: 0.48, from: 'hut_barracks',   time: 10, pop: 1, melee: true, age: 0, model: 'clubman' },
   spearman:     { name: 'Spearman',     cost: { food: 35, wood: 25 },     hp: 50,   speed: 3.6, range: 2.0, dmg: 5,  rof: 1.0, weapon: 'bullet', armor: 'inf', r: 0.50, from: 'hut_barracks',   time: 11, pop: 1, melee: true, vsCav: 3, age: 0, model: 'spearman' },

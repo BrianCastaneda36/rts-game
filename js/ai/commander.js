@@ -2,8 +2,8 @@
 import { THREE } from '../T.js';
 import { Brain, STRATEGIES, PRODUCTS, FEATURES, sample } from './brain.js';
 import { BUILD, UNIT } from '../defs.js';
-import { assignWorkerToResource, nearestNode } from '../ages-sim.js';
-import { AGES_NODES, AGES_ERAS, AGES_GATHER_SCALE, agesAIDifficulty, agesGatherMultiplier } from '../ages-defs.js';
+import { assignWorkerToResource, assignWorkerToBuild, nearestNode } from '../ages-sim.js';
+import { AGES_NODES, AGES_ERAS, AGES_GATHER_SCALE, AGES_LANDMARKS, agesAIDifficulty, agesGatherMultiplier } from '../ages-defs.js';
 import { lineSegments, SEG } from '../defense.js';
 // Save for the next landmark once its prerequisites are met. Optional buildings are
 // allowed only when the reserve remains intact or the landmark would be delayed <= 15 s.
@@ -385,40 +385,249 @@ export class Commander {
     }
     return false;
   }
+  rebalanceAgesWorkers(workers, desiredWorkers, moveExisting) {
+    const g = this.g, t = this.team, tm = g.teams[t], age = tm.age || 0, res = tm.res;
+    if (!workers.length) return;
+    const idle = w => !w.wstate || w.wstate === 'idle';
+    if (!moveExisting && !workers.some(idle)) return;
+
+    const R = ['food', 'wood', 'stone', 'ore'];
+    const zero = () => ({ food: 0, wood: 0, stone: 0, ore: 0 });
+    const demand = zero();
+    const immediate = zero();
+    const add = (cost, weight = 1) => {
+      if (!cost || typeof cost !== 'object') return;
+      for (const r of R) demand[r] += (cost[r] || 0) * weight;
+    };
+    const have = type => g.countType(t, type) > 0;
+    const builds = [
+      ['lumber_camp', 'mill', 'hut_barracks', 'mining_camp'],
+      ['farm', 'farm', 'archery'],
+      ['forge', 'stable'],
+      ['power', 'refinery', 'factory', 'barracks'],
+    ];
+    const landmark = g.nextLandmark(t);
+    const landmarkStarted = !!landmark && have(landmark);
+    const lmCost = landmark && !landmarkStarted ? g.costOf(t, landmark) : null;
+    add(lmCost);
+
+    // Prerequisite buildings come first; optional buildings are a smaller demand.
+    const seen = {};
+    let prereqs = g.entities.filter(e => !e.dead && e.isBuilding && e.team === t && e.def.countsForAge === age).length;
+    for (const type of (builds[age] || [])) {
+      seen[type] = (seen[type] || 0) + 1;
+      if (g.countType(t, type) >= seen[type]) continue;
+      const d = g.bdef(t, type); if (!d) continue;
+      let required = false;
+      if (d.countsForAge === age && prereqs < 2 && !landmarkStarted && landmark) { required = true; prereqs++; }
+      if (age === 3 && ['power', 'refinery', 'factory'].includes(type) && !landmarkStarted) required = true;
+      add(d.cost, required ? 1.5 : 0.25);
+      if (required) for (const r of R) immediate[r] += d.cost[r] || 0;
+    }
+    if (g.popUsed(t) >= g.popCap(t) - 2) add(g.bdef(t, 'house').cost);
+    if (age >= 1) demand.wood += 60;
+
+    // Units are paid for when queued. Reserve ongoing worker training and the next unit
+    // for each production building, including resources needed to refill empty queues.
+    const ut = g.unitTable();
+    const remainingWorkers = Math.max(0, desiredWorkers - workers.length - (tm.queues.tc || []).length);
+    if (remainingWorkers > 0) add(ut.worker.cost, Math.min(2, remainingWorkers) * 0.75);
+    const military = [
+      ['hut_barracks', age >= 2 ? 'legionary' : 'spearman'],
+      ['archery', 'archer'], ['stable', 'knight'], ['barracks', 'rifle'], ['factory', 'tank'],
+    ];
+    const saving = !!lmCost && !g.reqWhy(t, landmark);
+    for (const [building, unit] of military) {
+      if (!g.has(t, building) || !ut[unit]) continue;
+      const q = tm.queues[building] || [];
+      if (q.length < 2) add(ut[unit].cost, saving ? 0.3 : 0.6);
+    }
+
+    // While the current landmark is being built, start preparing for the following age.
+    if (landmarkStarted) {
+      const following = AGES_LANDMARKS[age + 1];
+      if (following) add(g.costOf(t, following), 0.35);
+    }
+
+    const tc = g.getCY(t);
+    const available = {}, nodes = {}, rates = zero();
+    for (const r of R) {
+      nodes[r] = nearestNode(g, tc.pos, r, t);
+      available[r] = !!nodes[r];
+      const n = nodes[r];
+      rates[r] = n && AGES_NODES[n.kind] ? AGES_NODES[n.kind].rate
+        : AGES_NODES[r === 'wood' ? 'tree' : r === 'food' ? 'berry' : r].rate;
+    }
+    if (age === 4) {
+      for (const r of R) demand[r] += r === 'food' ? 500 : r === 'wood' ? 300 : r === 'stone' ? 250 : 500;
+    }
+
+    // After reaching Bronze, start from 40/20/20/20. Missing landmark stone and ore
+    // receive their mineral workers first; other resources then follow current demand.
+    const carried = zero();
+    for (const w of workers) if (w.cargo > 0 && w.carryType in carried) carried[w.carryType] += w.cargo;
+    const shortfall = zero();
+    for (const r of R) {
+      if (!available[r]) continue;
+      shortfall[r] = Math.max(0, demand[r] - (res[r] || 0) - carried[r]) / Math.max(0.1, rates[r]);
+    }
+    const totalDynamic = R.reduce((sum, r) => sum + shortfall[r], 0);
+    const base = age === 0 ? { food: 0.58, wood: 0.42, stone: 0, ore: 0 }
+      : { food: 0.40, wood: 0.20, stone: 0.20, ore: 0.20 };
+    const mineralMissing = r => age >= 1 && !!lmCost && (r === 'stone' || r === 'ore') &&
+      available[r] && (lmCost[r] || 0) > (res[r] || 0);
+
+    const shares = zero();
+    for (const r of R) {
+      if (!available[r]) continue;
+      const dynamic = totalDynamic > 0 ? shortfall[r] / totalDynamic : base[r];
+      if (age === 0) {
+        shares[r] = 0.55 * base[r] + 0.45 * dynamic;
+        // Once one resource has a clear surplus, move most of its workers to the other.
+        if (totalDynamic > 0 && demand[r] > 0 && shortfall[r] <= 0) shares[r] *= 0.35;
+      } else {
+        shares[r] = 0.65 * base[r] + 0.35 * dynamic;
+        if (totalDynamic > 0 && shortfall[r] <= 0 && !mineralMissing(r)) shares[r] *= 0.4;
+      }
+    }
+
+    if (age >= 1 && lmCost) {
+      // Keep wood coming while prerequisite buildings are still waiting for it.
+      if (available.wood) {
+        let urgentWood = Math.max(0, immediate.wood - (res.wood || 0));
+        if (urgentWood > 0 && shares.wood < 0.24) {
+          const extra = Math.min(0.24 - shares.wood, Math.max(0, shares.food - 0.36));
+          shares.food -= extra; shares.wood += extra;
+        }
+      }
+      const minerals = ['stone', 'ore'].filter(mineralMissing)
+        .sort((x, y) => ((lmCost[y] - res[y]) / lmCost[y]) - ((lmCost[x] - res[x]) / lmCost[x]));
+      for (const r of minerals) {
+        const fraction = Math.max(0, ((lmCost[r] || 0) - (res[r] || 0)) / Math.max(1, lmCost[r] || 1));
+        // Start mineral gathering at the base share or higher. Ease back toward the
+        // base split as the mineral reserve fills.
+        const wanted = 0.20 + 0.05 * fraction;
+        if (shares[r] >= wanted) continue;
+        let transfer = wanted - shares[r];
+        const donors = R.filter(k => k !== r && !mineralMissing(k) && shares[k] > 0)
+          .sort((x, y) => shortfall[x] - shortfall[y]);
+        for (const k of donors) {
+          const floor = k === 'food' ? (shortfall.food > 0 ? 0.38 : 0.20)
+            : k === 'wood' ? (immediate.wood > (res.wood || 0) ? 0.20 : 0.12) : 0.02;
+          const amount = Math.min(transfer, Math.max(0, shares[k] - floor));
+          shares[k] -= amount; shares[r] += amount; transfer -= amount;
+          if (transfer <= 1e-9) break;
+        }
+      }
+    }
+
+    if (moveExisting) {
+      const prev = this._agesShares;
+      if (prev && this._agesBalanceAge === age) {
+        for (const r of R) shares[r] = 0.4 * prev[r] + 0.6 * shares[r];
+      }
+      this._agesShares = { ...shares };
+    }
+    for (const r of R) if (!available[r]) shares[r] = 0;
+
+    let sum = R.reduce((x, r) => x + shares[r], 0);
+    if (sum <= 0) {
+      for (const r of R) shares[r] = base[r];
+      sum = R.reduce((x, r) => x + shares[r], 0);
+    }
+    const target = zero();
+    const exact = zero();
+    const priority = r => mineralMissing(r)
+      ? 1 + ((lmCost[r] || 0) - (res[r] || 0)) / Math.max(1, lmCost[r] || 1) : 0;
+    for (const r of R) exact[r] = workers.length * shares[r] / sum;
+
+    // Allocate mineral workers before distributing the remaining workforce.
+    let left = workers.length;
+    const allocationOrder = [...R].sort((x, y) => priority(y) - priority(x));
+    for (const r of allocationOrder) {
+      target[r] = Math.floor(exact[r]);
+      left -= target[r];
+    }
+    if (workers.length >= 4) {
+      for (const r of allocationOrder.filter(mineralMissing)) {
+        if (target[r] > 0) continue;
+        if (left > 0) { target[r]++; left--; continue; }
+        const donor = ['food', 'wood'].sort((x, y) => target[y] - target[x])[0];
+        if (target[donor] > 1) { target[donor]--; target[r]++; }
+      }
+    }
+    const order = [...R].sort((x, y) => (exact[y] - target[y]) - (exact[x] - target[x]));
+    for (let i = 0; i < left; i++) target[order[i % R.length]]++;
+    this._agesWorkerTargets = target;
+
+    const counts = zero();
+    for (const w of workers) {
+      if (!idle(w) && R.includes(w.gatherRes)) counts[w.gatherRes]++;
+    }
+    const dist = (w, r) => {
+      const n = nodes[r];
+      return n ? Math.hypot(w.pos.x - n.pos.x, w.pos.z - n.pos.z) : 0;
+    };
+    const send = (w, r) => {
+      if (!idle(w) && (w.wstate === 'toBuild' || w.wstate === 'build')) {
+        // Finish the current building, then gather the newly assigned resource.
+        w.gatherRes = r;
+      } else {
+        if (!assignWorkerToResource(g, w, r)) return false;
+      }
+      return true;
+    };
+
+    const mineralPriority = r => age >= 1 && lmCost && (r === 'stone' || r === 'ore') &&
+      (lmCost[r] || 0) > (res[r] || 0);
+    const nextNeed = () => R.filter(r => available[r] && counts[r] < target[r])
+      .sort((x, y) => (Number(mineralPriority(y)) - Number(mineralPriority(x))) ||
+        ((target[y] - counts[y]) - (target[x] - counts[x])))[0];
+
+    for (const w of workers.filter(idle)) {
+      let pick = nextNeed();
+      if (!pick) pick = [...R].filter(r => available[r]).sort((x, y) => shares[y] - shares[x])[0] || 'food';
+      if (assignWorkerToResource(g, w, pick) || assignWorkerToResource(g, w, 'wood') || assignWorkerToResource(g, w, 'food')) {
+        if (R.includes(w.gatherRes)) counts[w.gatherRes]++;
+      }
+    }
+    if (!moveExisting) return;
+
+    const moved = new Set();
+    let guard = workers.length;
+    while (guard-- > 0) {
+      const pick = nextNeed();
+      if (!pick) break;
+      const candidates = workers.filter(w => !moved.has(w) && !idle(w) && R.includes(w.gatherRes) && counts[w.gatherRes] > target[w.gatherRes]);
+      if (!candidates.length) break;
+      // Prefer workers that are not building and are closest to the needed resource.
+      const building = w => w.wstate === 'toBuild' || w.wstate === 'build';
+      candidates.sort((x, y) => (Number(building(x)) - Number(building(y))) ||
+        ((y.gatherRes && counts[y.gatherRes] - target[y.gatherRes]) - (x.gatherRes && counts[x.gatherRes] - target[x.gatherRes])) * 8 +
+        ((x.cargo || 0) - (y.cargo || 0)) * 1.5 +
+        dist(x, pick) - dist(y, pick));
+      const w = candidates[0], old = w.gatherRes;
+      moved.add(w);
+      if (send(w, pick)) { counts[old]--; counts[w.gatherRes]++; }
+    }
+  }
   updateAges(dt) {
     const g = this.g, t = this.team, tm = g.teams[t];
     if (!tm || !tm.alive || !tm.res) return;
-    if ((this._agesT = (this._agesT || 0) - dt) > 0) return;
+    const agedUp = this._agesBalanceAge != null && this._agesBalanceAge !== (tm.age || 0);
+    if ((this._agesT = (this._agesT || 0) - dt) > 0 && !agedUp) return;
     this._agesT = 1.5 * this.pace;
     const tc = g.getCY(t); if (!tc) return;
     const age = tm.age || 0, res = tm.res;
     const workers = g.entities.filter(e => !e.dead && !e.isBuilding && e.team === t && e.def.worker);
     const desiredWorkers = Math.min(20, age === 0 ? 10 : age === 1 ? 14 : 18);
 
-    // 1. Keep workers assigned across food, wood, stone, ore
-    const idleW = workers.filter(w => !w.wstate || w.wstate === 'idle');
-    const countRes = r => workers.filter(w => w.gatherRes === r && w.wstate !== 'idle').length;
-    for (const w of idleW) {
-      const f = countRes('food'), wd = countRes('wood'), st = countRes('stone'), or = countRes('ore');
-      let pick = 'food';
-      if (age === 0) {
-        if (wd < 2) pick = 'wood';
-        else if (f < 2) pick = 'food';
-        else if (f <= wd + 1) pick = 'food';
-        else if (wd < 4) pick = 'wood';
-        else if (st < 1) pick = 'stone';
-        else pick = f < 6 ? 'food' : 'wood';
-      } else {
-        const ratios = age === 1
-          ? [['food', 0.40], ['wood', 0.25], ['stone', 0.20], ['ore', 0.15]]
-          : [['food', 0.30], ['wood', 0.20], ['stone', 0.20], ['ore', 0.30]];
-        const total = Math.max(1, f + wd + st + or);
-        const cur = { food: f, wood: wd, stone: st, ore: or };
-        ratios.sort((a, b) => (cur[a[0]] / total - a[1]) - (cur[b[0]] / total - b[1]));
-        pick = ratios[0][0];
-      }
-      if (!assignWorkerToResource(g, w, pick)) assignWorkerToResource(g, w, 'wood') || assignWorkerToResource(g, w, 'food');
-    }
+    // 1. Rebalance workers toward the next landmark and upcoming production every 10 s,
+    // and immediately after an age-up. New idle workers also use the current allocation.
+    const ageChanged = this._agesBalanceAge !== age;
+    const due = ageChanged || this._agesBalanceAt == null || g.time - this._agesBalanceAt >= 10;
+    this.rebalanceAgesWorkers(workers, desiredWorkers, due);
+    if (due) { this._agesBalanceAge = age; this._agesBalanceAt = g.time; }
 
     // Helper to place an Ages building near TC or near a resource
     const tryBuild = (type, nearPos = null) => {
@@ -445,14 +654,45 @@ export class Commander {
 
     // 2. Pop cap management: build House whenever pop is within 1 of cap (and no house already building)
     const pu = g.popUsed(t), pc = g.popCap(t);
+
+    // In Bronze and later ages, place prerequisite buildings before spending on other things.
+    const preferredPrereq = age === 1 ? 'farm' : age === 2 ? (g.countType(t, 'forge') > 0 ? 'stable' : 'forge') : null;
+    const pendingPrereqs = () => {
+      if (!preferredPrereq) return 0;
+      const placed = g.entities.filter(e => !e.dead && e.isBuilding && e.team === t && e.def.countsForAge === age).length;
+      return Math.max(0, 2 - placed);
+    };
+    if (pendingPrereqs() > 0 && pu < pc) tryBuild(preferredPrereq);
+    const leavesPrereqs = cost => {
+      const missing = pendingPrereqs();
+      if (!missing || !cost) return true;
+      // Reserve one prerequisite building at a time; build it as soon as affordable.
+      const pcst = g.costOf(t, preferredPrereq);
+      return Object.entries(pcst).every(([k, v]) => (res[k] || 0) - (cost[k] || 0) >= v);
+    };
     if (pu >= pc - 1 && pc < 200 && !constructing('house')) {
-      tryBuild('house');
+      // A house is still urgent when the AI is actually at its population cap.
+      if (pu >= pc || leavesPrereqs(g.costOf(t, 'house'))) tryBuild('house');
     }
 
     // 3. Queue workers from TC up to desiredWorkers
     const tcQ = tm.queues.tc || [];
     if (workers.length + tcQ.filter(x => x.type === 'worker').length < desiredWorkers && tcQ.length < 2) {
       g.enqueue(t, 'worker');
+    }
+
+    // Send extra workers to landmarks. Construction supports multiple builders.
+    for (const b of g.entities) {
+      if (b.dead || !b.isBuilding || b.team !== t || !b.constructing || !b.def.landmark) continue;
+      const wanted = Math.min(age === 0 ? 3 : 4, Math.max(1, Math.floor(workers.length / 3)));
+      let builders = workers.filter(w => w.buildTarget === b && (w.wstate === 'build' || w.wstate === 'toBuild')).length;
+      if (builders >= wanted) continue;
+      const free = workers.filter(w => w.wstate !== 'build' && w.wstate !== 'toBuild')
+        .sort((x, y) => (d2(x.pos, b.pos) + (x.cargo || 0)) - (d2(y.pos, b.pos) + (y.cargo || 0)));
+      for (const w of free) {
+        if (builders >= wanted) break;
+        if (assignWorkerToBuild(g, w, b)) builders++;
+      }
     }
 
     // 4. Era build order + landmark age-ups
@@ -484,6 +724,15 @@ export class Commander {
     };
     const optionalBuild = (type, nearPos = null) => {
       if (g.reqWhy(t, type) || !g.canAfford(t, g.costOf(t, type))) return false;
+      // Defer extra Stone Age buildings while saving for Bronze, unless the full
+      // landmark reserve remains or the base is under attack.
+      if (age === 0 && (type === 'hut_barracks' || type === 'mining_camp') && landmark &&
+          !haveOrBuilding(landmark) && !(g.threatNear(t) > 0)) {
+        const c = g.costOf(t, type), lc = g.costOf(t, landmark);
+        if (!Object.entries(lc).every(([k, v]) => (res[k] || 0) - (c[k] || 0) >= v)) return false;
+      }
+      const d = g.bdef(t, type);
+      if (pendingPrereqs() > 0 && d && d.countsForAge !== age && !leavesPrereqs(g.costOf(t, type))) return false;
       if (savingForLandmark && !haveOrBuilding(landmark)) {
         if (!agesLandmarkPurchaseAllowed(res, g.costOf(t, type), g.costOf(t, landmark), currentGatherRates())) return false;
       }
@@ -499,9 +748,9 @@ export class Commander {
       type === 'mining_camp' ? nearResource('stone') : null);
 
     if (age === 0) {
-      if (!haveOrBuilding('lumber_camp') && g.time >= 25) {
+      if (!haveOrBuilding('lumber_camp') && g.time >= 5) {
         optionalNear('lumber_camp');
-      } else if (!haveOrBuilding('mill') && g.time >= 50) {
+      } else if (!haveOrBuilding('mill') && g.time >= 20) {
         optionalNear('mill');
       } else {
         if (!haveOrBuilding('hut_barracks') && g.time >= 100 && !optionalBuild('hut_barracks')) {
@@ -561,12 +810,31 @@ export class Commander {
     const nextLm = g.nextLandmark(t);
     const savingLm = nextLm && !haveOrBuilding(nextLm) && !g.reqWhy(t, nextLm);
     if (!savingLm || g.threatNear(t) > 0) {
-      if (g.has(t, 'factory') && (tm.queues.factory || []).length < 2) g.enqueue(t, 'tank');
-      if (g.has(t, 'barracks') && (tm.queues.barracks || []).length < 2) g.enqueue(t, 'rifle');
-      if (g.has(t, 'stable') && (tm.queues.stable || []).length < 2) g.enqueue(t, 'knight');
-      if (g.has(t, 'archery') && (tm.queues.archery || []).length < 2) g.enqueue(t, 'archer');
+      const threatened = g.threatNear(t) > 0;
+      const train = unit => {
+        const cost = g.unitTable()[unit]?.cost;
+        if (!threatened && cost) {
+          if (!leavesPrereqs(cost)) return false;
+          // Keep a small defense while advancing through Bronze and later ages.
+          if (age >= 1 && nextLm && !haveOrBuilding(nextLm)) {
+            const army = g.entities.filter(e => !e.dead && !e.isBuilding && e.team === t && !e.def.worker && e.type !== 'scout' && e.type !== 'harvester' && !e.def.tradeCart).length;
+            if (army >= 6) {
+              const lc = g.costOf(t, nextLm);
+              const spare = Object.entries(cost).every(([k, v]) => !lc[k] || (res[k] || 0) - v >= lc[k]);
+              if (!spare && this._agesLastMilitary != null && g.time - this._agesLastMilitary < 30) return false;
+            }
+          }
+        }
+        const ok = g.enqueue(t, unit);
+        if (ok) this._agesLastMilitary = g.time;
+        return ok;
+      };
+      if (g.has(t, 'factory') && (tm.queues.factory || []).length < 2) train('tank');
+      if (g.has(t, 'barracks') && (tm.queues.barracks || []).length < 2) train('rifle');
+      if (g.has(t, 'stable') && (tm.queues.stable || []).length < 2) train('knight');
+      if (g.has(t, 'archery') && (tm.queues.archery || []).length < 2) train('archer');
       if (g.has(t, 'hut_barracks') && (tm.queues.hut_barracks || []).length < 2) {
-        g.enqueue(t, age >= 2 ? 'legionary' : (Math.random() < 0.65 ? 'spearman' : 'slinger'));
+        train(age >= 2 ? 'legionary' : (Math.random() < 0.65 ? 'spearman' : 'slinger'));
       }
     }
 
