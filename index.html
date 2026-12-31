@@ -340,5 +340,9 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && navigator.s
 <div id="modal" class="hidden"><div class="modal-card"><button class="close" id="modalClose">✕</button><div id="modalBody"></div></div></div>
 <div id="loading">Loading three.js...</div>
 <div id="loadScreen" hidden><div class="ls-inner"><div class="ls-title"><div class="sf-logo sf-load" role="img" aria-label="STARFALL"><div class="sf-in"><picture><source srcset="assets/branding/starfall_logo.webp" type="image/webp"><img src="assets/branding/starfall_logo_2048.png" alt="" width="1600" height="325" decoding="async"></picture><span class="sf-sweep" aria-hidden="true"></span></div></div></div><span class="bootProg-msg">Starting match…</span><div class="bootProg-track"><i class="bootProg-bar"></i></div></div></div>
+<script>
+// Ages mode motion/VFX: demo loads only with ?agesdemo=1; the binder loads only in Ages mode (never in Quick Battle).
+(function () { try { var q = new URLSearchParams(location.search); var src = q.get('agesdemo') === '1' ? 'js/ages-demo.js' : 'js/ages-motion-bind.js'; var m = document.createElement('script'); m.type = 'module'; m.src = src; m.dataset.agesMotion = '1'; document.head.appendChild(m); } catch (e) {} })();
+</script>
 </body>
 </html>

@@ -4,6 +4,7 @@ import { makeHoloRingTexture, makeMoltenCraterTexture } from './vfx-atmosphere.j
 // Standard vs Irreversible Fringe Science, 3-Tier Alien Evolution, Dynamic Starfall Galaxy Events.
 import { THREE } from './T.js';
 import { AGES, TEAM_COLORS, TEAM_NAMES } from './defs.js';
+import { AGES_ERAS } from './ages-defs.js';
 import { heightAt } from './terrain.js';
 
 export const V47_ERAS = [
@@ -301,6 +302,7 @@ export class SandboxSystems {
   }
 
   canAdvanceEra(teamIdx = this.g.me) {
+    if (this.g.isAgesMode) return { ok: false, reason: 'Build a landmark to advance' };
     const tm = this.g.teams[teamIdx];
     const nextAge = (tm.age || 0) + 1;
     if (nextAge >= V47_ERAS.length) return { ok: false, reason: 'Max Era Reached' };
@@ -313,6 +315,7 @@ export class SandboxSystems {
   }
 
   advanceEra(teamIdx = this.g.me, free = false) {
+    if (this.g.isAgesMode) return false; // Ages mode advances through landmarks.
     const tm = this.g.teams[teamIdx];
     const nextAge = (tm.age || 0) + 1;
     if (nextAge >= V47_ERAS.length) return false;
@@ -810,7 +813,7 @@ export class SandboxSystems {
     const tm = this.g.teams[this.g.me];
     return {
       era: tm.age || 0,
-      eraName: (V47_ERAS[tm.age || 0] && V47_ERAS[tm.age || 0].name) || 'Planetfall',
+      eraName: this.g.isAgesMode ? (AGES_ERAS[tm.age || 0] || AGES_ERAS[0]).name : ((V47_ERAS[tm.age || 0] && V47_ERAS[tm.age || 0].name) || 'Planetfall'),
       credits: Math.floor(tm.credits),
       bioFood: Math.floor(tm.bioFood),
       science: Math.floor(tm.science),

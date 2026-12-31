@@ -46,6 +46,7 @@ export class UI {
     const ra = $('resAges'); if (ra) ra.hidden = !this.g.isAgesMode;
     document.body.dataset.age = '0'; document.body.dataset.lowPower = 'false';
     this._lastAge = 0; this._lastLowPow = null;
+    if (this.g.isAgesMode) $('ageName').textContent = AGES_ERAS[this.g.teams[this.g.me].age || 0].name;
     window.dispatchEvent(new CustomEvent('sf:race-changed', { detail: { race: this.race, kit: this.kit } }));
     const pb = $('hudPauseBtn'); if (pb) pb.onclick = () => { if (window.sfPause) window.sfPause.toggle(); };
     const mb = $('hudMuteBtn');
@@ -143,6 +144,7 @@ export class UI {
     if (g.isSpaceMode) { const sb = $('sidebar'); if (sb) sb.style.display = 'none'; }
   }
   onAge() { const eras = this.g.agesTable(), a = eras[this.g.teams[this.g.me].age || 0], K = HMK();
+    if (this.g.isAgesMode) $('ageName').textContent = a.name;
     if (K) { K.ageBanner(this.g.isAgesMode ? a.name.toUpperCase() : `${a.name.toUpperCase()} AGE`, this.kit, { sub: 'New units and structures unlocked' }); K.slideUpCommandCard($('sidebar'), { buttons: '.pbtn', cols: 6 }); }
     audio.play('age_slam'); setTimeout(() => audio.play('age_wipe'), 80 + 600 + 1800);
     this.alert(`${a.name}${this.g.isAgesMode ? '' : ' Age'} reached`, 'good'); const n = this.btns.tank && this.btns.tank.querySelector('.name'); if (n && this.g.tdefs[this.g.me].unit.tank) n.textContent = this.g.tdefs[this.g.me].unit.tank.name;
@@ -197,7 +199,7 @@ export class UI {
       b.classList.toggle('locked', why.startsWith('Requires') && why.includes('Age'));
     }
     const next = lms[age], lm = next && g.entities.find(e => !e.dead && e.team === me && e.type === next);
-    $('ageName').textContent = g.isSpaceMode ? 'ORBITAL SECTOR' : eras[age].name;
+    $('ageName').textContent = g.isAgesMode ? AGES_ERAS[age].name : g.isSpaceMode ? 'ORBITAL SECTOR' : eras[age].name;
     if (age !== this._lastAge) {
       this._lastAge = age;
       const hud = $('hud'); if (hud) hud.dataset.age = String(age);

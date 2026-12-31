@@ -220,6 +220,8 @@
   /* ---------------- Era-Up ---------------- */
   SandboxOverlays.prototype.eraAdvance = function (d) {
     d = d || {};
+    // Ages mode shows its own age banner, using the Ages era names.
+    if (window.game && window.game.isAgesMode) return;
     if (d.isLocal === false) return; // spec: other players only get a ticker
     if (d.race) this.setRace(d.race);
     var era = d.era != null ? +d.era : 1;

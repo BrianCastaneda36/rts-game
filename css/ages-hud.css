@@ -1,0 +1,91 @@
+/* Ages mode: resource HUD + age-up banner. Loaded only when an Ages module is attached. */
+@font-face { font-family: Cinzel; src: url(../assets/fonts/Cinzel-VariableFont_wght.ttf) format('truetype'); font-weight: 400 900; font-display: swap; }
+
+/* ---------- resource counters ---------- */
+#sfAgesRes { display: none; }
+body.sf-ages-hud #sfAgesRes:not([hidden]) {
+  position: fixed; z-index: 30; display: flex; align-items: center; gap: calc(22 * var(--u, 1px));
+  left: 50%; transform: translateX(-50%); top: calc(104 * var(--u, 1px));
+  height: calc(50 * var(--u, 1px)); padding: 0 calc(26 * var(--u, 1px));
+  font-family: Rajdhani, "Exo 2", system-ui, sans-serif; font-weight: 700; font-variant-numeric: tabular-nums;
+  color: var(--text, #e9f2f8); pointer-events: none;
+  background: linear-gradient(180deg, rgba(10,16,24,.72), rgba(4,8,12,.82));
+  border: 1px solid color-mix(in srgb, var(--accent, #2fb8ff) 45%, transparent);
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
+  box-shadow: 0 0 18px rgba(0,0,0,.45), inset 0 0 14px color-mix(in srgb, var(--accent, #2fb8ff) 14%, transparent);
+}
+#sfAgesRes .ar { position: relative; display: inline-flex; align-items: center; gap: calc(7 * var(--u, 1px)); font-size: var(--fs-lg, 22px); min-width: calc(78 * var(--u, 1px)); }
+#sfAgesRes .ar + .ar::before { content: ""; position: absolute; left: calc(-12 * var(--u, 1px)); top: 18%; height: 64%; width: 1px; background: linear-gradient(180deg, transparent, rgba(255,255,255,.28), transparent); }
+#sfAgesRes .ar-ico { display: inline-flex; width: 1.05em; height: 1.05em; filter: drop-shadow(0 0 4px currentColor); }
+#sfAgesRes .ar-ico svg { width: 100%; height: 100%; }
+#sfAgesRes .ar-val { font-weight: 700; letter-spacing: .02em; display: inline-block; min-width: 2.4ch; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+#sfAgesRes .ar-food .ar-ico { color: #f06a6a; }
+#sfAgesRes .ar-wood .ar-ico { color: #c8924e; }
+#sfAgesRes .ar-stone .ar-ico { color: #b9c0c6; }
+#sfAgesRes .ar-ore  .ar-ico { color: #f2c14e; }
+#sfAgesRes .ar-pop  .ar-ico { color: var(--accent-2, #a6e1ff); }
+#sfAgesRes .ar-pop { padding-left: calc(6 * var(--u, 1px)); }
+#sfAgesRes .ar-pop small { font-size: .72em; color: var(--text-dim, #9fb0bf); margin-left: 1px; }
+#sfAgesRes .ar-pop.ar-full .ar-val { color: var(--bad, #ff4d5e); }
+#sfAgesRes .ar-bump .ar-val { animation: arBump .38s cubic-bezier(.2,.9,.3,1.4); }
+#sfAgesRes .ar-warn { animation: arWarn .9s ease-out; }
+@keyframes arBump { 0% { transform: scale(1); } 35% { transform: scale(1.28); color: #fff; } 100% { transform: scale(1); } }
+@keyframes arWarn { 0%, 30%, 60% { filter: brightness(1); } 15%, 45% { filter: brightness(2) drop-shadow(0 0 8px #ff4d5e); } 100% { filter: none; } }
+.ar-floats { position: absolute; left: 50%; top: -2px; font-style: normal; pointer-events: none; }
+.ar-float { position: absolute; left: 0; top: 0; font-style: normal; font-family: Rajdhani, "Exo 2", sans-serif; font-weight: 700; font-size: .8em;
+  color: #9dffb0; text-shadow: 0 0 6px rgba(80,255,140,.6), 0 1px 2px #000; animation: arFloat 1.35s ease-out forwards; white-space: nowrap; }
+.ar-float.neg { color: #ff8a8a; }
+.ar-float.ar-world { position: fixed; z-index: 40; font-size: 22px; transition: transform .9s cubic-bezier(.4,0,.6,1), opacity .9s ease-in; }
+@keyframes arFloat { 0% { transform: translate(-50%, 0) scale(.7); opacity: 0; } 15% { opacity: 1; transform: translate(-50%, -40%) scale(1.1); } 100% { transform: translate(-50%, -190%) scale(1); opacity: 0; } }
+@media (max-width: 900px) { body.sf-ages-hud #sfAgesRes:not([hidden]) { top: 58px; gap: 12px; height: 40px; } #sfAgesRes .ar { font-size: 16px; min-width: 56px; } }
+
+/* ---------- age-up moment ---------- */
+#sfAgeUp { position: fixed; inset: 0; z-index: 9000; pointer-events: none; overflow: hidden; }
+#sfAgeUp[hidden] { display: none; }
+#sfAgeUp .au-bars { position: absolute; left: 0; right: 0; height: 9vh; background: #000; transform: scaleY(0); }
+#sfAgeUp .au-top { top: 0; transform-origin: top; } #sfAgeUp .au-bot { bottom: 0; transform-origin: bottom; }
+#sfAgeUp.au-in .au-bars { animation: auBars 4s ease-in-out forwards; }
+@keyframes auBars { 0% { transform: scaleY(0); } 12% { transform: scaleY(1); } 86% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
+#sfAgeUp .au-banner { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); padding: 3.2vh 0 3.4vh; text-align: center; overflow: hidden;
+  background: linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(4,6,10,.78) 14%, rgba(4,6,10,.86) 50%, rgba(4,6,10,.78) 86%, rgba(0,0,0,0) 100%);
+  opacity: 0; }
+#sfAgeUp.au-in .au-banner { animation: auBanner 4s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes auBanner { 0%, 14% { opacity: 0; clip-path: inset(0 50% 0 50%); } 26% { opacity: 1; clip-path: inset(0 0 0 0); } 86% { opacity: 1; clip-path: inset(0 0 0 0); } 100% { opacity: 0; clip-path: inset(0 0 0 0); } }
+#sfAgeUp .au-rule { height: 2px; margin: 0 auto; width: 62%; background: linear-gradient(90deg, transparent, var(--au-tint, #e0a050) 20%, #fff6dc 50%, var(--au-tint, #e0a050) 80%, transparent); box-shadow: 0 0 12px var(--au-tint, #e0a050); }
+#sfAgeUp .au-rule-t { margin-bottom: 1.2vh; } #sfAgeUp .au-rule-b { margin-top: 1.4vh; }
+#sfAgeUp .au-kicker { font-family: "Exo 2", Rajdhani, sans-serif; font-weight: 600; letter-spacing: .5em; font-size: clamp(11px, 1.3vw, 18px); color: var(--au-tint, #e0a050); opacity: .9; margin-bottom: .6vh; }
+#sfAgeUp .au-name { font-weight: 800; text-transform: uppercase; line-height: 1; font-size: clamp(44px, 8.2vw, 132px); letter-spacing: .12em;
+  background: linear-gradient(180deg, #fffdf4 0%, #f3e2b0 38%, var(--au-tint, #e0a050) 62%, #6e4a1c 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 3px 0 rgba(0,0,0,.65)) drop-shadow(0 0 22px color-mix(in srgb, var(--au-tint, #e0a050) 55%, transparent)); }
+#sfAgeUp[data-font=cinzel] .au-name { font-family: Cinzel, "Times New Roman", serif; letter-spacing: .16em; }
+#sfAgeUp[data-font=orbitron] .au-name { font-family: Orbitron, Rajdhani, sans-serif; letter-spacing: .1em;
+  background: linear-gradient(180deg, #ffffff 0%, #d8f4ff 40%, var(--au-tint, #7fd8ff) 65%, #1d4a66 100%); -webkit-background-clip: text; background-clip: text; }
+#sfAgeUp.au-in .au-name { animation: auName 4s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes auName { 0%, 16% { transform: scale(1.18); letter-spacing: .34em; opacity: 0; } 32% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+#sfAgeUp .au-sub { margin-top: 1.2vh; font-family: Rajdhani, "Exo 2", sans-serif; font-weight: 700; letter-spacing: .42em; font-size: clamp(14px, 2vw, 30px); color: #f4efe2; text-shadow: 0 2px 6px #000; }
+#sfAgeUp.au-in .au-sub { animation: auSub 4s ease-out forwards; }
+@keyframes auSub { 0%, 26% { opacity: 0; transform: translateY(10px); } 38% { opacity: 1; transform: none; } 100% { opacity: 1; } }
+#sfAgeUp .au-sweep { position: absolute; top: 0; bottom: 0; width: 22%; left: -30%; transform: skewX(-18deg);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.0) 20%, rgba(255,250,230,.55) 50%, rgba(255,255,255,0) 80%, transparent); mix-blend-mode: screen; }
+#sfAgeUp.au-in .au-sweep { animation: auSweep 4s ease-in-out forwards; }
+@keyframes auSweep { 0%, 30% { left: -30%; } 62% { left: 110%; } 100% { left: 110%; } }
+#sfAgeUp .au-skip { position: absolute; right: 2.2vw; bottom: 2.2vh; font: 600 14px Rajdhani, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+#sfAgeUp.au-out { transition: opacity .35s; opacity: 0; }
+#sfAgeUp.au-js .au-banner { opacity: 0; }
+
+/* screen-flash grade pulse (DOM overlay, no post-processing changes) */
+#sfAgeFlash, #sfAgeGrade { position: fixed; inset: 0; pointer-events: none; z-index: 8990; opacity: 0; }
+#sfAgeFlash { background: radial-gradient(ellipse at center, #fff 0%, var(--au-tint, #ffe6b0) 45%, transparent 80%); mix-blend-mode: screen; }
+#sfAgeGrade { background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,.55) 100%); }
+#sfAgeFlash.on { animation: auFlash 1.1s ease-out forwards; }
+#sfAgeGrade.on { animation: auGrade 1.6s ease-out forwards; }
+@keyframes auFlash { 0% { opacity: 0; } 12% { opacity: .85; } 100% { opacity: 0; } }
+@keyframes auGrade { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #sfAgeUp .au-sweep { display: none; } }
+
+/* enhancement of the Ages branch's own counters (#resAges) */
+#resAges .ares { position: relative; }
+#resAges .ar-floats { position: absolute; left: 50%; top: -2px; font-style: normal; pointer-events: none; }
+#resAges .ar-bump b { display: inline-block; animation: arBump .38s cubic-bezier(.2,.9,.3,1.4); }
+#resAges .ar-warn { animation: arWarn .9s ease-out; }
+#resAges b { font-variant-numeric: tabular-nums; }

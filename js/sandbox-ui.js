@@ -1,5 +1,6 @@
 // Starfall v47 — Living Faction Sandbox HUD & Drawer UI
 import { V47_ERAS, STANDARD_SCIENCE } from './sandbox-systems.js';
+import { AGES_ERAS } from './ages-defs.js';
 
 export class SandboxUI {
   constructor(game, systems) {
@@ -142,7 +143,12 @@ export class SandboxUI {
     if (bioEl) bioEl.textContent = String(st.bioFood);
     if (sciEl) sciEl.textContent = String(st.science);
 
-    if (this._ageBtn) {
+    if (this._ageBtn && this.g.isAgesMode) {
+      const nextAge = AGES_ERAS[st.era + 1];
+      const current = AGES_ERAS[st.era] || AGES_ERAS[0];
+      this._ageBtn.textContent = nextAge ? current.name + ' → ' + nextAge.name : current.name;
+      this._ageBtn.disabled = true;
+    } else if (this._ageBtn) {
       const next = V47_ERAS[st.era + 1];
       if (!next) { this._ageBtn.textContent = 'Era 4/4 Max'; this._ageBtn.disabled = true; }
       else {
@@ -205,7 +211,7 @@ export class SandboxUI {
     }).join('');
 
     this._body.innerHTML =
-      '<div class="sf-summary-strip"><span>Era: <b>' + st.eraName + '</b> (' + (st.era + 1) + '/4)</span><span>Credits: <b>$' + st.credits + '</b> · Bio-Food: <b>' + st.bioFood + '</b> · Science: <b>' + st.science + '</b></span></div>' +
+      '<div class="sf-summary-strip"><span>' + (this.g.isAgesMode ? 'Age: ' : 'Era: ') + '<b>' + st.eraName + '</b> (' + (st.era + 1) + '/' + (this.g.isAgesMode ? AGES_ERAS.length : 4) + ')</span><span>Credits: <b>$' + st.credits + '</b> · Bio-Food: <b>' + st.bioFood + '</b> · Science: <b>' + st.science + '</b></span></div>' +
       '<div class="sf-sci-grid">' +
         '<div class="sf-sci-col"><div class="sf-col-hdr"><h3>Standard Science</h3><span class="sf-col-badge">Clean Upgrades</span></div>' + stdHtml + '</div>' +
         '<div class="sf-sci-col is-fringe"><div class="sf-col-hdr"><h3>Fringe Science</h3><span class="sf-col-badge">Irreversible · 2.0s Hold</span></div>' + fringeHtml + '</div>' +
