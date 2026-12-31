@@ -401,11 +401,11 @@ export class AtmosphereVFX {
     this.skyDome.renderOrder = -10;
     this.group.add(this.skyDome);
 
-    // Sync scene fog to warm golden-slate horizon so terrain blends into the sky dome
+    // v62 T2: sync FogExp2 to sky horizon colour (density-based, with linear fallback)
     if (g.scene.fog) {
-      g.scene.fog.color.setHex(0x8ea4ba);
-      g.scene.fog.near = 130;
-      g.scene.fog.far = 360;
+      g.scene.fog.color.setHex(0x9bb2c6);
+      if (g.scene.fog.isFogExp2) g.scene.fog.density = 0.0029;
+      else { g.scene.fog.near = 130; g.scene.fog.far = 360; }
     }
 
     // 2. Drifting sunlit dust motes & subtle alien spores around the active battlefield

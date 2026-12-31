@@ -411,6 +411,7 @@ export class SpaceArena {
       sc.background = tex;
     }, undefined, () => {});
     sc.fog = new THREE.FogExp2(0x040814, 0.0022);
+    if ('fogNode' in sc) sc.fogNode = null;
     if (g.skyDome) g.skyDome.visible = false;
     if (g.sunHalo) g.sunHalo.visible = false;
     if (g.terrain && g.terrain.mesh) g.terrain.mesh.visible = false;

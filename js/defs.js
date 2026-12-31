@@ -36,7 +36,7 @@ export const UNIT = {
   harvester: { name: 'Harvester', cost: 700, hp: 750, speed: 4.2, range: 0,  dmg: 0,  rof: 1,   weapon: null,     armor: 'veh', r: 1.4, from: 'factory',  time: 12, cap: 300 },
 };
 export const MULT = {
-  bullet: { inf: 1.0, veh: 0.3, bld: 0.3 },
+  bullet: { inf: 1.0, veh: 0.55, bld: 0.3 },
   rocket: { inf: 0.5, veh: 1.5, bld: 1.2 },
   shell:  { inf: 0.6, veh: 1.0, bld: 1.0 },
 };

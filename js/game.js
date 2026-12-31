@@ -165,13 +165,21 @@ export class Game {
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = (renderer.isWebGPURenderer && renderer.backend && renderer.backend.isWebGLBackend) ? 1.44 : 1.34;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    const fogCol = new THREE.Color(0xbcd3e6);
-    scene.background = fogCol; scene.fog = new THREE.Fog(fogCol, 80, 280);
+    // v62 T2: horizon-matched exponential fog (FogExp2) + subtle height fog on WebGPU path (WebGL fallback uses FogExp2)
+    const fogCol = new THREE.Color(0x9bb2c6);
+    scene.background = fogCol; scene.fog = new THREE.FogExp2(fogCol, 0.0029);
+    if (renderer.isWebGPURenderer && THREE.fog && THREE.positionWorld && THREE.cameraPosition && THREE.exp && !this.isSpaceMode) {
+      const { fog, positionWorld, cameraPosition, color, float, exp, smoothstep } = THREE;
+      const fDist = positionWorld.sub(cameraPosition).length();
+      const fExp = float(1.0).sub(exp(fDist.mul(fDist).mul(-0.0029 * 0.0029)));
+      const fHeight = float(1.0).sub(smoothstep(float(2.0), float(28.0), positionWorld.y).mul(0.55));
+      scene.fogNode = fog(color(fogCol), fExp.mul(fHeight).clamp(0.0, 0.85));
+    }
     // v48 AAA atmosphere: sky horizon gradient dome + glowing sun corona halo (100% WebGPURenderer safe)
     this.skyDome = makeSkyDome(); scene.add(this.skyDome);
     this.sunHalo = makeSunHalo(); this.sunHalo.position.set(260, 290, 185); scene.add(this.sunHalo);
     // v48: swap in sculpted seamless 2048x1024 equirectangular WebP ground skybox asynchronously
-    new THREE.TextureLoader().load('assets/env/alien_day_sky_2048.webp?v=59', tex => {
+    new THREE.TextureLoader().load('assets/env/alien_day_sky_2048.webp?v=62', tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.mapping = THREE.EquirectangularReflectionMapping;
       if (this.skyDome && this.skyDome.material && !this.isSpaceMode) {
@@ -184,7 +192,7 @@ export class Game {
     // 6b lighting + v48 3-point bounce/rim: CC0 HDRI sky for IBL reflections + warm ground hemisphere lift + cool fill + crisp back-rim
     // v61 G1: high-contrast outdoor rig — one strong warm key sun, cut ambient/fill/rim/env for deep cast shadows
     scene.environment = skyEnv(); if ('environmentIntensity' in scene) scene.environmentIntensity = 0.48;
-    this.later(() => import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync('assets/env/sky_kloppenheim06_256.hdr')) // deferred: the painted sky covers the first seconds
+    this.later(() => import('three/addons/loaders/RGBELoader.js').then(({ RGBELoader }) => new RGBELoader().loadAsync('assets/env/sky_kloofendal_48d_puresky_256.hdr?v=62')) // deferred: the painted sky covers the first seconds
       .then(t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = t; this.envHDR = t; if (this.dc && this.dc.precompile) setTimeout(() => { try { this.dc.precompile(true); } catch (e) {} }, 0); }).catch(e => console.warn('[env] HDRI unavailable, painted sky kept', e.message)));
     this.hemi = new THREE.HemisphereLight(0xd4eaff, 0x524838, 0.46); scene.add(this.hemi);
     this.fill = new THREE.DirectionalLight(0x6e9ef0, 0.24); this.fill.position.set(-75, 45, -60); scene.add(this.fill);
@@ -771,7 +779,7 @@ export class Game {
         if (p.weapon !== 'bullet') this.fx.explosion(p.aim, p.P.boom * (p.weapon === 'shell' ? 0.85 : 0.7), { debris: arm === 'veh' || arm === 'bld' ? 4 : 2 });
         if (!p.target.dead) {
           const arm = p.target.isBuilding ? 'bld' : p.target.def.armor;
-          const armMult = (p.weapon === 'bullet' && arm === 'veh') ? Math.max(0.15, MULT[p.weapon][arm]) : MULT[p.weapon][arm];
+          const armMult = (p.weapon === 'bullet' && arm === 'veh') ? Math.max(0.55, MULT[p.weapon][arm]) : MULT[p.weapon][arm];
           this.damage(p.target, p.dmg * armMult * (0.82 + Math.random() * 0.36), p.attacker, p.team);
           if (p.flank) {
             this.fx.impact(p.aim, 'bullet', 'veh');
@@ -947,7 +955,7 @@ export class Game {
     this.regrowOre(dt);
     this.time += dt;
     this.nav.sync(this.entities); this.nav.budget = 6;
-    for (const e of this.entities) if (!e.dead) { if (e.isBuilding) this.updateBuilding(e, dt); else this.updateUnit(e, dt); }
+    for (const e of this.entities) if (!e.dead) { if (e.hp <= 0) { this.kill(e, e.team === 0 ? 1 : 0, null); continue; } if (e.isBuilding) this.updateBuilding(e, dt); else this.updateUnit(e, dt); }
     this.separate();
     this.updateProduction(dt); this.updateProjectiles(dt); this.updateEffects(dt);
     for (const e of this.entities) if (!e.dead && !e.isBuilding && this.time >= e.nextThink) { decideUnit(this, e); e.nextThink = this.time + 1.5 + Math.random() * 1.5; }

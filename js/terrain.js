@@ -168,14 +168,14 @@ export class Terrain {
     tl.load('assets/env/terrain_normal_1024.webp?v=55', tn => {
       tn.wrapS = tn.wrapT = THREE.RepeatWrapping; tn.repeat.set(6, 6); tn.anisotropy = 8;
       if (this.bakedMat) { this.bakedMat.normalMap = tn; this.bakedMat.normalScale.set(0.38, 0.38); this.bakedMat.needsUpdate = true; }
-      if (this.splatMat) { this.splatMat.normalMap = tn; this.splatMat.normalScale.set(0.38, 0.38); this.splatMat.needsUpdate = true; }
-      if (this.mesh && this.mesh.material) { this.mesh.material.normalMap = tn; if (this.mesh.material.normalScale) this.mesh.material.normalScale.set(0.38, 0.38); this.mesh.material.needsUpdate = true; }
+      if (this.splatMat && !this.splatMat.userData.v62PbrSplat) { this.splatMat.normalMap = tn; this.splatMat.normalScale.set(0.38, 0.38); this.splatMat.needsUpdate = true; }
+      if (this.mesh && this.mesh.material && !this.mesh.material.userData.v62PbrSplat) { this.mesh.material.normalMap = tn; if (this.mesh.material.normalScale) this.mesh.material.normalScale.set(0.38, 0.38); this.mesh.material.needsUpdate = true; }
     }, undefined, () => {});
     tl.load('assets/env/terrain_roughness_1024.webp?v=55', tr => {
       tr.wrapS = tr.wrapT = THREE.RepeatWrapping; tr.repeat.set(6, 6); tr.anisotropy = 8;
       if (this.bakedMat) { this.bakedMat.roughnessMap = tr; this.bakedMat.needsUpdate = true; }
-      if (this.splatMat) { this.splatMat.roughnessMap = tr; this.splatMat.needsUpdate = true; }
-      if (this.mesh && this.mesh.material) { this.mesh.material.roughnessMap = tr; this.mesh.material.needsUpdate = true; }
+      if (this.splatMat && !this.splatMat.userData.v62PbrSplat) { this.splatMat.roughnessMap = tr; this.splatMat.needsUpdate = true; }
+      if (this.mesh && this.mesh.material && !this.mesh.material.userData.v62PbrSplat) { this.mesh.material.roughnessMap = tr; this.mesh.material.needsUpdate = true; }
     }, undefined, () => {});
     // v48: async sculpted ground PBR props (base supply crates, glowing crystal rocks, hero alien pines)
     this.v48Props = new THREE.Group();
@@ -251,29 +251,47 @@ export class Terrain {
           }
         }
       }).catch(() => {});
-      loader.loadAsync('assets/props/alien_crystal_rock.glb?v=59').then(g => {
-        const parts = buildMergedParts(g.scene, m => /crystal|amber|gold|shard|emiss/i.test((m.name || '') + ' ' + ((m.material && m.material.name) || '')) ? 'crystal' : 'rock');
-        for (const part of parts) {
-          const isCry = part.tag === 'crystal';
-          const mat = part.mat || new THREE.MeshStandardMaterial({ color: isCry ? 0xd99b2a : 0x35393f, roughness: isCry ? 0.3 : 0.92 });
-          if (!isCry) { mat.roughness = Math.max(mat.roughness || 0.85, 0.90); mat.metalness = Math.min(mat.metalness || 0.1, 0.12); if (mat.color) mat.color.multiplyScalar(0.72); }
-          part.mat = mat;
-        }
-        if (parts.length && this._rockMatrices && this._rockMatrices.length) {
-          const n = this._rockMatrices.length;
-          const vis = this._rockFallback ? this._rockFallback.every(im => im.visible) : true;
+      Promise.all(['alien_crystal_rock', 'scan_rock_02', 'scan_rock_04'].map((name, i) =>
+        loader.loadAsync(`assets/props/${name}.glb?v=62`).catch(e => { if (i === 0) throw e; return null; })
+      )).then(gs => {
+        if (!this._rockMatrices || !this._rockMatrices.length) return;
+        // v62: scanned 1 m rocks; evenly thin the scatter to stay below 300k triangles.
+        const all = this._rockMatrices;
+        const count = Math.min(126, all.length);
+        const kept = Array.from({ length: count }, (_, i) => {
+          const m = all[Math.floor(i * all.length / count)].clone();
+          return m.scale(new THREE.Vector3(2.8, 2.8, 2.8));
+        });
+        const models = [];
+        for (const g of gs) {
+          if (!g) continue;
+          const parts = buildMergedParts(g.scene, m => /crystal|amber|gold|shard|emiss/i.test((m.name || '') + ' ' + ((m.material && m.material.name) || '')) ? 'crystal' : 'rock');
           for (const part of parts) {
-            const im = new THREE.InstancedMesh(part.geo, part.mat, n);
-            for (let i = 0; i < n; i++) im.setMatrixAt(i, this._rockMatrices[i]);
+            const isCry = part.tag === 'crystal';
+            const mat = part.mat || new THREE.MeshStandardMaterial({ color: isCry ? 0xd99b2a : 0x35393f, roughness: isCry ? 0.3 : 0.92 });
+            if (!isCry) { mat.roughness = Math.max(mat.roughness || 0.85, 0.90); mat.metalness = Math.min(mat.metalness || 0.1, 0.12); if (mat.color) mat.color.multiplyScalar(0.9); }
+            part.mat = mat;
+          }
+          if (parts.length) models.push(parts);
+        }
+        if (!models.length) return;
+        const vis = this._rockFallback ? this._rockFallback.every(im => im.visible) : true;
+        models.forEach((parts, v) => {
+          const mats = kept.filter((_, i) => i % models.length === v);
+          if (!mats.length) return;
+          for (const part of parts) {
+            const im = new THREE.InstancedMesh(part.geo, part.mat, mats.length);
+            im.name = 'v62_scanned_rock';
+            for (let i = 0; i < mats.length; i++) im.setMatrixAt(i, mats[i]);
             im.instanceMatrix.needsUpdate = true;
             im.castShadow = true; im.receiveShadow = true; im.visible = vis;
             scene.add(im); (this.instanced = this.instanced || []).push(im);
           }
-          if (this._rockFallback) {
-            for (const old of this._rockFallback) {
-              old.visible = false; scene.remove(old);
-              if (this.instanced) { const idx = this.instanced.indexOf(old); if (idx >= 0) this.instanced.splice(idx, 1); }
-            }
+        });
+        if (this._rockFallback) {
+          for (const old of this._rockFallback) {
+            old.visible = false; scene.remove(old);
+            if (this.instanced) { const idx = this.instanced.indexOf(old); if (idx >= 0) this.instanced.splice(idx, 1); }
           }
         }
       }).catch(() => {});
@@ -392,9 +410,9 @@ export class Terrain {
         const k = (j * S + i) * 4;
         d[k] = Math.min(255, r * 255); d[k + 1] = Math.min(255, g * 255); d[k + 2] = Math.min(255, b * 255); d[k + 3] = 255;
         if ((i & 1) === 0 && (j & 1) === 0) {
-          // v61 (b): stronger, aerial-readable shore mask (peaks at waterline, tapers cleanly out to ~1.3m depth)
-          const sMask = (rawDepth > -0.15 && rawDepth < 1.35)
-            ? Math.min(1, (rawDepth + 0.15) / 0.18) * Math.pow(Math.max(0, 1 - Math.max(0, rawDepth) / 1.32), 0.75)
+          // v62: narrow waterline foam ribbon (crisp thin foam right at the dark wet sand edge, < 0.42m depth)
+          const sMask = (rawDepth > -0.04 && rawDepth < 0.42)
+            ? Math.min(1, (rawDepth + 0.04) / 0.08) * Math.pow(Math.max(0, 1 - Math.max(0, rawDepth) / 0.42), 1.45)
             : 0;
           const mk = ((MS - 1 - (j >> 1)) * MS + (i >> 1)) * 4;
           const mv = Math.round(sMask * 255);
@@ -419,7 +437,7 @@ export class Terrain {
       const baseWater = texture(wMap, uv()).rgb;
       const sMask = texture(shoreMaskTex, uv()).r;
       const fAlpha = texture(foamTex, positionWorld.xz.mul(0.15).add(uFoamOff)).a;
-      const foamAmt = fAlpha.max(0.0001).pow(0.62).mul(sMask).mul(1.48).clamp(0, 1);
+      const foamAmt = fAlpha.max(0.0001).pow(0.80).mul(sMask).mul(0.95).clamp(0, 1);
       m.colorNode = mix(baseWater, vec3(0.95, 0.98, 1.0), foamAmt);
       this.waterMat = m; this._waterFoamOff = uFoamOff;
     } else {
@@ -435,7 +453,7 @@ export class Terrain {
           #include <map_fragment>
           float sMask = texture2D(uShoreMask, vMapUv).r;
           float fAlpha = texture2D(uFoamTex, vWaterW.xz * 0.15 + uFoamOff).a;
-          float foamAmt = clamp(pow(max(fAlpha, 0.0001), 0.62) * sMask * 1.48, 0.0, 1.0);
+          float foamAmt = clamp(pow(max(fAlpha, 0.0001), 0.80) * sMask * 0.95, 0.0, 1.0);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.98, 1.0), foamAmt);`);
       };
       m.customProgramCacheKey = () => 'water_foam_v60';

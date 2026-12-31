@@ -11,7 +11,7 @@ const rr = a => (Math.random() - 0.5) * 2 * a;
 export class Disasters {
   constructor(g, auto = true) {
     this.g = g; this.auto = auto; this.active = []; this.next = 110 + Math.random() * 60; this.waterLevel = -2.2; this.stormK = 0;
-    this.base = { sun: g.sun.intensity, hemi: g.hemi.intensity, fog: g.scene.fog.color.clone(), far: g.scene.fog.far, near: g.scene.fog.near, water: g.terrain.waterMat.color.clone() };
+    this.base = { sun: g.sun.intensity, hemi: g.hemi.intensity, fog: g.scene.fog.color.clone(), density: g.scene.fog.density || 0.0029, far: g.scene.fog.far || 280, near: g.scene.fog.near || 80, water: g.terrain.waterMat.color.clone() };
     this.alertEl = document.getElementById('alert'); this.flashEl = document.getElementById('flash');
   }
   // ----- triggering -----
@@ -89,7 +89,9 @@ export class Disasters {
     this.stormK += (storm - this.stormK) * Math.min(1, dt * 1.5);
     const s = this.stormK, B = this.base;
     g.sun.intensity = B.sun * (1 - 0.72 * s); g.hemi.intensity = B.hemi * (1 - 0.5 * s);
-    g.scene.fog.color.copy(B.fog).lerp(STORMC, s); g.scene.fog.far = B.far - (B.far - 120) * s; g.scene.fog.near = B.near - (B.near - 30) * s;
+    g.scene.fog.color.copy(B.fog).lerp(STORMC, s);
+    if (g.scene.fog.isFogExp2) g.scene.fog.density = B.density + (0.0115 - B.density) * s;
+    else { g.scene.fog.far = B.far - (B.far - 120) * s; g.scene.fog.near = B.near - (B.near - 30) * s; }
     if (g.scene.background && g.scene.background.isColor) g.scene.background.copy(g.scene.fog.color);
     this.rain(dt, s);
     this.waterLevel = flood; g.terrain.water.position.y = flood; g.terrain.waterMat.color.copy(B.water).lerp(MUD, Math.min(1, (flood + 2.2) / 2));

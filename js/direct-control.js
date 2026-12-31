@@ -326,6 +326,11 @@ export class DirectControl {
           tint(sc, accent);
           this._fpGlbModels[key] = sc;
           if (key === 'cockpit' && this.fpCockpitGroup) {
+            sc.traverse(o => {
+              if (!o.isMesh || !o.material) return;
+              const mats = Array.isArray(o.material) ? o.material : [o.material];
+              for (const m of mats) { m.envMapIntensity = 0.20; m.needsUpdate = true; }
+            });
             for (const ch of [...this.fpCockpitGroup.children]) this.fpCockpitGroup.remove(ch);
             sc.position.set(off[0], off[1], off[2]);
             this.fpCockpitGroup.add(sc);
@@ -649,11 +654,14 @@ export class DirectControl {
       const prevGrassVis = g.terrain && g.terrain.grass ? g.terrain.grass.visible : null;
       if (g.terrain && g.terrain.grass) { g.terrain.grass.position.y = 0; g.terrain.grass.visible = true; }
       if (typeof g.renderer.compile === 'function') {
+        const prevRt = g.renderer.getRenderTarget ? g.renderer.getRenderTarget() : null;
+        if (g.renderer.setRenderTarget) g.renderer.setRenderTarget(null);
         g.renderer.compile(g.scene, g.camera);
         if (!g.renderer.isWebGPURenderer && THREE.WebGLRenderTarget) {
-          const rt = new THREE.WebGLRenderTarget(4, 4);
-          const prevRt = g.renderer.getRenderTarget();
+          // Warm both HalfFloatType RT (EffectComposer scene pass) and default RT
+          const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
           g.renderer.setRenderTarget(rt);
+          g.renderer.compile(g.scene, g.camera);
           g.renderer.render(g.scene, g.camera);
           g.renderer.setRenderTarget(prevRt);
           rt.dispose();
@@ -679,6 +687,7 @@ export class DirectControl {
     this._ensureHud();
 
     if (mode === 'aerial') {
+      if (this.game && this.game.rim) this.game.rim.visible = true;
       this._exitToAerial();
       return true;
     }
@@ -759,7 +768,9 @@ export class DirectControl {
       }
     }
     if (this.fpTankGroup) this.fpTankGroup.visible = isFps && !this.isSpace && isVehicle;
-    if (this.fpCockpitGroup) this.fpCockpitGroup.visible = isFps && this.isSpace;
+    const showCockpit = isFps && this.isSpace;
+    if (this.fpCockpitGroup) this.fpCockpitGroup.visible = showCockpit;
+    if (this.game && this.game.rim) this.game.rim.visible = !showCockpit;
 
     // Near plane 0.1 in 1st-person so weapon/cockpit rig never clips; 0.35 in 3rd-person
     this.game.camera.near = isFps ? 0.08 : 0.35;
@@ -1069,7 +1080,7 @@ export class DirectControl {
       if (critTag) emit('sf:combat-callout', { label: critTag, tone: isCrit ? 'crit' : 'tactical' });
       if (!isCrit) isCrit = Math.random() < (this.ads ? 0.28 : 0.14);
       const isVehTarget = !hitEnt.isBuilding && hitEnt.def && hitEnt.def.armor === 'veh';
-      const armorScale = (!this.isSpace && w.role === 'rifle' && isVehTarget) ? 0.15 : 1.0;
+      const armorScale = (!this.isSpace && w.role === 'rifle' && isVehTarget) ? 0.35 : 1.0;
       const rearMult = (critTag === 'REAR FLANK 2×') ? 2.0 : (isCrit ? 1.6 : 1.0);
       const dmg = w.dmg * armorScale * rearMult;
       this.game.damage(hitEnt, dmg, this.unit, this.unit.team);
