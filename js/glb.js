@@ -17,7 +17,7 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   lm_dominion: { f: 'L4_galactic_dominion_wonder_citadel', size: 8.4 },
   // v50/v51 hero ground units & core base structures (sculpted PBR GLBs with faction_armor/faction_glow + turret_group)
   rifle: { url: 'assets/units/unit_rifleman.glb?v=64', size: 1.45, targetHeight: 2.30, preserveTree: true },
-  rocket: { url: 'assets/units/unit_rocketeer.glb?v=64', size: 1.55, targetHeight: 2.45, preserveTree: true },
+  rocket: { url: 'assets/units/unit_rocketeer.glb?v=64&r=2', size: 1.55, targetHeight: 2.45, preserveTree: true },
   harvester: { url: 'assets/units/unit_harvester.glb?v=55', size: 3.1, preserveTree: true },
   tank: { url: 'assets/units/unit_tank.glb?v=59', size: 3.5, preserveTree: true },
   cy: { url: 'assets/buildings/hq_command.glb?v=59', size: 8.8, preserveTree: true },
