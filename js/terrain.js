@@ -269,7 +269,7 @@ export class Terrain {
           for (const part of parts) {
             const isCry = part.tag === 'crystal';
             const mat = part.mat || new THREE.MeshStandardMaterial({ color: isCry ? 0xd99b2a : 0x35393f, roughness: isCry ? 0.3 : 0.92 });
-            if (!isCry) { mat.roughness = Math.max(mat.roughness || 0.85, 0.90); mat.metalness = Math.min(mat.metalness || 0.1, 0.12); if (mat.color) mat.color.multiplyScalar(0.9); }
+            if (!isCry) { mat.roughness = Math.max(mat.roughness || 0.85, 0.90); mat.metalness = Math.min(mat.metalness || 0.1, 0.12); if (mat.color) { const lum = mat.color.r * 0.299 + mat.color.g * 0.587 + mat.color.b * 0.114; mat.color.lerp(new THREE.Color(lum, lum, lum), 0.30); mat.color.multiply(new THREE.Color(0.76, 0.80, 0.86)); } }
             part.mat = mat;
           }
           if (parts.length) models.push(parts);

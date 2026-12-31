@@ -22,6 +22,12 @@ body[data-race="Nordic"] {
   --aaa-tex: repeating-linear-gradient(115deg, rgba(255, 255, 255, .028) 0 2px, transparent 2px 9px);
   --aaa-beam: linear-gradient(90deg, transparent 0%, #cfd6dc 18%, #fffaf0 50%, #cfd6dc 82%, transparent 100%);
 }
+body[data-race="Anunnaki"] {
+  --aaa-acc: #E8B547; --aaa-acc-hi: #FFE1A0; --aaa-glow: rgba(232, 181, 71, .34);
+  --aaa-panel: #1A140A;
+  --aaa-tex: repeating-linear-gradient(45deg, rgba(232, 181, 71, .04) 0 1px, transparent 1px 6px);
+  --aaa-beam: linear-gradient(90deg, transparent 0%, #E8B547 18%, #FFE1A0 50%, #E8B547 82%, transparent 100%);
+}
 body[data-race="Mantis"] {
   --aaa-acc: #ff8a2a; --aaa-acc-hi: #ffc890; --aaa-glow: rgba(255, 138, 42, .32);
   --aaa-tex: repeating-linear-gradient(60deg, rgba(255, 138, 42, .05) 0 1px, transparent 1px 6px), repeating-linear-gradient(-60deg, rgba(255, 138, 42, .05) 0 1px, transparent 1px 6px);

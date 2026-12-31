@@ -7,7 +7,7 @@ import { TEAM_COLORS, BUILD } from './defs.js';
 export const SEG = 6;
 const mats = {};
 const M = (c, o = {}) => mats[c + JSON.stringify(o)] || (mats[c + JSON.stringify(o)] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.4, ...o }));
-const RACE_COL = { BlueAvian: 0x6fb6ff, Reptilian: 0x6fbf4a, Nordic: 0xcdb98a, Mantis: 0x8fcf5a };
+const RACE_COL = { BlueAvian: 0x6fb6ff, Reptilian: 0x6fbf4a, Nordic: 0xcdb98a, Mantis: 0x8fcf5a, Anunnaki: 0xe8b547 };
 
 function procedural(type, race) {
   const g = new THREE.Group(), c = RACE_COL[race] || 0x999999, base = M(0x5a5f66), acc = M(c, { emissive: c, emissiveIntensity: 0.25 });

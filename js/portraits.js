@@ -21,6 +21,7 @@ export const BIO = {
   berserker: { role: 'Nordic · melee raider', text: 'Fur-clad axe warrior of the tall, fair "Nordic" visitors. Fights harder when wounded (+50% attack speed under half HP) and plunders enemy refineries and harvesters. Cannot hit air units.' },
   swarmling: { role: 'Mantis · swarm', text: 'Cheap, fast insectoid drone. Cannot bite air units. Alone it is nothing; a hundred of them strip a base to the bones.' },
   queen: { role: 'Mantis · hive queen (max 1)', text: 'The cold intelligence at the centre of the hive. Spits acid, heals nearby Mantis and births a Swarmling every 12 seconds.' },
+  warlord: { role: 'Anunnaki · winged warlord (max 2)', text: 'Bronze-armoured winged commander of the Anunnaki. Heavy armour, high firepower and commanding presence.' },
   turret: { role: 'Defense · ground turret (needs power)', text: 'Your race\'s base gun: Avian light-lance, Reptilian acid bulb, Nordic rune ballista or Mantis claw-spine launcher. Auto-targets ground units in range; goes silent when your power runs short. Cannot hit air.' },
   aaturret: { role: 'Defense · anti-air turret (needs power)', text: 'Sky-watching flak emplacement in your race\'s style. Auto-targets air units only, with long range and heavy rockets. Build one when enemy Orb Gliders show up.' },
   wall: { role: 'Defense · wall segment', text: 'A 6-unit wall section. Drag a line to lay several; ends snap to your existing walls. Blocks every unit, friend or foe, so leave room for a Gate.' },
@@ -34,7 +35,7 @@ export const BIO = {
 // Portraits render a few per frame from Game.frame() (portraitQueue().step), right before the game's own render in the same
 // rAF, so the canvas never presents a portrait-sized frame. Startup no longer pays for all of them (2.3 s on SwiftShader).
 export function portraitQueue(renderer, team, tierOf = () => 0, size = 160) {
-  const out = {}, types = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion', 'vault', 'orb', 'shifter', 'berserker', 'swarmling', 'queen', 'wonder', 'turret', 'aaturret', 'wall', 'gate'];
+  const out = {}, types = ['cy', 'power', 'refinery', 'barracks', 'factory', 'rifle', 'rocket', 'tank', 'harvester', 'lm_colony', 'lm_interstellar', 'lm_dominion', 'vault', 'orb', 'shifter', 'berserker', 'swarmling', 'queen', 'warlord', 'wonder', 'turret', 'aaturret', 'wall', 'gate'];
   let scene = null, cam = null;
   const q = { out, pending: types.slice(), done: false, onDone: null };
   q.step = (n = 2) => {

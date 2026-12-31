@@ -498,6 +498,7 @@ export function makeMesh(type, team, r = 1, tier = 0) {
     case 'swarmling': swarmling(g, root, pbr('team' + team)); break;
     case 'queen': queen(g, root, pbr('team' + team)); break;
     case 'orb': orb(g, root, pbr('team' + team)); break;
+    case 'warlord': soldier(g, root, rmat('anunnakiGold', { color: 0xe8b547, roughness: 0.35, metalness: 0.65 }), false); break;
     default: building(type, g, root, T);
   }
   const ring = makeRing(team, r); // team-coloured selection ring + race emblem marker

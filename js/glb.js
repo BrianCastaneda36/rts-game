@@ -16,8 +16,8 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   lm_interstellar: { f: 'L3_interstellar_orbital_spire', size: 7.0 },
   lm_dominion: { f: 'L4_galactic_dominion_wonder_citadel', size: 8.4 },
   // v50/v51 hero ground units & core base structures (sculpted PBR GLBs with faction_armor/faction_glow + turret_group)
-  rifle: { url: 'assets/units/unit_rifleman.glb?v=60', size: 1.45, preserveTree: true },
-  rocket: { url: 'assets/units/unit_rocketeer.glb?v=60', size: 1.55, preserveTree: true },
+  rifle: { url: 'assets/units/unit_rifleman.glb?v=63', size: 1.45, targetHeight: 2.30, preserveTree: true },
+  rocket: { url: 'assets/units/unit_rocketeer.glb?v=63', size: 1.55, targetHeight: 2.45, preserveTree: true },
   harvester: { url: 'assets/units/unit_harvester.glb?v=55', size: 3.1, preserveTree: true },
   tank: { url: 'assets/units/unit_tank.glb?v=59', size: 3.5, preserveTree: true },
   cy: { url: 'assets/buildings/hq_command.glb?v=59', size: 8.8, preserveTree: true },
@@ -34,6 +34,7 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   // wave 1 race units (v1 GLBs; drop-in replace the files for v2)
   orb: { f: '13_avian_orb_glider', size: 3.0 }, shifter: { f: '14_reptilian_shapeshifter', size: 1.3, run: [0.65, 0.5] }, berserker: { f: '15_nordic_berserker', size: 1.5 },
   swarmling: { f: '16_mantis_swarmling', size: 1.4, run: [0.35, 0.25] }, queen: { f: '17_mantis_hive_queen', size: 4.2 },
+  warlord: { url: 'assets/units/bronze_winged_warlord_static.glb?v=63', lodFarUrl: 'assets/units/bronze_winged_warlord_static_lod_far.glb?v=63', size: 1.6, scale: 1.0, preserveTree: true },
   turret_BlueAvian: { f: '05_avian_turret', size: 3.2, v2: '05_avian_turret_v2' }, gate_BlueAvian: { f: '05b_avian_gate', size: 6, axis: true }, wall_BlueAvian: { f: '06_avian_wall', size: 6, axis: true },
   turret_Reptilian: { f: '07_reptilian_turret', size: 3.2, v2: '07_reptilian_turret_v2' }, gate_Reptilian: { f: '07b_reptilian_gate', size: 6, axis: true }, wall_Reptilian: { f: '08_reptilian_wall', size: 6, axis: true },
   turret_Nordic: { f: '09_nordic_turret', size: 3.2, v2: '09_nordic_turret_v2' }, gate_Nordic: { f: '09b_nordic_gate', size: 6, axis: true }, wall_Nordic: { f: '10_nordic_wall', size: 6, axis: true },
@@ -63,7 +64,7 @@ async function loadOne(loader, merge, key, d) {
       tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
     });
     const box = new THREE.Box3().setFromObject(scene), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-    const k = d.size / Math.max(sz.x, sz.z, 0.001);
+    const k = d.scale != null ? d.scale : (d.targetHeight ? d.targetHeight / Math.max(sz.y, 0.001) : d.size / Math.max(sz.x, sz.z, 0.001));
     const offset = new THREE.Vector3(-c.x * k, -box.min.y * k, -c.z * k);
     GLB.models[key] = { tree: true, scene, k, offset, height: sz.y * k };
     GLB.tris[key] = Math.round(tris);
@@ -154,7 +155,7 @@ const BASIS = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basi
 const ESSENTIAL = ['lm_planetfall', 'rifle', 'rocket', 'demolition', 'harvester', 'tank', 'cy', 'power', 'barracks', 'factory', 'refinery', 'biofarm', 'vault', 'beacon', 'turret_bldg', 'aa_turret'];
 const QUEUE = []; let active = 0; const CONC = 3;
 GLB.halt = () => { GLB.halted = true; window.__sfNoWorkers = true; QUEUE.length = 0; GLB._loader = null; try { if (GLB.ktx2Loader && GLB.ktx2Loader.dispose) GLB.ktx2Loader.dispose(); } catch (e) {} }; // page replacement: no new fetches, decoder workers terminated
-export const RACE_KEYS = r => ({ BlueAvian: ['orb'], Reptilian: ['shifter'], Nordic: ['berserker'], Mantis: ['swarmling', 'queen'] }[r] || [])
+export const RACE_KEYS = r => ({ BlueAvian: ['orb'], Reptilian: ['shifter'], Nordic: ['berserker'], Mantis: ['swarmling', 'queen'], Anunnaki: ['warlord'] }[r] || [])
   .concat(['turret_', 'aa_', 'wall_', 'gate_'].map(p => p + r));
 function want(k, front) {
   if (!DEFS[k]) return Promise.resolve(false);

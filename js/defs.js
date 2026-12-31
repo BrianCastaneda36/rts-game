@@ -33,10 +33,11 @@ export const UNIT = {
   berserker: { name: 'Berserker', cost: 180, hp: 175, speed: 4.4, range: 1.8, dmg: 22, rof: 0.8, weapon: 'bullet', armor: 'inf', r: 0.55, from: 'barracks', time: 5, melee: true, race: 'Nordic' },
   swarmling: { name: 'Swarmling', cost: 100, hp: 80, speed: 5.2, range: 1.5, dmg: 8, rof: 0.6, weapon: 'bullet', armor: 'inf', r: 0.45, from: 'barracks', time: 2.2, melee: true, race: 'Mantis' },
   queen:     { name: 'Hive Queen', cost: 1500, hp: 1400, speed: 2.4, range: 7, dmg: 45, rof: 2.2, weapon: 'shell', armor: 'veh', r: 1.6, from: 'factory', time: 18, muzzle: 2.2, race: 'Mantis', age: 2, limit: 1 },
+  warlord:   { name: 'Winged Warlord', cost: 650, hp: 620, speed: 4.2, range: 9.5, dmg: 36, rof: 1.3, weapon: 'bullet', armor: 'inf', r: 0.75, from: 'barracks', time: 10, muzzle: 1.2, air: 0.8, race: 'Anunnaki', limit: 2 },
   harvester: { name: 'Harvester', cost: 700, hp: 750, speed: 4.2, range: 0,  dmg: 0,  rof: 1,   weapon: null,     armor: 'veh', r: 1.4, from: 'factory',  time: 12, cap: 300 },
 };
 export const MULT = {
-  bullet: { inf: 1.0, veh: 0.55, bld: 0.3 },
+  bullet: { inf: 1.0, veh: 0.66, bld: 0.3 },
   rocket: { inf: 0.5, veh: 1.5, bld: 1.2 },
   shell:  { inf: 0.6, veh: 1.0, bld: 1.0 },
 };

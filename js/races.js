@@ -1,5 +1,5 @@
 // Wave 1 races, drawn from real-world UFO / contact lore. Each race modifies base stats and adds unique units.
-export const RACE_KEYS = ['BlueAvian', 'Reptilian', 'Nordic', 'Mantis'];
+export const RACE_KEYS = ['BlueAvian', 'Reptilian', 'Nordic', 'Mantis', 'Anunnaki'];
 export const RACES = {
   BlueAvian: {
     name: 'Blue Avians', icon: '🪶', clip: 'CUT_RaceIntro_BlueAvian_01.mp4',
@@ -24,6 +24,12 @@ export const RACES = {
     lore: 'Insectoid "mantis" entities from abduction testimony, described as a cold, hive-minded intelligence.',
     perk: 'Hive: 15% faster production, +5% unit speed, +5% damage, cheap Swarmlings, and a Hive Queen that births and heals the swarm. -10% HP.',
     speed: 1.05, range: 1.0, sight: 0, hp: 0.9, dmg: 1.05, prod: 1.15, defNames: { turret: 'Claw-Spine Launcher', aaturret: 'Spine Array', wall: 'Chitin Wall', gate: 'Chitin Gate' }, units: ['swarmling', 'queen'],
+  },
+  Anunnaki: {
+    name: 'Anunnaki', icon: '🦅', clip: null,
+    lore: 'Ancient winged star-lords of Mesopotamian myth, descending in gilded bronze armour.',
+    perk: 'Solar Dominion: +10% unit HP, +8% damage, +2 sight, and the Bronze Winged Warlord hero unit.',
+    speed: 1.0, range: 1.0, sight: 2, hp: 1.10, dmg: 1.08, defNames: { turret: 'Solar Obelisk', aaturret: 'Sun-Lance AA', wall: 'Ziggurat Wall', gate: 'Ziggurat Gate' }, units: ['warlord'],
   },
 };
 export const randomRace = () => RACE_KEYS[Math.floor(Math.random() * RACE_KEYS.length)];

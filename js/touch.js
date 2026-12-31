@@ -34,7 +34,7 @@ export class Touch {
     if (this.state === 'multi' && ts.length >= 2) {
       const a = this.pt(ts[0]), b = this.pt(ts[1]), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist = Math.hypot(a.x - b.x, a.y - b.y);
       this.pan(mid.x - this.mid.x, mid.y - this.mid.y);
-      if (this.dist > 10) g.camDist = Math.max(22, Math.min(140, g.camDist * this.dist / Math.max(10, dist)));
+      if (this.dist > 10) g.camDist = Math.max(22, Math.min(190, g.camDist * this.dist / Math.max(10, dist)));
       this.mid = mid; this.dist = dist; return;
     }
     if (ts.length !== 1) return;

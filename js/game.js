@@ -205,7 +205,7 @@ export class Game {
     this.groundAtmo = !this.isSpaceMode ? createGroundMotesAndBeams(scene) : null;
     this.shakeAmt = 0; this.dmgNums = []; this.showDmg = true; this.quality = defaultTier(renderer);
     this.fx.onBoom = (pos, size) => { const d = Math.hypot(pos.x - this.camTarget.x, pos.z - this.camTarget.z); this.addShake(size * 0.55 * Math.max(0, 1 - d / (40 + this.camDist * 0.6))); };
-    this.camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.5, 1200);
+    this.camera = new THREE.PerspectiveCamera(RTS_FOV, innerWidth / innerHeight, 0.5, 1200); // v62 cinematic: narrower FOV (was 50)
     this.camTarget = new THREE.Vector3(BASES[this.me].x - Math.sign(BASES[this.me].x) * 12, 0, BASES[this.me].z - Math.sign(BASES[this.me].z) * 12); this.camDist = 52;
     // render pipeline (post-processing) is built before the first frame; nothing renders until it exists (see post.js)
     this.pipe = null; this.pipePending = true; this._probeAt = 12; this._drawn = 0;
@@ -318,6 +318,7 @@ export class Game {
       for (let i = 0; i < 3; i++) this.createUnit(t, 'rifle', b.x + dx * 9 + i * 1.5, b.z + dz * 7);
       for (let i = 0; i < 2; i++) this.createUnit(t, 'tank', b.x + dx * 12 + i * 3, b.z + dz * 11);
       if (this.isHuman(t) && !this.isSpaceMode) { this.createUnit(t, 'demolition', b.x + dx * 10.5, b.z + dz * 9.5); this.createUnit(t, 'harvester', b.x + dx * 7.5, b.z + dz * 11.5); }
+      if (this.slots[t] && this.slots[t].race === 'Anunnaki' && !this.isSpaceMode) this.createUnit(t, 'warlord', b.x + dx * 9.5, b.z + dz * 10.5);
     });
   }
   bdef(team, type) { const d = BUILD[type], n = d.defense && this.raceOf(team).defNames; return n && n[type] ? { ...d, name: n[type] } : d; }
@@ -779,7 +780,7 @@ export class Game {
         if (p.weapon !== 'bullet') this.fx.explosion(p.aim, p.P.boom * (p.weapon === 'shell' ? 0.85 : 0.7), { debris: arm === 'veh' || arm === 'bld' ? 4 : 2 });
         if (!p.target.dead) {
           const arm = p.target.isBuilding ? 'bld' : p.target.def.armor;
-          const armMult = (p.weapon === 'bullet' && arm === 'veh') ? Math.max(0.55, MULT[p.weapon][arm]) : MULT[p.weapon][arm];
+          const armMult = (p.weapon === 'bullet' && arm === 'veh') ? Math.max(0.66, MULT[p.weapon][arm]) : MULT[p.weapon][arm];
           this.damage(p.target, p.dmg * armMult * (0.82 + Math.random() * 0.36), p.attacker, p.team);
           if (p.flank) {
             this.fx.impact(p.aim, 'bullet', 'veh');
@@ -1381,13 +1382,19 @@ export class Game {
     let px = 0, pz = 0; const k = this.keys, m = this.mouse;
     if (k.KeyA || k.ArrowLeft) px--; if (k.KeyD || k.ArrowRight) px++; if (k.KeyW || k.ArrowUp) pz--; if (k.KeyS || k.ArrowDown) pz++;
     if (m.inside && !this.drag) { if (m.x < 10) px--; if (m.x > innerWidth - 10) px++; if (m.y < 10) pz--; if (m.y > innerHeight - 10) pz++; }
-    if (this.zoomTo != null) { this.camDist += (this.zoomTo - this.camDist) * Math.min(1, dt * 9); if (Math.abs(this.zoomTo - this.camDist) < 0.05) { this.camDist = this.zoomTo; this.zoomTo = null; } }
+    // v62 cinematic RTS camera: frame-rate independent damping on zoom and pan (camTarget stays the input goal, camLook is the eased view)
+    if (this.zoomTo != null) { this.camDist += (this.zoomTo - this.camDist) * (1 - Math.exp(-dt * 7)); if (Math.abs(this.zoomTo - this.camDist) < 0.05) { this.camDist = this.zoomTo; this.zoomTo = null; } }
     const sp = this.camDist * 0.9 * dt, t = this.camTarget;
     t.x = Math.max(-95, Math.min(95, t.x + px * sp)); t.z = Math.max(-95, Math.min(95, t.z + pz * sp));
-    audio.setListener(t.x, t.z, this.camDist); audio.tick();
-    const pitch = 0.86 + 0.12 * Math.min(1, (this.camDist - 22) / 100); // a little lower and more cinematic when zoomed in
-    this.camera.position.set(t.x, 1 + this.camDist * Math.sin(pitch), t.z + this.camDist * Math.cos(pitch));
-    this.camera.lookAt(t.x, 1, t.z);
+    const L = this.camLook || (this.camLook = this.camTarget.clone());
+    if (Math.hypot(t.x - L.x, t.z - L.z) > 60) L.copy(t); // teleport (minimap jump across the map / DC exit far away): don't glide
+    const kp = 1 - Math.exp(-dt * 9); L.x += (t.x - L.x) * kp; L.z += (t.z - L.z) * kp;
+    if (Math.abs(t.x - L.x) < 0.01) L.x = t.x; if (Math.abs(t.z - L.z) < 0.01) L.z = t.z;
+    audio.setListener(L.x, L.z, this.camDist); audio.tick();
+    const pitch = rtsPitch(this.camDist);
+    this.camera.position.set(L.x, 1 + this.camDist * Math.sin(pitch), L.z + this.camDist * Math.cos(pitch));
+    this.camera.lookAt(L.x, 1, L.z);
+    if (this.camera.fov !== RTS_FOV && !(this.dc && this.dc.active)) { this.camera.fov = RTS_FOV; this.camera.updateProjectionMatrix(); }
     if (this.shakeAmt > 0.001) { const a = this.shakeAmt * this.shakeAmt * 0.6; this.camera.position.x += (Math.random() - .5) * a; this.camera.position.y += (Math.random() - .5) * a; this.camera.position.z += (Math.random() - .5) * a; this.camera.rotation.z += (Math.random() - .5) * a * 0.01; this.shakeAmt *= Math.max(0, 1 - dt * 6); }
   }
   resize() { this.renderer.setSize(innerWidth, innerHeight); if (this.pipe) this.pipe.resize(); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.ui.resize(); }
@@ -1582,7 +1589,7 @@ export class Game {
       }
     });
     c.addEventListener('dblclick', e => { if (this.over || this.placing) return; const ent = this.pick(e.clientX, e.clientY); if (ent && ent.team === this.me && !ent.isBuilding) this.selectSameType(ent, e.shiftKey); }); // double-click: every on-screen unit of that type
-    c.addEventListener('wheel', e => { e.preventDefault(); this.zoomTo = Math.max(22, Math.min(140, (this.zoomTo ?? this.camDist) * (1 + Math.sign(e.deltaY) * 0.12))); }, { passive: false }); // smooth zoom (eased in updateCamera)
+    c.addEventListener('wheel', e => { e.preventDefault(); this.zoomTo = Math.max(22, Math.min(190, (this.zoomTo ?? this.camDist) * (1 + Math.sign(e.deltaY) * 0.12))); }, { passive: false }); // smooth zoom (eased in updateCamera)
     window.addEventListener('keydown', e => {
       const pz = this.pause;
       if (pz && (e.code === 'Escape' || e.code === 'KeyP' || e.code === 'F10') && !cutscenePlaying() && !this.over && !e.repeat) { // Esc first cancels a placement; otherwise Esc/P/F10 open or close the pause menu
@@ -1627,4 +1634,14 @@ export class Game {
     window.addEventListener('keyup', e => { this.keys[e.code] = false; });
     window.addEventListener('blur', () => { this.keys = {}; });
   }
+}
+
+// v63 cinematic RTS camera: 38 deg vertical FOV and a zoom-dependent pitch curve.
+// Elevation above the horizon: 48.5 deg when zoomed in (distance <= 30), 53.5 deg at the default distance 52.
+export const RTS_FOV = 38;
+export function rtsPitch(dist) {
+  const deg = dist <= 52
+    ? 48.5 + 5 * Math.max(0, Math.min(1, (dist - 30) / (52 - 30)))
+    : 53.5 + 4.5 * Math.min(1, (dist - 52) / (190 - 52));
+  return deg * Math.PI / 180;
 }
