@@ -12,6 +12,20 @@ export const AGES_START = {
 
 export const AGES_MAX_POP = 200;
 
+// Ages-mode AI economy only. Hard keeps the previous Normal/standard gathering pace.
+export const AGES_AI_DIFFICULTY = {
+  easy:   { gather: 0.65, firstAgeUpDelay: 20 },
+  normal: { gather: 0.60, firstAgeUpDelay: 0 },
+  hard:   { gather: 1.00, firstAgeUpDelay: 0 },
+};
+export function agesAIDifficulty(difficulty) {
+  return AGES_AI_DIFFICULTY[difficulty] || AGES_AI_DIFFICULTY.normal;
+}
+export function agesGatherMultiplier(game, team) {
+  if (!game.isAgesMode || game.isHuman(team)) return 1;
+  return agesAIDifficulty(game.difficulty).gather;
+}
+
 // Global gather speed multiplier over raw spec base rates so Stone->Bronze hits the spec's 3:30 target.
 export const AGES_GATHER_SCALE = 2.35;
 

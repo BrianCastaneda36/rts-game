@@ -2,7 +2,7 @@
 import { THREE } from './T.js';
 import { heightAt, BASES } from './terrain.js';
 import { makeStump, makeBerryBush, makeStoneOutcrop, makeDeer, makeOre, geo, pbr } from './models.js';
-import { AGES_NODES, AGES_ERAS, AGES_GATHER_SCALE } from './ages-defs.js';
+import { AGES_NODES, AGES_ERAS, AGES_GATHER_SCALE, agesGatherMultiplier } from './ages-defs.js';
 
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const posObj = p => ({ x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) });
@@ -243,7 +243,7 @@ export function updateWorker(game, u, dt) {
   const age = tm.age || 0;
   const era = AGES_ERAS[age] || AGES_ERAS[0];
   const cap = u.def.cap || 10;
-  const econMult = game.isHuman(u.team) ? 1.0 : (game.difficulty === 'easy' ? 0.7 : game.difficulty === 'hard' ? 1.25 : 1.0);
+  const econMult = agesGatherMultiplier(game, u.team);
   const harvestMult = (era.harvest || 1.0) * econMult * AGES_GATHER_SCALE;
 
   if (u.moveTo && u.wstate === 'idle') {

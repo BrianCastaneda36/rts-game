@@ -5,7 +5,7 @@ import { Terrain, heightAt, rayGround, BASES, ORE_FIELDS, fordSlow } from './ter
 import { FordArt } from './fordArt.js';
 import { BUILD, UNIT, MULT, AGES, LANDMARKS, WONDER_HOLD } from './defs.js';
 import { EventBus } from './events.js';
-import { AGES_ERAS, AGES_BUILD, AGES_UNIT, AGES_START, AGES_LANDMARKS, AGES_MAX_POP, hasResources, spendResources, refundResources, missingResourceMsg } from './ages-defs.js';
+import { AGES_ERAS, AGES_BUILD, AGES_UNIT, AGES_START, AGES_LANDMARKS, AGES_MAX_POP, hasResources, spendResources, refundResources, missingResourceMsg, agesGatherMultiplier } from './ages-defs.js';
 import { spawnAgesNodes, nearestNode, assignWorkerToResource, assignWorkerToBuild, updateWorker, updateTradeCarts } from './ages-sim.js';
 import { playCutscene, cutscenePlaying, CLIPS } from './cutscene.js';
 import { toast, sfNotify } from './menu.js';
@@ -804,7 +804,7 @@ export class Game {
       case 'harvest': {
         const n = u.oreTarget; u.mood = 'harvesting'; audio.play('harvest', u.pos);
         if (!n || n.amount <= 0) { u.hstate = 'toOre'; break; }
-        const take = Math.min(35 * this.mods[u.team].harvest * dt, n.amount, cap - u.cargo); n.amount -= take; u.cargo += take;
+        const take = Math.min(35 * this.mods[u.team].harvest * agesGatherMultiplier(this, u.team) * dt, n.amount, cap - u.cargo); n.amount -= take; u.cargo += take;
         n.mesh.scale.setScalar(0.4 + 0.6 * n.amount / n.max); n.mesh.rotation.y += dt;
         if (n.amount <= 0) this.scene.remove(n.mesh);
         if (u.cargo >= cap - 0.01) u.hstate = 'toRef';

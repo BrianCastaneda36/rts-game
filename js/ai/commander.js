@@ -3,7 +3,7 @@ import { THREE } from '../T.js';
 import { Brain, STRATEGIES, PRODUCTS, FEATURES, sample } from './brain.js';
 import { BUILD, UNIT } from '../defs.js';
 import { assignWorkerToResource, nearestNode } from '../ages-sim.js';
-import { AGES_NODES, AGES_ERAS, AGES_GATHER_SCALE } from '../ages-defs.js';
+import { AGES_NODES, AGES_ERAS, AGES_GATHER_SCALE, agesAIDifficulty, agesGatherMultiplier } from '../ages-defs.js';
 import { lineSegments, SEG } from '../defense.js';
 // Save for the next landmark once its prerequisites are met. Optional buildings are
 // allowed only when the reserve remains intact or the landmark would be delayed <= 15 s.
@@ -423,6 +423,12 @@ export class Commander {
     // Helper to place an Ages building near TC or near a resource
     const tryBuild = (type, nearPos = null) => {
       if (g.reqWhy(t, type) || !g.canAfford(t, g.costOf(t, type))) return false;
+      // Easy waits after it can first afford its first landmark; resources stay reserved meanwhile.
+      const delay = agesAIDifficulty(g.difficulty || this.diff).firstAgeUpDelay;
+      if (delay > 0 && age === 0 && type === 'lm_bronze') {
+        if (this._agesFirstReady == null) this._agesFirstReady = g.time;
+        if (g.time - this._agesFirstReady < delay) return false;
+      }
       const origin = nearPos || tc.pos;
       for (let i = 0; i < 24; i++) {
         const a = Math.random() * Math.PI * 2;
@@ -458,7 +464,7 @@ export class Commander {
     const currentGatherRates = () => {
       if (gatherRates) return gatherRates;
       gatherRates = { food: 0, wood: 0, stone: 0, ore: 0 };
-      const econ = g.difficulty === 'easy' ? 0.7 : g.difficulty === 'hard' ? 1.25 : 1.0;
+      const econ = agesGatherMultiplier(g, t);
       const mult = ((AGES_ERAS[age] || AGES_ERAS[0]).harvest || 1) * econ * AGES_GATHER_SCALE;
       for (const w of workers) {
         if (!w.wstate || w.wstate === 'idle' || w.wstate === 'build' || w.wstate === 'toBuild') continue;
@@ -472,7 +478,7 @@ export class Commander {
         gatherRates[r] += base * mult * (camp ? 0.88 : 0.72);
       }
       if (g.has(t, 'refinery')) {
-        gatherRates.ore += 18 * g.entities.filter(e => !e.dead && e.team === t && e.type === 'harvester').length;
+        gatherRates.ore += 18 * econ * g.entities.filter(e => !e.dead && e.team === t && e.type === 'harvester').length;
       }
       return gatherRates;
     };
