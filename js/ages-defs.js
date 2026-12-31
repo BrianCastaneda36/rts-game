@@ -43,8 +43,8 @@ export const AGES_BUILD = {
   house:          { name: 'House',           cost: { wood: 30 },                         hp: 350,  r: 1.8, power: 0,   time: 18,  age: 0, popCap: 5,  isHouse: true, model: 'house' },
   lumber_camp:    { name: 'Lumber Camp',     cost: { wood: 100 },                        hp: 450,  r: 2.0, power: 0,   time: 20,  age: 0, dropoff: ['wood'], countsForAge: 0, model: 'lumber_camp' },
   mill:           { name: 'Mill',            cost: { wood: 100 },                        hp: 450,  r: 2.0, power: 0,   time: 20,  age: 0, dropoff: ['food'], countsForAge: 0, model: 'mill' },
-  mining_camp:    { name: 'Mining Camp',     cost: { wood: 100 },                        hp: 500,  r: 2.0, power: 0,   time: 20,  age: 0, dropoff: ['stone', 'ore'], countsForAge: 0, model: 'mining_camp' },
-  hut_barracks:   { name: 'Hut Barracks',    cost: { wood: 150 },                        hp: 650,  r: 2.6, power: 0,   time: 30,  age: 0, countsForAge: 0, model: 'hut_barracks' },
+  mining_camp:    { name: 'Mining Camp',     cost: { wood: 60 },                        hp: 500,  r: 2.0, power: 0,   time: 20,  age: 0, dropoff: ['stone', 'ore'], countsForAge: 0, model: 'mining_camp' },
+  hut_barracks:   { name: 'Hut Barracks',    cost: { wood: 100 },                        hp: 650,  r: 2.6, power: 0,   time: 30,  age: 0, countsForAge: 0, model: 'hut_barracks' },
   palisade:       { name: 'Palisade Wall',   cost: { wood: 3 },                          hp: 300,  r: 1.0, power: 0,   time: 4,   age: 0, defense: true, seg: true, len: 6, thick: 1.2, model: 'palisade' },
 
   // Bronze Age (1)
@@ -78,8 +78,8 @@ export const AGES_BUILD = {
   // Age-up Landmarks (AoE4 style)
   lm_bronze:      { name: 'Bronze Foundry',  cost: { food: 300, wood: 150 },             hp: 1200, r: 3.0, power: 0,   time: 30,  landmark: 1, reqEraBuildings: { era: 0, count: 2 }, model: 'lm_bronze' },
   lm_iron:        { name: 'Iron Keep',       cost: { food: 900, stone: 350, ore: 250 },  hp: 1600, r: 3.2, power: 0,   time: 60,  landmark: 2, reqEraBuildings: { era: 1, count: 2 }, model: 'lm_iron' },
-  lm_industrial:  { name: 'Industrial Spire',cost: { food: 1250, stone: 500, ore: 750 }, hp: 2000, r: 3.4, power: 0,   time: 100,  landmark: 3, reqEraBuildings: { era: 2, count: 2 }, model: 'lm_industrial' },
-  lm_space:       { name: 'Starfall Gate',   cost: { food: 1430, stone: 715, ore: 1210 },hp: 2600, r: 4.0, power: 0,   time: 110,  landmark: 4, req: 'factory', model: 'lm_space' },
+  lm_industrial:  { name: 'Industrial Spire',cost: { food: 1250, stone: 500, ore: 750 }, hp: 2000, r: 3.4, power: 0,   time: 110,  landmark: 3, reqEraBuildings: { era: 2, count: 2 }, model: 'lm_industrial' },
+  lm_space:       { name: 'Starfall Gate',   cost: { food: 1430, stone: 715, ore: 1210 },hp: 2600, r: 4.0, power: 0,   time: 125,  landmark: 4, req: 'factory', model: 'lm_space' },
 };
 
 // Units in Ages mode (exact spec values)
