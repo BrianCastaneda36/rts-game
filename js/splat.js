@@ -5,6 +5,10 @@
 import { THREE } from './T.js';
 import { GLB } from './glb.js';
 
+// v64: base plateau positions (same as BASES in terrain.js) and plateau albedo multiplier.
+const BASES = [{ x: -60, z: 60 }, { x: 60, z: -60 }, { x: 60, z: 60 }, { x: -60, z: -60 }];
+const PLATEAU_ALBEDO = 0.66;
+
 // v63: slight terrain-only saturation lift; the overall grade keeps saturation restrained.
 const terrainSat = new URLSearchParams(location.search).get('grade') === '0' ? 1.0 : 1.18;
 const LAYERS = ['grass', 'dirt', 'rock', 'sand'];
@@ -118,6 +122,16 @@ export function makeSplatMaterial(renderer, base, tx) {
       vec3 micro = mix(texture2D(tG, w * 0.16).rgb, texture2D(tD, w * 0.18).rgb, wt.y);
       float microLum = dot(micro, vec3(0.30, 0.58, 0.12));
       finalCol *= mix(1.0, 0.76 + microLum * 0.52, sfNearF * 0.65);
+      // v64: darken sandy/dry-dirt base plateaus (splat + baked albedo), blended with grass and dirt patches.
+      // Mid-map is unchanged; close third-person views keep more of their brightness.
+      float sfBaseD = min(min(length(w - vec2(-60.0, 60.0)), length(w - vec2(60.0, -60.0))),
+                          min(length(w - vec2(60.0, 60.0)), length(w - vec2(-60.0, -60.0))));
+      float sfPatch = 0.5 + 0.25 * sin(w.x * 0.16 + sin(w.y * 0.11) * 1.8) + 0.25 * cos(w.y * 0.14 - sin(w.x * 0.09) * 1.6);
+      float sfPlateau = 1.0 - smoothstep(34.0, 58.0, sfBaseD + (sfPatch - 0.5) * 6.0);
+      sfPlateau *= mix(0.40, 1.0, smoothstep(7.0, 18.0, cameraPosition.y - vTW.y));
+      vec3 sfVar = mix(vec3(1.06, 0.92, 0.76), vec3(0.68, 0.91, 0.52), smoothstep(0.30, 0.70, sfPatch));
+      vec3 sfPlateauCol = mix(finalCol, vec3(dot(finalCol, vec3(0.2126, 0.7152, 0.0722))), 0.15) * sfVar * ${PLATEAU_ALBEDO.toFixed(2)};
+      finalCol = mix(finalCol, sfPlateauCol, sfPlateau);
       float sfWetShore = smoothstep(-1.45, -2.18, vTW.y);
       vec3 wetMud = mix(cs * 0.28, vec3(0.14, 0.11, 0.07), 0.58);
       finalCol = mix(finalCol, wetMud * (0.72 + 0.48 * dot(finalCol, vec3(0.3, 0.58, 0.12))), sfWetShore * 0.88);
@@ -152,14 +166,14 @@ export function makeSplatMaterial(renderer, base, tx) {
         normal = normalize( tbn * mapN );
       #endif`);
   };
-  m.customProgramCacheKey = () => 'splat4_pbr_v63';
+  m.customProgramCacheKey = () => 'splat4_pbr_v64';
   return m;
 }
 
 function tslSplat(base, diff, nor, rough, splat, macro) {
   const {
     texture, uv, positionWorld, cameraPosition, normalGeometry,
-    vec2, vec3, vec4, float, max, dot, abs, pow, step, mix, smoothstep,
+    vec2, vec3, vec4, float, max, min, dot, abs, pow, step, mix, smoothstep,
     sin, cos, floor, fract, clamp, normalMap,
   } = THREE;
   macro.colorSpace = THREE.NoColorSpace;
@@ -226,6 +240,19 @@ function tslSplat(base, diff, nor, rough, splat, macro) {
   const micro = mix(texture(diff[0], w.mul(0.16)).rgb, texture(diff[1], w.mul(0.18)).rgb, wt.y);
   const microLum = dot(micro, vec3(0.30, 0.58, 0.12));
   finalCol = finalCol.mul(mix(float(1.0), microLum.mul(0.52).add(0.76), nearF.mul(0.65)));
+
+  // v64: same base-plateau correction as the GLSL path.
+  let baseD = w.sub(vec2(BASES[0].x, BASES[0].z)).length();
+  for (const b of BASES.slice(1)) baseD = min(baseD, w.sub(vec2(b.x, b.z)).length());
+  const patchN = sin(w.x.mul(0.16).add(sin(w.y.mul(0.11)).mul(1.8))).mul(0.25)
+    .add(cos(w.y.mul(0.14).sub(sin(w.x.mul(0.09)).mul(1.6))).mul(0.25)).add(0.5);
+  const aerial = smoothstep(float(7.0), float(18.0), cameraPosition.y.sub(positionWorld.y));
+  const plateau = float(1.0).sub(smoothstep(float(34.0), float(58.0), baseD.add(patchN.sub(0.5).mul(6.0))))
+    .mul(mix(float(0.40), float(1.0), aerial));
+  const plateauVar = mix(vec3(1.06, 0.92, 0.76), vec3(0.68, 0.91, 0.52), smoothstep(float(0.30), float(0.70), patchN));
+  const plateauLum = dot(finalCol, vec3(0.2126, 0.7152, 0.0722));
+  const plateauCol = mix(finalCol, vec3(plateauLum), float(0.15)).mul(plateauVar).mul(PLATEAU_ALBEDO);
+  finalCol = mix(finalCol, plateauCol, plateau);
 
   const wetShore = smoothstep(float(-1.45), float(-2.18), positionWorld.y);
   const wetMud = mix(cs.mul(0.28), vec3(0.14, 0.11, 0.07), float(0.58));

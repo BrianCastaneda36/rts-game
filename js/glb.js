@@ -16,8 +16,8 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   lm_interstellar: { f: 'L3_interstellar_orbital_spire', size: 7.0 },
   lm_dominion: { f: 'L4_galactic_dominion_wonder_citadel', size: 8.4 },
   // v50/v51 hero ground units & core base structures (sculpted PBR GLBs with faction_armor/faction_glow + turret_group)
-  rifle: { url: 'assets/units/unit_rifleman.glb?v=63', size: 1.45, targetHeight: 2.30, preserveTree: true },
-  rocket: { url: 'assets/units/unit_rocketeer.glb?v=63', size: 1.55, targetHeight: 2.45, preserveTree: true },
+  rifle: { url: 'assets/units/unit_rifleman.glb?v=64', size: 1.45, targetHeight: 2.30, preserveTree: true },
+  rocket: { url: 'assets/units/unit_rocketeer.glb?v=64', size: 1.55, targetHeight: 2.45, preserveTree: true },
   harvester: { url: 'assets/units/unit_harvester.glb?v=55', size: 3.1, preserveTree: true },
   tank: { url: 'assets/units/unit_tank.glb?v=59', size: 3.5, preserveTree: true },
   cy: { url: 'assets/buildings/hq_command.glb?v=59', size: 8.8, preserveTree: true },
@@ -34,7 +34,7 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
   // wave 1 race units (v1 GLBs; drop-in replace the files for v2)
   orb: { f: '13_avian_orb_glider', size: 3.0 }, shifter: { f: '14_reptilian_shapeshifter', size: 1.3, run: [0.65, 0.5] }, berserker: { f: '15_nordic_berserker', size: 1.5 },
   swarmling: { f: '16_mantis_swarmling', size: 1.4, run: [0.35, 0.25] }, queen: { f: '17_mantis_hive_queen', size: 4.2 },
-  warlord: { url: 'assets/units/bronze_winged_warlord_static.glb?v=63', lodFarUrl: 'assets/units/bronze_winged_warlord_static_lod_far.glb?v=63', size: 1.6, scale: 1.0, preserveTree: true },
+  warlord: { url: 'assets/units/bronze_winged_warlord_static.glb?v=64', lodFarUrl: 'assets/units/bronze_winged_warlord_static_lod_far.glb?v=64', size: 1.6, targetHeight: 2.70, preserveTree: true, lazy: 'Anunnaki' },
   turret_BlueAvian: { f: '05_avian_turret', size: 3.2, v2: '05_avian_turret_v2' }, gate_BlueAvian: { f: '05b_avian_gate', size: 6, axis: true }, wall_BlueAvian: { f: '06_avian_wall', size: 6, axis: true },
   turret_Reptilian: { f: '07_reptilian_turret', size: 3.2, v2: '07_reptilian_turret_v2' }, gate_Reptilian: { f: '07b_reptilian_gate', size: 6, axis: true }, wall_Reptilian: { f: '08_reptilian_wall', size: 6, axis: true },
   turret_Nordic: { f: '09_nordic_turret', size: 3.2, v2: '09_nordic_turret_v2' }, gate_Nordic: { f: '09b_nordic_gate', size: 6, axis: true }, wall_Nordic: { f: '10_nordic_wall', size: 6, axis: true },
@@ -44,6 +44,33 @@ const DEFS = { // key -> file, target footprint (world units, max of x/z extent)
 
 // v2 turrets (aaa_v2, KTX2 + meshopt): _hq on the High tier, _lq on Low/Med (tier at load time); v1 file if v2 fails.
 // The 4 v2 ships sit in assets/models/v2/ but are not wired up yet.
+// Temporary readability fix for Brian's dark Meshy infantry. Set to false once brightened GLBs replace them.
+// Source GLB files and textures are never modified.
+export const INFANTRY_MAT_FIX = false;
+const INFANTRY_LIFT = { rifle: 3.2, rocket: 2.0 };
+function fixInfantryMaterial(m, key) {
+  if (!INFANTRY_MAT_FIX || !INFANTRY_LIFT[key] || !m || !m.color) return m;
+  if (!m.userData.infantryMatFix) {
+    const c = m.clone();
+    c.color.multiplyScalar(INFANTRY_LIFT[key]);
+    c.metalness = 0.3;
+    c.metalnessMap = null; // use an exact metalness; the separate roughness map is kept
+    c.roughness = Math.max(c.roughness ?? 1, 0.65);
+    c.userData = { ...c.userData, infantryMatFix: true };
+    return c;
+  }
+  return m;
+}
+function fixInfantryScene(scene, key) {
+  if (!INFANTRY_MAT_FIX || !INFANTRY_LIFT[key]) return;
+  const cache = new Map();
+  const fix = m => { if (!cache.has(m)) cache.set(m, fixInfantryMaterial(m, key)); return cache.get(m); };
+  scene.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);
+  });
+}
+
 async function loadOne(loader, merge, key, d) {
   if (GLB.halted) throw new Error('halted');
   let gltf = null;
@@ -53,6 +80,7 @@ async function loadOne(loader, merge, key, d) {
   const scene = gltf.scene;
   if (GLB.singleInstance === null) GLB.singleInstance = scene instanceof THREE.Object3D; // same three instance as the game?
   scene.updateMatrixWorld(true);
+  fixInfantryScene(scene, key);
   let skinned = false; scene.traverse(o => { if (o.isSkinnedMesh) skinned = true; });
   if (skinned && gltf.animations.length && SkelUtils) return loadAnimated(key, d, scene, gltf.animations);
   if (d.preserveTree) {
@@ -66,7 +94,7 @@ async function loadOne(loader, merge, key, d) {
     const box = new THREE.Box3().setFromObject(scene), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
     const k = d.scale != null ? d.scale : (d.targetHeight ? d.targetHeight / Math.max(sz.y, 0.001) : d.size / Math.max(sz.x, sz.z, 0.001));
     const offset = new THREE.Vector3(-c.x * k, -box.min.y * k, -c.z * k);
-    GLB.models[key] = { tree: true, scene, k, offset, height: sz.y * k };
+    GLB.models[key] = { tree: true, scene, k, offset, height: sz.y * k, hasClips: gltf.animations.length > 0 };
     GLB.tris[key] = Math.round(tris);
     return;
   }
@@ -216,8 +244,8 @@ export async function preloadGLB(renderer, firstRaces = [], matchOnly = false, o
     pump(); // a match may have queued every model before the loader existed (4 races = all 25 keys, so no later want() would pump): start them now
     const ess = ensureGLB(ESSENTIAL);
     if (firstRaces.length || matchOnly) prioritizeRaces(firstRaces, matchOnly, own);
-    for (const k of Object.keys(DEFS)) want(k, false); // stream the rest
-    GLB.allReady = Promise.all(Object.keys(DEFS).map(k => GLB._kp[k])).then(() => {
+    for (const k of Object.keys(DEFS)) if (!DEFS[k].lazy) want(k, false); // stream the rest; race-only models wait for their race
+    GLB.allReady = Promise.all(Object.keys(DEFS).filter(k => GLB._kp[k]).map(k => GLB._kp[k])).then(() => {
       GLB.allLoaded = true; window.__glbAllDone = true;
       const bad = Object.keys(GLB.failed); if (bad.length) console.warn('[glb] some models failed', bad);
       if (!Object.keys(GLB.models).length && GLB.ok) { GLB.ok = false; GLB.error = 'no models loaded'; }
@@ -298,6 +326,11 @@ export function glbMesh(key, tint = null, amt = 0.55) {
           nm.metalness = Math.max(nm.metalness ?? 0.42, 0.54);
           nm.roughness = Math.min(Math.max(nm.roughness ?? 0.44, 0.36), 0.50);
           nm.envMapIntensity = 0.78;
+          if (INFANTRY_MAT_FIX && INFANTRY_LIFT[key]) {
+            // Faction tint replaces the base colour for each instance; restore the readable lift.
+            nm.color.copy(tintCol).lerp(new THREE.Color(1, 1, 1), 0.40).multiplyScalar(1.6);
+            nm.metalness = 0.3; nm.metalnessMap = null; nm.roughness = 0.65;
+          }
           if (!nm.normalMap && !nm.bumpMap) { const b = getArmorBump(); if (b) { nm.bumpMap = b; nm.bumpScale = 0.036; } }
           return nm;
         }
@@ -311,6 +344,7 @@ export function glbMesh(key, tint = null, amt = 0.55) {
     });
     const tur = c.getObjectByName('turret_group');
     if (tur) g.userData.turret = tur;
+    g.userData.hasClips = !!t.hasClips;
     g.userData.height = t.height; return g;
   }
   if (t.anim) { // skinned: clone with its skeleton; anim.js builds the mixer from g.userData.animSrc

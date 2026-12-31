@@ -1,6 +1,8 @@
 // Starfall v45 — Unified Real-Time 3-View Direct Control Engine (Ground & Orbital Space).
 // Seamless Aerial RTS <-> 3rd-Person Chase <-> 1st-Person Visor / Cockpit on one live simulation.
-import { THREE } from './T.js';
+import { THREE, canCompileAsync } from './T.js';
+import { TEAM_COLORS } from './defs.js';
+import { GLB, glbMesh } from './glb.js';
 import { heightAt } from './terrain.js';
 import { RACES } from './races.js';
 import { audio } from './audio.js';
@@ -620,62 +622,207 @@ export class DirectControl {
     this.setMode(next);
   }
 
+  // Temporary objects used only while warming: infantry not yet on the map and every detached 1P weapon.
+  _directWarmBegin() {
+    const g = this.game, undo = [];
+    const show = o => { if (o && !o.visible) { o.visible = true; undo.push(() => { o.visible = false; }); } };
+    const warm = new THREE.Group(); warm.name = 'dc_shader_warm';
+    const me = g.me || 0, teams = [...new Set([me, ...((g.slots || []).map((_, i) => i))])];
+    for (const key of ['rifle', 'rocket', 'demolition', 'warlord']) {
+      if (!GLB.models[key]) continue;
+      for (const team of (key === 'warlord' ? [me] : teams.slice(0, 2))) {
+        const m = glbMesh(key, key === 'warlord' ? null : TEAM_COLORS[team % TEAM_COLORS.length]);
+        if (m) warm.add(m);
+      }
+    }
+    for (const key of ['rifle', 'rocket', 'demolition', 'cockpit']) {
+      const m = this._fpGlbModels && this._fpGlbModels[key];
+      if (m && !m.parent) warm.add(m);
+      else if (m) show(m);
+    }
+    // Keep effect materials alive so their programs are not released between warm-up and first use.
+    if (!this._warmFx) {
+      const geo = new THREE.CylinderGeometry(0.01, 0.01, 0.02, 3);
+      const tracer = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const ribbon = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x22d8ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+      const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fpMuzzleFlash ? this.fpMuzzleFlash.material.map : null, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+      this._warmFx = [tracer, ribbon, spark];
+    }
+    for (const o of this._warmFx) warm.add(o);
+    warm.traverse(o => { o.frustumCulled = false; o.visible = true; });
+    g.scene.add(warm);
+
+    for (const o of [this.fpRig, this.fpWeaponGroup, this.fpTankGroup, this.fpCockpitGroup, g.skyDome, this.fpMuzzleFlash, this.fpTankFlash]) show(o);
+    if (this.fpRig) this.fpRig.traverse(o => { if (!o.isLight && o !== this.fpRig) show(o); });
+    const grass = g.terrain && g.terrain.grass;
+    if (grass) {
+      const y = grass.position.y; show(grass); grass.position.y = 0;
+      undo.push(() => { grass.position.y = y; });
+    }
+    // Friendly infantry that is hidden (selection, disguise) still needs its programs.
+    for (const e of g.entities || []) {
+      if (!e.dead && !e.isBuilding && e.team === me && e.mesh && ['rifle', 'rocket', 'demolition', 'warlord'].includes(e.type)) show(e.mesh);
+    }
+    // Include enemy and fog-hidden units/buildings: a low camera may see objects or cast shadows from them.
+    // Keep lighting unchanged so the warmed shader variants match the live scene.
+    const reveal = o => {
+      let hasLight = false;
+      o.traverse(c => { if (c.isLight) hasLight = true; });
+      if (hasLight) return;
+      o.traverse(c => { if (!c.isLight) show(c); });
+    };
+    const dead = new Set();
+    for (const e of g.entities || []) {
+      if (!e.mesh) continue;
+      if (e.dead) dead.add(e.mesh); else reveal(e.mesh);
+    }
+    for (const c of g.scene.children) {
+      if (!c.visible && !c.isLight && !dead.has(c)) reveal(c);
+    }
+    let ended = false;
+    return () => {
+      if (ended) return; ended = true;
+      g.scene.remove(warm);
+      for (const c of [...warm.children]) warm.remove(c);
+      for (let i = undo.length - 1; i >= 0; i--) undo[i]();
+    };
+  }
+
+  _compile(obj) {
+    const g = this.game, r = g.renderer;
+    if (canCompileAsync(r)) {
+      const job = Promise.resolve(r.compileAsync(obj, g.camera, g.scene)).catch(() => {});
+      this._precompilePromise = job;
+      return job;
+    }
+    r.compile(obj, g.camera, g.scene);
+    return Promise.resolve();
+  }
+
   precompile(force = false) {
     if (this._precompiled && !force) return;
     const g = this.game;
     if (!g || !g.renderer || !g.scene || !g.camera) return;
     this._precompiled = true;
-    if (g.renderer.isWebGPURenderer) return; // v60: WebGPU/gpuwebgl compiles node materials lazily; compileAsync here threw isShadowNodeMaterial
     if (this.mode !== 'aerial') return; // already in DC
-    const prev = {
-      rig: this.fpRig ? this.fpRig.visible : false,
-      wp: this.fpWeaponGroup ? this.fpWeaponGroup.visible : false,
-      tk: this.fpTankGroup ? this.fpTankGroup.visible : false,
-      ck: this.fpCockpitGroup ? this.fpCockpitGroup.visible : false,
-      sky: g.skyDome ? g.skyDome.visible : false,
-    };
-    const restore = () => {
-      if (this.mode !== 'aerial') return;
-      if (this.fpRig) this.fpRig.visible = prev.rig;
-      if (this.fpWeaponGroup) this.fpWeaponGroup.visible = prev.wp;
-      if (this.fpTankGroup) this.fpTankGroup.visible = prev.tk;
-      if (this.fpCockpitGroup) this.fpCockpitGroup.visible = prev.ck;
-      if (g.skyDome) g.skyDome.visible = prev.sky;
-    };
-    try {
-      if (this.fpRig) this.fpRig.visible = true;
-      if (this.fpWeaponGroup) this.fpWeaponGroup.visible = true;
-      if (this.fpTankGroup) this.fpTankGroup.visible = true;
-      if (this.fpCockpitGroup) this.fpCockpitGroup.visible = true;
-      if (g.skyDome) g.skyDome.visible = true;
-      if (this.fpMuzzleFlash) this.fpMuzzleFlash.visible = true;
-      if (this.fpTankFlash) this.fpTankFlash.visible = true;
-      const prevGrassY = g.terrain && g.terrain.grass ? g.terrain.grass.position.y : null;
-      const prevGrassVis = g.terrain && g.terrain.grass ? g.terrain.grass.visible : null;
-      if (g.terrain && g.terrain.grass) { g.terrain.grass.position.y = 0; g.terrain.grass.visible = true; }
-      if (typeof g.renderer.compile === 'function') {
-        const prevRt = g.renderer.getRenderTarget ? g.renderer.getRenderTarget() : null;
-        if (g.renderer.setRenderTarget) g.renderer.setRenderTarget(null);
-        g.renderer.compile(g.scene, g.camera);
-        if (!g.renderer.isWebGPURenderer && THREE.WebGLRenderTarget) {
-          // Warm both HalfFloatType RT (EffectComposer scene pass) and default RT
-          const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
-          g.renderer.setRenderTarget(rt);
-          g.renderer.compile(g.scene, g.camera);
-          g.renderer.render(g.scene, g.camera);
-          g.renderer.setRenderTarget(prevRt);
-          rt.dispose();
-        }
-        if (this.fpMuzzleFlash) this.fpMuzzleFlash.visible = false;
-        if (this.fpTankFlash) this.fpTankFlash.visible = false;
-        if (g.terrain && g.terrain.grass && prevGrassY !== null) { g.terrain.grass.position.y = prevGrassY; g.terrain.grass.visible = prevGrassVis; }
-        restore();
-      } else if (typeof g.renderer.compileAsync === 'function') {
-        this._precompilePromise = Promise.resolve(g.renderer.compileAsync(g.scene, g.camera)).catch(() => {}).finally(restore);
-      } else {
-        restore();
+    // Coalesce the many load callbacks into one warm-up.
+    this.scheduleDirectWarm();
+  }
+
+  _warmMaterialKeys() {
+    const keys = new Set();
+    this.game.scene.traverse(o => {
+      if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m) continue;
+        keys.add([m.type, o.type, m.name || '', m.uuid && !m.name ? '' : '', !!m.map, !!m.normalMap, !!m.metalnessMap,
+          !!m.vertexColors, !!m.transparent, m.side, m.blending, !!o.castShadow, !!o.receiveShadow, m.fog === false].join(','));
       }
-    } catch (e) { restore(); }
+    });
+    return keys;
+  }
+
+  // Deferred terrain, props and effects can arrive without a GLB notification. Watch for new material variants
+  // during the opening part of the match and warm them before the player enters Direct Control.
+  _startWarmMonitor() {
+    if (this._warmMonitor) return;
+    let checks = 0;
+    this._warmMonitor = setInterval(() => {
+      const g = this.game;
+      if (++checks > 40 || !g || (window.game && window.game !== g)) {
+        clearInterval(this._warmMonitor); return;
+      }
+      if (this.mode !== 'aerial' || g._warming || g.pipePending || this._directWarmTimer) return;
+      const known = this._warmKnown || new Set();
+      for (const k of this._warmMaterialKeys()) {
+        if (!known.has(k)) {
+          this._directWarmSig = null;
+          this.scheduleDirectWarm();
+          break;
+        }
+      }
+    }, 3000);
+  }
+
+  scheduleDirectWarm() {
+    if (this._directWarmTimer) return;
+    this._directWarmTimer = setTimeout(() => {
+      this._directWarmTimer = null;
+      const g = this.game;
+      if (!g || (window.game && window.game !== g)) return;
+      if (g._warming || g.pipePending) { this._directWarmRetries = (this._directWarmRetries || 0) + 1; if (this._directWarmRetries < 40) this.scheduleDirectWarm(); return; }
+      this._directWarmRetries = 0;
+      this.warmDirectControl();
+    }, 1000);
+  }
+
+  // Draw through the same pipeline as the game, with frustum culling off, so objects first seen
+  // from the low third-person or first-person camera (and their shadows) are compiled during load.
+  warmDirectControl() {
+    if (this._directWarmTimer) { clearTimeout(this._directWarmTimer); this._directWarmTimer = null; }
+    const g = this.game;
+    if (!g || !g.renderer || !g.scene || !g.camera || this.mode !== 'aerial') return false;
+    const sig = [g.quality, g.renderSig ? g.renderSig() : '', ...['rifle','rocket','demolition','warlord'].map(k => GLB.models[k] ? GLB.models[k].height : 0),
+      ...Object.keys(this._fpGlbModels || {}), g.fordArt && g.fordArt.shallow ? 1 : 0, g.terrain && g.terrain.splatMat ? 1 : 0, g.envHDR ? 1 : 0, Object.keys(GLB.models).length].join('|');
+    if (this._directWarmSig === sig && this.directWarmInfo) return true;
+    let end = null; const culled = []; const t0 = performance.now();
+    try {
+      end = this._directWarmBegin();
+      this._warmAtBegin = this._warmMaterialKeys();
+      if (!g.renderer.isWebGPURenderer && typeof g.renderer.compile === 'function') {
+        const r = g.renderer, prevRt = r.getRenderTarget();
+        try {
+          // Compile for the output the game actually draws to.
+          if (g.pipe && !g._noPost && g.quality === 'High') {
+            const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+            try { r.setRenderTarget(rt); this._compile(g.scene); }
+            finally { r.setRenderTarget(prevRt); rt.dispose(); }
+          } else {
+            r.setRenderTarget(null);
+            this._compile(g.scene);
+          }
+        } finally { r.setRenderTarget(prevRt); }
+      }
+      try {
+        g.scene.traverse(o => {
+          if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); }
+        });
+        const cam = g.camera, pos = cam.position.clone(), quat = cam.quaternion.clone(), near = cam.near;
+        try {
+          const u = (g.entities || []).find(e => !e.dead && !e.isBuilding && e.team === g.me);
+          if (u && !g.isSpaceMode) {
+            cam.position.set(u.pos.x, u.pos.y + 3.2, u.pos.z + 6);
+            cam.lookAt(u.pos.x, u.pos.y + 1.2, u.pos.z);
+            cam.near = 0.35; cam.updateProjectionMatrix();
+          }
+          cam.updateMatrixWorld(true);
+          if (g.pipe && !g._noPost) g.pipe.render(); else g.renderer.render(g.scene, cam);
+        } finally {
+          cam.position.copy(pos); cam.quaternion.copy(quat); cam.near = near;
+          cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+        }
+      } finally {
+        // Visibility of existing scene objects is restored by end().
+      }
+      // Restore the normal image so the warm frame is not presented.
+      for (const o of culled) o.frustumCulled = true;
+      culled.length = 0;
+      if (end) end();
+      if (g.pipe && !g._noPost) g.pipe.render(); else g.renderer.render(g.scene, g.camera);
+      this._directWarmSig = sig;
+      this._warmKnown = this._warmMaterialKeys();
+      for (const k of this._warmAtBegin || []) this._warmKnown.add(k);
+      this._startWarmMonitor();
+      console.log('[boot] direct-control warm-up', Math.round(performance.now() - t0) + ' ms');
+      this.directWarmInfo = { ms: Math.round(performance.now() - t0), at: Math.round(performance.now()), runs: ((this.directWarmInfo && this.directWarmInfo.runs) || 0) + 1 };
+      return true;
+    } catch (e) {
+      console.warn('[dc] warm-up', e && e.message);
+      return false;
+    } finally {
+      for (const o of culled) o.frustumCulled = true;
+      if (end) end();
+    }
   }
 
   setMode(nextMode) {
@@ -896,6 +1043,7 @@ export class DirectControl {
     this.fireCd = w.fireRate;
     this.kickZ = 0.085;
     this._muzzleT = 0.11;
+    this.unit.dcShots = (this.unit.dcShots || 0) + 1;
     if (this.fpMuzzleFlash && this.fpWeaponGroup && this.fpWeaponGroup.visible) {
       this.fpMuzzleFlash.visible = true;
       if (this.fpMuzzleFlash.material) this.fpMuzzleFlash.material.rotation = Math.random() * 6.28;
@@ -1080,7 +1228,7 @@ export class DirectControl {
       if (critTag) emit('sf:combat-callout', { label: critTag, tone: isCrit ? 'crit' : 'tactical' });
       if (!isCrit) isCrit = Math.random() < (this.ads ? 0.28 : 0.14);
       const isVehTarget = !hitEnt.isBuilding && hitEnt.def && hitEnt.def.armor === 'veh';
-      const armorScale = (!this.isSpace && w.role === 'rifle' && isVehTarget) ? 0.35 : 1.0;
+      const armorScale = (!this.isSpace && w.role === 'rifle' && isVehTarget) ? 0.35 * 0.89 : 1.0;
       const rearMult = (critTag === 'REAR FLANK 2×') ? 2.0 : (isCrit ? 1.6 : 1.0);
       const dmg = w.dmg * armorScale * rearMult;
       this.game.damage(hitEnt, dmg, this.unit, this.unit.team);

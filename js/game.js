@@ -247,7 +247,7 @@ export class Game {
     this.matchPoints = 0; this.kills = 0; this.unitsBuilt = 0; this.buildingsBuilt = 0;
     this.fog = new Fog(this); // 6f fog of war (local player; computed per client)
     this.fordArt = this.isSpaceMode ? { update() {}, setQuality() {} } : new FordArt(this);
-    import('./glb.js').then(({ onGLBModel }) => onGLBModel(k => { if (/^(turret|aa|wall|gate)_/.test(k)) this.swapDefenseModels([k]); else if (!k.startsWith('lm_')) this.swapUnitModels(); })); // models that stream in after the match started
+    import('./glb.js').then(({ onGLBModel }) => onGLBModel(k => { if (/^(turret|aa|wall|gate)_/.test(k)) this.swapDefenseModels([k]); else if (!k.startsWith('lm_')) this.swapUnitModels(); if (this.dc && !this.dc.active) this.dc.scheduleDirectWarm(); })); // models that stream in after the match started
     this.ui = new UI(this);
     this.bindInput(); this.pause = initPause(this); this.dc = new DirectControl(this); setTimeout(() => { if (this.dc && !this.dc.active) this.dc.precompile(); }, 600); this.destruction = new PhysicsDestruction(this);
     this.sandbox = new SandboxSystems(this); this.sandboxUI = new SandboxUI(this, this.sandbox);
@@ -333,6 +333,7 @@ export class Game {
   createUnit(team, type, x, z, id) {
     const def = this.tdefs[team].unit[type], mesh = makeMesh(type, team, def.r, def.tier || 0);
     if (id) NEXT_ID = Math.max(NEXT_ID, id + 1);
+    if (type === 'warlord' && window.GLB && !window.GLB.models.warlord && !window.GLB._kp.warlord) import('./glb.js').then(({ ensureGLB }) => ensureGLB(['warlord'])).catch(() => {});
     mesh.position.set(x, heightAt(x, z) + (def.fly || 0), z); this.scene.add(mesh);
     if (mesh.userData.animSrc) { const an = mesh.userData.anim = new UnitAnim(mesh.userData.animSrc, type); an.onEvent = (hook, ev, pos) => this.animEvent(hook, pos); }
     if (type === 'shifter' && team !== this.me) { // what *this* viewer sees while it is disguised: one of their own riflemen
@@ -736,7 +737,7 @@ export class Game {
     const inCov = (flank === 1.0 && u.def.weapon === 'bullet' && this.inCover(t));
     const coverMult = inCov ? 0.78 : 1.0;
     const totalDmg = u.def.dmg * (ambush ? 2 : 1) * (t.def.fly ? (u.def.air || 0) : 1) * highGround * flank * vetMult * coverMult;
-    this.projectiles.push({ mesh: m, target: t, attacker: u, team: u.team, dmg: totalDmg, flank: flank > 1.0, flankMult: flank, highGround: highGround > 1.0, weapon: u.def.weapon, P, aim: t.pos.clone() });
+    this.projectiles.push({ mesh: m, target: t, attacker: u, team: u.team, dmg: totalDmg, flank: flank > 1.0, flankMult: flank, highGround: highGround > 1.0, weapon: u.def.weapon, rifleVsVeh: u.type === 'rifle', P, aim: t.pos.clone() });
     const dir = new THREE.Vector3(t.pos.x - u.pos.x, 0, t.pos.z - u.pos.z).normalize();
     this.fx.muzzle(m.position, dir, u.def.weapon !== 'bullet');
     if (u.team === this.me || t.team === this.me) audio.combat();
@@ -780,7 +781,7 @@ export class Game {
         if (p.weapon !== 'bullet') this.fx.explosion(p.aim, p.P.boom * (p.weapon === 'shell' ? 0.85 : 0.7), { debris: arm === 'veh' || arm === 'bld' ? 4 : 2 });
         if (!p.target.dead) {
           const arm = p.target.isBuilding ? 'bld' : p.target.def.armor;
-          const armMult = (p.weapon === 'bullet' && arm === 'veh') ? Math.max(0.66, MULT[p.weapon][arm]) : MULT[p.weapon][arm];
+          const armMult = (p.weapon === 'bullet' && arm === 'veh') ? Math.max(0.66, MULT[p.weapon][arm]) * (p.rifleVsVeh ? 0.89 : 1.0) : MULT[p.weapon][arm]; // v64: rifleman vs vehicles x0.89
           this.damage(p.target, p.dmg * armMult * (0.82 + Math.random() * 0.36), p.attacker, p.team);
           if (p.flank) {
             this.fx.impact(p.aim, 'bullet', 'veh');
@@ -1348,7 +1349,7 @@ export class Game {
       const ud = e.mesh.userData, keep = new Set([ud.ring, ud.shield, ud.disguise].filter(Boolean));
       for (const c of [...e.mesh.children]) if (!keep.has(c)) e.mesh.remove(c);
       for (const c of [...nm.children]) if (c !== nm.userData.ring) e.mesh.add(c);
-      ud.glb = true; if (nm.userData.animSrc) ud.animSrc = nm.userData.animSrc; if (nm.userData.height) ud.height = nm.userData.height;
+      ud.glb = true; ud.animate = nm.userData.animate || null; if (nm.userData.animSrc) ud.animSrc = nm.userData.animSrc; if (nm.userData.height) ud.height = nm.userData.height;
       if (ud.disguise) { ud.real = e.mesh.children.filter(c => c !== ud.disguise && c !== ud.ring); for (const c of ud.real) c.visible = !e.disguised; }
       if (ud.animSrc) { const an = ud.anim = new UnitAnim(ud.animSrc, e.type); an.onEvent = (hook, ev, pos) => this.animEvent(hook, pos); }
       n++;

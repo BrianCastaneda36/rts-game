@@ -39,7 +39,7 @@ const sfGate = window.__sfGate = (() => {
   };
   return g;
 })();
-const RNAME = { BlueAvian: 'Blue Avian', Reptilian: 'Reptilian', Nordic: 'Nordic', Mantis: 'Mantis' };
+const RNAME = { BlueAvian: 'Blue Avian', Reptilian: 'Reptilian', Nordic: 'Nordic', Mantis: 'Mantis', Anunnaki: 'Anunnaki' };
 
 async function boot() {
   profile.load();
@@ -119,7 +119,12 @@ async function boot() {
     try { performance.mark('sf:match-warm-end'); performance.measure('sf:match-warm', 'sf:match-warm-start', 'sf:match-warm-end'); } catch (e) {}
     const done = () => { if (ls) ls.hidden = true; bootLog('Ready', 1); };
     setTimeout(() => { if (window.GLB && GLB.releaseHold) GLB.releaseHold(); audio.preloadGame(); }, 0); // the first frame is queued: the rest of the match's models and the combat sounds may stream now
-    (function wait() { if (!game.pipePending && !game._warming) done(); else setTimeout(wait, 50); })();
+    (function wait() {
+      if (!game.pipePending && !game._warming) {
+        try { if (game.dc && !game.dc.active) game.dc.warmDirectControl(); } catch (e) {}
+        done();
+      } else setTimeout(wait, 50);
+    })();
     return game;
   };
 

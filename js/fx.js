@@ -65,9 +65,8 @@ function fireTex() {
   ctx.fillStyle = m; ctx.fillRect(0, 0, S, S);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
-// v62 Loop 12: procedural 8x4 fire flipbook. Each frame is a noise-warped fireball whose density is thresholded with a
-// narrow ramp (crisp, eroded silhouette instead of a soft radial blob) and coloured by a black-body ramp:
-// white-hot core -> yellow -> orange -> deep red -> soot. Expansion is fast in the first frames, erosion grows late.
+// v64 Loop 13: procedural 8x4 volumetric fire flipbook. Soft, self-shaded turbulent billows cool from a brief white flash
+// through yellow and orange into soot. Only frame 0 contains white-hot fire.
 const FB_COLS = 8, FB_ROWS = 4, FB_N = 128, FB_FRAMES = FB_COLS * FB_ROWS;
 function fbLattice(period, seed) { let s = seed >>> 0; const g = new Float32Array(period ** 3); for (let i = 0; i < g.length; i++) { s = (s * 1664525 + 1013904223) >>> 0; g[i] = s / 4294967296; } return g; }
 const FB_LAT = {};
@@ -84,40 +83,74 @@ function fbNoise(x, y, z, per, seed) {
   return c0 * (1 - w) + c1 * w;
 }
 function fbFbm(x, y, z, base, oct, seed) { let s = 0, a = 0.5, n = 0, p = base; for (let o = 0; o < oct; o++) { s += a * fbNoise(x, y, z, p, seed + o * 17); n += a; a *= 0.5; p *= 2; } return s / n; }
-const FB_RAMP = [[0, 40, 8, 4], [0.18, 120, 18, 4], [0.36, 215, 55, 6], [0.55, 255, 120, 18], [0.72, 255, 185, 60], [0.86, 255, 232, 150], [1, 255, 252, 232]];
+const FB_RAMP = [[0, 48, 40, 34], [0.15, 88, 43, 24], [0.30, 158, 57, 17], [0.45, 222, 91, 20], [0.58, 249, 132, 30], [0.70, 255, 164, 43], [0.78, 255, 183, 61], [0.88, 255, 223, 139], [1, 255, 250, 225]];
+function fbSmooth(a, b, x) { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 function fbRamp(t, out, o) {
   t = t < 0 ? 0 : t > 1 ? 1 : t;
   for (let i = 0; i < FB_RAMP.length - 1; i++) { const A = FB_RAMP[i], B = FB_RAMP[i + 1]; if (t >= A[0] && t <= B[0]) { const f = (t - A[0]) / (B[0] - A[0]); out[o] = A[1] + (B[1] - A[1]) * f; out[o + 1] = A[2] + (B[2] - A[2]) * f; out[o + 2] = A[3] + (B[3] - A[3]) * f; return; } }
 }
+const FB_LOBES = [[0, 0, 0.57, 0, 0.08]];
+for (let i = 0; i < 8; i++) { const a = i * 2.39996; FB_LOBES.push([Math.cos(a) * 0.52, Math.sin(a) * 0.50, 0.36 + 0.08 * Math.sin(i * 1.7) ** 2, (i % 2 ? 0.45 : -0.35), 0.02 + 0.06 * (i % 3)]); }
+for (let i = 0; i < 6; i++) { const a = i * 1.0472 + 0.4; FB_LOBES.push([Math.cos(a) * 0.27, Math.sin(a) * 0.27, 0.32 + 0.04 * (i % 3), 0.65, 0.25]); }
 function fireFlipbookTex() {
   const N = FB_N, cv = document.createElement('canvas'); cv.width = FB_COLS * N; cv.height = FB_ROWS * N;
   const ctx = cv.getContext('2d'), img = ctx.createImageData(cv.width, cv.height), D = img.data, W = cv.width;
   for (let f = 0; f < FB_FRAMES; f++) {
     const t = f / (FB_FRAMES - 1), z = t * 1.6, ci = f % FB_COLS, ri = (f / FB_COLS) | 0;
-    const rad = 0.30 + 0.62 * (1 - (1 - Math.min(1, t / 0.45)) ** 3);
-    const e = Math.max(0, (t - 0.25) / 0.75), thr = 0.02 + 0.62 * e ** 1.3;
-    const sootK = Math.min(1, Math.max(0, (t - 0.55) / 0.45));
+    const rad = 0.50 + 0.39 * (1 - (1 - Math.min(1, t / 0.45)) ** 2);
+    const e = fbSmooth(0.35, 1, t);
+    const cooling = fbSmooth(0.32, 1, t);
+    const lobes = FB_LOBES.map(([lx, ly, lr, ls, lz]) => { const c = Math.cos(ls * t), sn = Math.sin(ls * t); return [lx * c - ly * sn, lx * sn + ly * c, lr, lz]; });
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const X = (i + 0.5) / N * 2 - 1, Y = 1 - (j + 0.5) / N * 2, R = Math.hypot(X, Y);
       const o = ((ri * N + j) * W + ci * N + i) * 4;
       if (R > 1) { D[o + 3] = 0; continue; }
-      const wx = fbFbm(X * 0.9 + 3, Y * 0.9, z, 3, 3, 11) - 0.5, wy = fbFbm(X * 0.9, Y * 0.9 + 5, z, 3, 3, 29) - 0.5;
-      const n = fbFbm(X * 1.1 + wx * 0.9, Y * 1.1 + wy * 0.9 - t * 0.35, z, 3, 5, 3);
-      const det = fbFbm(X * 2.2 + wx, Y * 2.2 + wy - t * 0.5, z * 1.3, 6, 3, 71);
-      const d = R / rad;
-      const dens = (1 - d) * 1.25 + (n - 0.5) * 1.45 + (det - 0.5) * (0.65 + 0.35 * e);
-      let a = Math.min(1, Math.max(0, (dens - thr) / 0.055));
-      a *= Math.min(1, Math.max(0, (1 - R) / 0.06));
-      let heat = (1 - Math.min(d, 1.3)) * 1.35 + (n - 0.5) * 0.5 + (det - 0.5) * 0.7;
-      heat = heat * (1.25 - 0.95 * t) + 0.12 * (1 - t);
-      // defined white-hot centre, with a narrow transition into the billowing orange body
-      const cr = Math.hypot(X + wx * 0.22, Y + wy * 0.22) / (rad * (0.43 - 0.15 * t));
-      const hot = Math.min(1, Math.max(0, (1 - cr) / 0.28)) * Math.max(0, 1 - t * 1.15);
-      heat = Math.min(1, Math.max(0, Math.max(heat, hot * 1.08)));
+      const wx = fbFbm(X * 0.7 + 3, Y * 0.7, z, 3, 2, 11) - 0.5, wy = fbFbm(X * 0.7, Y * 0.7 + 5, z, 3, 2, 29) - 0.5;
+      const n = fbFbm(X * 0.8 + wx * 0.5, Y * 0.8 + wy * 0.5 - t * 0.25, z, 3, 4, 3);
+      const det = fbFbm(X * 1.5 + wx * 0.5, Y * 1.5 + wy * 0.5 - t * 0.3, z, 3, 3, 71);
+      const x = X / rad + wx * 0.45 + (det - 0.5) * 0.18, y = Y / rad + wy * 0.45 + (n - 0.5) * 0.12;
+      // union of rounded gas lobes gives the fireball a billowing, softly shaded volume
+      let h = 0, nx = 0, ny = 0, nz = 1, sum = 0, sx = 0, sy = 0, sz = 0;
+      for (const L of lobes) {
+        const dx = (x - L[0]) / L[2], dy = (y - L[1]) / L[2], q = 1 - dx * dx - dy * dy;
+        if (q > 0) {
+          const dz = Math.sqrt(q), v = dz * L[2] + L[3] * fbSmooth(0, 0.4, q);
+          if (v > h) h = v;
+          const w = v * v * v * v * v * v;
+          sum += w; sx += dx * w; sy += dy * w; sz += dz * w;
+        }
+      }
+      if (sum > 0) { nx = sx / sum; ny = sy / sum; nz = sz / sum; }
+      const dens = h * 1.45 + (n - 0.5) * 1.10 + (det - 0.5) * 0.65 - 0.15 * e;
+      let a = fbSmooth(0, 0.62 + 0.25 * e, dens) * (1 - fbSmooth(0.85, 1, R));
+      if (h === 0) a = 0;
+      const light = Math.min(1, Math.max(0, 0.58 - 0.23 * nx + 0.30 * ny + 0.20 * nz + (n - 0.5) * 1.1 + (det - 0.5) * 0.8));
+      const inner = 1 - Math.min(1, Math.hypot(x, y));
+      let heat = 0.27 + 0.25 * light + 0.17 * inner + 0.15 * nz + (n - 0.5) * 1.45 + (det - 0.5) * 0.90;
+      const radial = Math.hypot(x, y) + (n - 0.5) * 0.45 + (det - 0.5) * 0.20;
+      const rim = fbSmooth(0.42, 1.08, radial);
+      const hotCore = 1 - fbSmooth(0.05, 0.58, radial);
+      heat = heat * (1 - 0.30 * rim) + hotCore * 0.29;
+      heat = Math.min(0.95 - 0.10 * fbSmooth(0.08, 0.3, t), Math.max(0, heat - cooling * 0.40));
+      if (f === 0) {
+        const cr = Math.hypot(X + wx * 0.3, Y + wy * 0.3) / (rad * 0.34);
+        heat += (1 - heat) * (1 - fbSmooth(0.25, 1, cr));
+      } else if (heat > 0.88) {
+        // keep later cores yellow-white without returning to the initial white flash
+        heat = 0.88;
+      }
       fbRamp(heat, D, o);
-      const soot = sootK * Math.min(1, Math.max(0, 1 - heat * 1.6));
-      if (soot > 0) { D[o] *= 1 - 0.75 * soot; D[o + 1] *= 1 - 0.75 * soot; D[o + 2] *= 1 - 0.75 * soot; }
-      D[o + 3] = a * 255;
+      const dark = 1 - 0.43 * rim;
+      D[o] *= 0.70 + 0.30 * dark; D[o + 1] *= dark * dark; D[o + 2] *= dark * dark;
+      const pocket = fbSmooth(0.22, 0.60, t) * (1 - fbSmooth(0.43, 0.54, n * 0.65 + det * 0.35)) * (0.35 + 0.65 * fbSmooth(0.15, 0.8, radial));
+      const soot = Math.max(pocket * 0.88, fbSmooth(0.45, 0.90, t) * (1 - 0.40 * fbSmooth(0.35, 0.7, heat)));
+      if (soot > 0) {
+        const shade = Math.min(1, Math.max(0, light * 0.8 + (n - 0.5) * 1.2 + (det - 0.5) * 0.6 - 0.1));
+        D[o] += (12 + 25 * shade - D[o]) * soot;
+        D[o + 1] += (11 + 22 * shade - D[o + 1]) * soot;
+        D[o + 2] += (10 + 20 * shade - D[o + 2]) * soot;
+      }
+      D[o + 3] = a * 250 * (1 - 0.08 * e);
     }
   }
   ctx.putImageData(img, 0, 0);
@@ -139,6 +172,32 @@ function sparkTex() {
   ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+// dense, irregular soot for the explosion column; uses the existing normal-blended particle shader
+function denseSmokeTex() {
+  const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(S, S), D = img.data;
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const x = (i + 0.5) / S * 2 - 1, y = 1 - (j + 0.5) / S * 2, o = (j * S + i) * 4;
+    const n = fbFbm(x * 0.8 + 1.7, y * 0.8 + 2.3, 0.4, 3, 4, 3);
+    const d = Math.hypot(x, y) + (n - 0.5) * 0.65;
+    const shade = Math.min(1, Math.max(0, 0.64 + (n - 0.5) * 1.5 - x * 0.14 + y * 0.18));
+    D[o] = 255 * shade; D[o + 1] = 250 * shade; D[o + 2] = 245 * shade;
+    D[o + 3] = 245 * (1 - fbSmooth(0.30, 0.98, d));
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function explosionScorchTex() {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const ctx = cv.getContext('2d'), g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(9,7,5,0.96)');
+  g.addColorStop(0.35, 'rgba(12,9,7,0.90)');
+  g.addColorStop(0.65, 'rgba(20,14,10,0.62)');
+  g.addColorStop(0.85, 'rgba(25,18,12,0.22)');
+  g.addColorStop(1, 'rgba(25,18,12,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 const MAXP = 1100, MAXD = 220, MAXS = 90, MAXL = 6, MAXR = 24, MAXC = 60;
 export class FX {
   constructor(scene) {
@@ -154,6 +213,7 @@ export class FX {
       this.parts.push(p);
     }
     this.freeAdd = this.parts.filter(p => p.add); this.freeNorm = this.parts.filter(p => !p.add);
+    this._softSmoke = soft; this._denseSmoke = denseSmokeTex();
     // v58: separate fire pool (NormalBlending turbulent fireball) so flames read against a bright daylight sky
     const fire = fireFlipbookTex(); this.freeFire = []; this._fireBase = fire; // v62: flipbook fireball replaces the soft fireTex blob
     for (let i = 0; i < 160; i++) {
@@ -180,6 +240,13 @@ export class FX {
     const sg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.scorch = []; this.si = 0;
     for (let i = 0; i < MAXS; i++) { const m = new THREE.MeshBasicMaterial({ map: scorchTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, opacity: 0 }); const me = new THREE.Mesh(sg, m); me.visible = false; me.renderOrder = 1; scene.add(me); this.scorch.push({ me, t: 0 }); }
+    // v65: separate explosion scorch pool, recycling the oldest decal after 24
+    const burnTex = explosionScorchTex(), burnMat = new THREE.MeshBasicMaterial({ map: burnTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, opacity: 0.9 });
+    this.burns = []; this.bi = 0;
+    for (let i = 0; i < 24; i++) {
+      const me = new THREE.Mesh(sg, i === 0 ? burnMat : burnMat.clone());
+      me.visible = false; me.renderOrder = 1; scene.add(me); this.burns.push({ me, t: 0, life: 7 });
+    }
     // pooled dynamic point lights (fixed budget so shader permutations never change)
     this.lights = []; for (let i = 0; i < MAXL; i++) { const l = new THREE.PointLight(0xffa050, 0, 30, 2); scene.add(l); this.lights.push({ l, t: 0, life: 1, i0: 0 }); }
     // shockwave rings
@@ -200,6 +267,11 @@ export class FX {
     p.me.renderOrder = o.ro ?? (p.pool === 2 ? 3 : p.add ? 3 : 2); p.fb = o.fb ?? -1; p.fOff = o.fOff ?? 0; p.sx = o.sx ?? 1; p.rise = o.rise ?? 0; p.hold = o.hold ?? 0;
     p.me.position.copy(pos); p.vel.copy(o.vel || ZERO); p.life = o.life; p.t = 0; p.s0 = o.s0; p.s1 = o.s1 ?? o.s0; p.a0 = o.a ?? 1;
     p.drag = o.drag ?? 1; p.grav = o.grav ?? 0; p.rot = Math.random() * 6.28; p.vr = (Math.random() - 0.5) * (o.vr ?? 1);
+    if (p.pool === 0) {
+      const tex = o.hold > 0 ? this._denseSmoke : this._softSmoke;
+      if (p.me.material.map !== tex) p.me.material.map = tex;
+    }
+    p.mx = o.mx ?? 0; p.mz = o.mz ?? 0; p.lift = o.lift ?? 0;
     p.c0.set(o.c0 ?? 0xffffff); p.c1.set(o.c1 ?? o.c0 ?? 0xffffff); p.me.visible = true; p.me.scale.setScalar(p.s0);
     this.live.push(p); return p;
   }
@@ -215,8 +287,8 @@ export class FX {
     if (L.t < L.life && L.i0 * (1 - L.t / L.life) > power * 25) return;
     L.l.position.set(pos.x, pos.y + 1.5, pos.z); L.l.color.set(col); L.l.distance = 8 + power * 6; L.i0 = power * 25; L.t = 0; L.life = life; L.l.intensity = L.i0;
   }
-  ring(pos, size, life = 0.5, col = 0xffe0b0) {
-    const r = this.rings.find(r => !r.on) || this.rings[0]; r.on = true; r.t = 0; r.life = life; r.size = size; r.me.visible = true;
+  ring(pos, size, life = 0.5, col = 0xffe0b0, opacity = 0.8) {
+    const r = this.rings.find(r => !r.on) || this.rings[0]; r.on = true; r.t = 0; r.life = life; r.size = size; r.opacity = opacity; r.me.visible = true;
     r.me.position.set(pos.x, Math.max(pos.y, heightAt(pos.x, pos.z)) + 0.2, pos.z); r.me.material.color.set(col); r.me.scale.setScalar(0.1);
   }
   casing(pos, dirX, dirZ) {
@@ -243,36 +315,71 @@ export class FX {
   // layered explosion: flash, fireball, shockwave ring, smoke column, embers, ground dust, scorch
   explosion(pos, size, opt = {}) {
     const q = this.quality, n = Math.min(40, 8 + size * 8 | 0);
-    this.spawn(true, pos, { life: 0.1, s0: size * 3, s1: size * 4.5, c0: 0xffffff, c1: 0xfff0c0 });
-    // v62 Loop 12: flipbook fireball. 1 hero card + rolling lobe cards, each playing the 32-frame atlas over its life:
-    // white-hot crisp core early, billowing eroded edges, cooling to deep red and breaking into soot.
-    // Scale pops to ~full size in the first ~100 ms (rise), then grows slowly.
-    const nf = Math.min(5, 3 + size * 0.8 | 0);
-    const hero = this.spawn(2, v3(pos.x, pos.y + size * 0.55, pos.z), { vel: v3(0, size * 0.9, 0), life: 0.95 + size * 0.12, s0: size * 1.5, s1: size * 5.0, a: 1, c0: 0xffffff, c1: 0xffffff, drag: 1.2, vr: 0.25, grav: -0.6, fb: 1, rise: 0.1, ro: 4 });
-    if (hero) hero.rot = rr(0.6);
+    // v65: layered temperatures, with hot central billows and cooler, older outer cards; no radial streaks.
+    const nf = Math.min(9, 5 + size * 1.4 | 0);
+    const hero = this.spawn(2, v3(pos.x, pos.y + size * 0.95, pos.z), { vel: v3(0, size * 1.35, 0), life: 1.3, s0: size * 2.2, s1: size * 5.3, a: 0.98, c0: 0xffffff, c1: 0xffbc91, drag: 0.9, grav: -0.8, fb: 1, rise: 0.16, ro: 6, lift: size });
+    if (hero) { hero.rot = Math.random() * 6.28; hero.vr = rr(0.65); }
     for (let i = 0; i < nf; i++) {
-      const a = i / nf * 6.283 + Math.random() * 0.8, d = size * (0.3 + Math.random() * 0.3);
-      const lp = this.spawn(2, v3(pos.x + Math.cos(a) * d * 0.5, pos.y + size * (0.3 + Math.random() * 0.7), pos.z + Math.sin(a) * d * 0.5), { vel: v3(Math.cos(a) * size * 1.6, size * (0.9 + Math.random() * 1.6), Math.sin(a) * size * 1.6), life: 0.75 + Math.random() * 0.3 + size * 0.06, s0: size * 0.8, s1: size * (2.4 + Math.random() * 0.7), a: 1, c0: 0xffffff, c1: 0xf2e6dc, drag: 2.6, vr: 0.6, grav: -1.0, fb: 1, fOff: 0.03 + Math.random() * 0.06, rise: 0.11 });
-      if (lp) lp.rot = Math.random() * 6.28;
+      const a = Math.random() * 0.9 + i / nf * 6.283;
+      const outer = i < Math.ceil(nf * 0.55);
+      const temp = outer ? Math.random() * 0.35 : 0.55 + Math.random() * 0.4;
+      const d = size * (outer ? 0.50 + Math.random() * 0.35 : 0.18 + Math.random() * 0.30);
+      const life = outer ? 0.9 + Math.random() * 0.25 : 1.05 + Math.random() * 0.25;
+      const cr = fbColorTmp.setRGB(1, 1, 1);
+      // temperature ramp: near-black red -> deep red-orange -> hot yellow-orange
+      const tint = temp < 0.35 ? cr.set(0xd27428).lerp(new THREE.Color(0xf5a540), temp / 0.35) : cr.set(0xffd0a0).lerp(new THREE.Color(0xffffff), (temp - 0.55) / 0.45);
+      const c0 = tint.getHex();
+      const c1 = outer ? (temp < 0.17 ? 0x3a1a08 : 0x9a4410) : 0xec9440;
+      const vary = 0.65 + Math.random() * 0.85;
+      const upward = 0.55 + Math.random() * 0.65;
+      const lp = this.spawn(2, v3(pos.x + Math.cos(a) * d, pos.y + size * (0.45 + upward), pos.z + Math.sin(a) * d), {
+        vel: v3(Math.cos(a) * size * (outer ? 2.0 : 0.8), size * (0.8 + upward * 1.3), Math.sin(a) * size * (outer ? 2.0 : 0.8)),
+        life, s0: size * (0.9 + Math.random() * 1.2), s1: size * (2.8 + vary * 2.1), a: 0.94,
+        c0, c1, drag: 1.5, grav: -0.7, fb: 1, fOff: outer ? 0.10 + Math.random() * 0.12 : 0.01 + Math.random() * 0.06,
+        rise: 0.12 + Math.random() * 0.20, ro: outer ? 3 : 5, sx: 0.82 + Math.random() * 0.38,
+        mx: Math.cos(a) * size, mz: Math.sin(a) * size, lift: size
+      });
+      if (lp) { lp.rot = Math.random() * 6.28; lp.vr = (i % 2 ? -1 : 1) * (0.25 + Math.random() * 1.45); }
     }
-    // short additive white-hot core glow behind the flipbook (bloom bait), gone within ~0.18 s
-    this.spawn(true, v3(pos.x, pos.y + size * 0.5, pos.z), { life: 0.18, s0: size * 1.6, s1: size * 2.6, c0: 0xfff4d0, c1: 0xffa040 });
-    // ember-lit smoke: warm dark brown-orange at birth, cooling to grey
-    for (let i = 0; i < n * 0.9; i++) this.spawn(false, v3(pos.x + rr(size * 0.6), pos.y + size * 0.35 + Math.random() * size * 0.4, pos.z + rr(size * 0.6)), { vel: v3(rr(size * 1.8), size * (1.2 + Math.random() * 2.6), rr(size * 1.8)), life: 2.6 + Math.random() * 3 * q, s0: size * 1.2, s1: size * 4.6, a: 0.95, c0: i % 3 === 0 ? 0x8a4a22 : (i % 3 === 1 ? 0x5a3018 : 0x3a2418), c1: 0x5e5952, drag: 0.9, grav: -0.5, vr: 0.7 });
-    // dark soot cap rolling above the fireball, visible from ~0.5 s on
-    for (let i = 0; i < Math.round(n * 0.35); i++) this.spawn(false, v3(pos.x + rr(size * 0.5), pos.y + size * 0.9, pos.z + rr(size * 0.5)), { vel: v3(rr(size * 0.8), size * (2.2 + Math.random() * 1.6), rr(size * 0.8)), life: 3.2 + Math.random() * 2 * q, s0: size * 1.4, s1: size * 5.0, a: 0.9, c0: 0x2c221c, c1: 0x55504a, drag: 0.7, grav: -0.6, vr: 0.5 });
-    // v62: sparks as velocity-stretched streaks
-    for (let i = 0; i < n; i++) {
-      const a = i / Math.ceil(n) * 6.283 + Math.random() * 0.35, speed = size * (5 + Math.random() * 5);
-      this.spawn(3, v3(pos.x + Math.cos(a) * size * 0.6, pos.y + size * 0.5, pos.z + Math.sin(a) * size * 0.6), { vel: v3(Math.cos(a) * speed, size * (1.2 + Math.random() * 5.5), Math.sin(a) * speed), life: 0.7 + Math.random() * 0.8, s0: Math.max(0.16, Math.min(0.42, size * 0.15)), s1: 0.08, c0: 0xffffff, c1: 0xff7020, drag: 0.7, grav: 13, ro: 5 });
+    // dense, near-black smoke column with a spreading mushroom cap
+    const ns = Math.max(6, Math.ceil(n * 0.72));
+    for (let i = 0; i < ns; i++) {
+      const a = i * 2.39996 + Math.random() * 0.7;
+      const layer = i % 4;
+      const cap = i % 3 !== 0;
+      const frontLayer = (i % 4) === 0;
+      const spread = frontLayer ? 0.95 + Math.random() * 0.45 : cap ? 0.30 + Math.random() * 0.75 : 0.10 + Math.random() * 0.25;
+      // layers: behind the fire, through the fire, in front of the fire
+      const ro = layer === 0 ? 7 : layer === 1 ? 4 : 2;
+      const front = ro === 7;
+      const sp = this.spawn(false, v3(pos.x + Math.cos(a) * size * spread, pos.y + size * (cap ? 0.75 + Math.random() * 1.0 : 0.15 + Math.random() * 0.65), pos.z + Math.sin(a) * size * spread), {
+        vel: v3(Math.cos(a) * size * (cap ? 1.25 : 0.3), size * (cap ? 1.5 + Math.random() * 1.0 : 0.8 + Math.random() * 0.7), Math.sin(a) * size * (cap ? 1.25 : 0.3)),
+        life: 2.8 + Math.random() * 2.2 * q,
+        s0: size * (front ? 0.65 + Math.random() * 0.5 : 1.3 + Math.random() * 1.0),
+        s1: size * (front ? 1.4 + Math.random() * 1.1 : 2.6 + Math.random() * 1.8),
+        a: front ? 0.65 + Math.random() * 0.20 : 0.82 + Math.random() * 0.12,
+        c0: 0x302016, c1: i % 3 === 0 ? 0x24211e : 0x34302b,
+        drag: 0.9, grav: -0.45, vr: 1.8, hold: front ? 2 : 1, ro,
+        mx: Math.cos(a) * size * (cap ? 0.8 : 0.12), mz: Math.sin(a) * size * (cap ? 0.8 : 0.12), lift: size
+      });
+      if (sp) { sp.rot = Math.random() * 6.28; sp.vr = (Math.random() < 0.5 ? -1 : 1) * (0.2 + Math.random() * 1.2); }
+    }
+    // small round embers glowing inside the dark column as the fire dies down (no streaks)
+    for (let i = 0; i < Math.max(3, Math.min(9, Math.round(3 + size * 2))); i++) {
+      const a = Math.random() * 6.283, d = size * Math.random() * 0.9;
+      const em = this.spawn(2, v3(pos.x + Math.cos(a) * d, pos.y + size * (0.6 + Math.random() * 1.1), pos.z + Math.sin(a) * d), {
+        vel: v3(rr(size * 0.45), size * (1.0 + Math.random() * 1.3), rr(size * 0.45)),
+        life: 1.25 + Math.random() * 0.55, s0: size * (i % 3 === 0 ? 2.1 + Math.random() * 0.7 : 0.45 + Math.random() * 0.55), s1: size * (i % 3 === 0 ? 1.0 + Math.random() * 0.5 : 0.16 + Math.random() * 0.20),
+        a: i % 3 === 0 ? 0.82 : 0.95, c0: 0xffd090, c1: 0xff7626, drag: 0.7, grav: -0.2, fb: 2, ro: i % 3 === 0 ? 6 : 8
+      });
+      if (em) { em.rot = Math.random() * 6.28; em.vr = rr(1.2); }
     }
     const gy = heightAt(pos.x, pos.z) + 0.3;
     for (let i = 0; i < n * 0.6; i++) { const a = Math.random() * 6.28; this.spawn(false, v3(pos.x, gy, pos.z), { vel: v3(Math.cos(a) * size * 7, 0.4 + Math.random(), Math.sin(a) * size * 7), life: 1.2 + Math.random(), s0: size * 0.6, s1: size * 2.2, a: 0.5, c0: 0x9a8a6c, c1: 0xb8ab90, drag: 3 }); }
-    this.ring(pos, size * 5, 0.45);
-    if (size > 1.2) this.ring(pos, size * 8, 0.8, 0xc8b8a0);
+    this.ring(pos, size * 3.5, 0.10, 0xd9823e, 0.14);
     if (opt.debris) for (let i = 0; i < opt.debris * q; i++) this.chunk(pos, size, opt.dcol);
-    if (opt.scorch !== false) this.decal(pos, size * 2.6);
-    this.flash(pos, size * 3.0, 0.3 + size * 0.1); // v62: brighter, longer ground scorch light
+    if (opt.scorch !== false) this.burnDecal(pos, size * 3.4);
+    this.flash(pos, size * 1.5, 0.3 + size * 0.1); // warm ground light without washing out the fireball
     this.shake = Math.max(this.shake, 0);
     if (this.onBoom) this.onBoom(pos, size);
   }
@@ -296,6 +403,15 @@ export class FX {
   decal(pos, size) {
     const s = this.scorch[this.si = (this.si + 1) % MAXS];
     s.me.position.set(pos.x, heightAt(pos.x, pos.z) + 0.06, pos.z); s.me.rotation.y = Math.random() * 6.28; s.me.scale.setScalar(size); s.me.visible = true; s.t = 0; s.me.material.opacity = 0.85;
+  }
+  burnDecal(pos, size) {
+    let b = this.burns.find(b => !b.me.visible);
+    if (!b) {
+      b = this.burns.reduce((a, c) => c.t > a.t ? c : a, this.burns[0]);
+    }
+    b.me.position.set(pos.x, heightAt(pos.x, pos.z) + 0.07, pos.z);
+    b.me.rotation.y = Math.random() * 6.28; b.me.scale.set(size, 1, size * (0.85 + Math.random() * 0.25));
+    b.t = 0; b.life = 6.5 + Math.random(); b.me.visible = true; b.me.material.opacity = 0.92;
   }
   trail(pos, rocket) {
     if (rocket) { this.spawn(true, pos, { life: 0.12, s0: 0.6, s1: 0.2, c0: 0xffd080, c1: 0xff6020 }); this.spawn(false, pos, { vel: v3(rr(0.3), 0.4, rr(0.3)), life: 1.2 + Math.random() * 0.6, s0: 0.35, s1: 1.4, a: 0.5, c0: 0xdddddd, c1: 0x999999, drag: 1 }); }
@@ -330,17 +446,47 @@ export class FX {
       }
       p.me.quaternion.copy(q); p.rot += p.vr * dt; p.me.rotateZ(p.rot);
       if (p.pool === 2 && p.fb > 0) {
-        // v62 flipbook: fast expansion (ease-out over p.rise seconds), then slow growth
+        if (p.fb === 2) {
+          const sc = p.s0 + (p.s1 - p.s0) * k;
+          p.me.scale.setScalar(sc);
+          const fr = 3 + ((p.t * 9 + p.life * 7) | 0) % 5;
+          m.map.offset.set((fr % FB_COLS) / FB_COLS, 1 - (((fr / FB_COLS) | 0) + 1) / FB_ROWS);
+          const flicker = 0.72 + 0.28 * Math.sin(p.t * 23 + p.life * 31);
+          m.opacity = p.a0 * fbSmooth(0.58, 0.85, p.t) * (1 - fbSmooth(p.life * 0.72, p.life, p.t)) * flicker;
+          continue;
+        }
+        // v64 flipbook: rapid expansion followed by continued rising and rolling growth
         const u = Math.min(1, p.t / (p.rise || 0.1)), e = 1 - (1 - u) ** 3;
-        const sc = p.s0 + (p.s1 - p.s0) * (e * 0.86 + 0.14 * k);
-        p.me.scale.setScalar(sc);
-        const fk = Math.min(0.999, k + p.fOff * (1 - k)), fr = (fk * FB_FRAMES) | 0, cx = fr % FB_COLS, cy = (fr / FB_COLS) | 0;
+        const sc = p.s0 + (p.s1 - p.s0) * (e * 0.62 + 0.38 * Math.sqrt(k));
+        const aspect = 1 + ((p.sx || 1) - 1) * (1 - 0.35 * k);
+        p.me.scale.set(sc * aspect, sc / aspect, 1);
+        if (p.lift) {
+          const spread = fbSmooth(0.12, 0.85, p.t);
+          p.me.position.x += p.mx * spread * 0.65 * dt;
+          p.me.position.z += p.mz * spread * 0.65 * dt;
+          p.me.position.y += p.lift * 0.35 * dt;
+        }
+        const turn = (p.vr < 0 ? -1 : 1) * 2.2 * dt, ct = Math.cos(turn), st = Math.sin(turn), vx = p.vel.x;
+        p.vel.x = vx * ct - p.vel.z * st; p.vel.z = vx * st + p.vel.z * ct;
+        // absolute time keeps the white-hot frame to the first 40 ms regardless of card lifetime
+        const age = Math.min(1, Math.max(0, (p.t - 0.04) / Math.max(0.001, p.life - 0.04)));
+        const fk = Math.min(0.999, age + p.fOff * (1 - age));
+        const fr = p.t <= 0.04 ? 0 : Math.min(FB_FRAMES - 1, 1 + (fk * (FB_FRAMES - 1)) | 0);
+        const cx = fr % FB_COLS, cy = (fr / FB_COLS) | 0;
         m.map.offset.set(cx / FB_COLS, 1 - (cy + 1) / FB_ROWS);
-        m.opacity = p.a0 * Math.min(1, k * 14) * (k > 0.82 ? (1 - k) / 0.18 : 1);
+        m.color.copy(p.c0).lerp(p.c1, fbSmooth(0.25, 0.90, k));
+        m.opacity = p.a0 * (1 - fbSmooth(0.52, 1, k));
         continue;
       }
       p.me.scale.setScalar(p.s0 + (p.s1 - p.s0) * k);
-      m.opacity = p.a0 * (p.pool === 2 ? Math.min(1, k * 10) * (1 - k) * (1 - k * 0.35) : p.add ? (1 - k) : Math.min(1, k * 6) * (1 - k));
+      if (p.pool === 0 && p.hold > 0) {
+        const fadeIn = p.hold === 2 ? fbSmooth(0.25, 0.65, p.t) : fbSmooth(0.25, 0.75, p.t);
+        m.opacity = p.a0 * fadeIn * (1 - fbSmooth(0.30, 1, k));
+        m.color.copy(p.c0).lerp(p.c1, fbSmooth(0.30, 0.80, p.t));
+        const spread = fbSmooth(0.15, 0.90, p.t);
+        p.me.position.x += p.mx * spread * 0.55 * dt;
+        p.me.position.z += p.mz * spread * 0.55 * dt;
+      } else m.opacity = p.a0 * (p.pool === 2 ? Math.min(1, k * 10) * (1 - k) * (1 - k * 0.35) : p.add ? (1 - k) : Math.min(1, k * 6) * (1 - k));
     }
     for (const d of this.debris) if (d.on) {
       d.t += dt; d.vel.y -= 22 * dt; d.me.position.addScaledVector(d.vel, dt); d.me.rotation.x += d.spin.x * dt; d.me.rotation.y += d.spin.y * dt;
@@ -349,8 +495,13 @@ export class FX {
       if (d.t > d.life) { d.on = false; d.me.visible = false; }
     }
     for (const s of this.scorch) if (s.me.visible) { s.t += dt; if (s.t > 40) { s.me.material.opacity -= dt * 0.1; if (s.me.material.opacity <= 0) s.me.visible = false; } }
+    for (const b of this.burns) if (b.me.visible) {
+      b.t += dt;
+      b.me.material.opacity = 0.92 * (1 - fbSmooth(1.0, b.life, b.t));
+      if (b.t >= b.life) b.me.visible = false;
+    }
     for (const L of this.lights) if (L.t < L.life) { L.t += dt; L.l.intensity = L.t >= L.life ? 0 : L.i0 * (1 - L.t / L.life) ** 2; }
-    for (const r of this.rings) if (r.on) { r.t += dt; const k = r.t / r.life; if (k >= 1) { r.on = false; r.me.visible = false; continue; } r.me.scale.setScalar(0.1 + r.size * (1 - (1 - k) ** 3)); r.me.material.opacity = (1 - k) * 0.8; }
+    for (const r of this.rings) if (r.on) { r.t += dt; const k = r.t / r.life; if (k >= 1) { r.on = false; r.me.visible = false; continue; } r.me.scale.setScalar(0.1 + r.size * (1 - (1 - k) ** 3)); r.me.material.opacity = (1 - k) * (r.opacity ?? 0.8); }
     for (const c of this.casings) if (c.on) { c.t += dt; if (c.vel.lengthSq() > 0.01) { c.vel.y -= 20 * dt; c.me.position.addScaledVector(c.vel, dt); c.me.rotation.x += c.spin.x * dt; c.me.rotation.y += c.spin.y * dt; const g = heightAt(c.me.position.x, c.me.position.z) + 0.03; if (c.me.position.y < g) { c.me.position.y = g; c.vel.multiplyScalar(0.3); c.vel.y = Math.abs(c.vel.y) * 0.3; if (c.vel.lengthSq() < 0.3) c.vel.set(0, 0, 0); } } if (c.t > c.life) { c.on = false; c.me.visible = false; } }
     for (let i = this.pending.length - 1; i >= 0; i--) { const p = this.pending[i]; p.t -= dt; if (p.t <= 0) { this.explosion(p.pos, p.size, { debris: 5 }); this.pending.splice(i, 1); } }
     for (const w of [...this.wrecks]) {
@@ -373,6 +524,7 @@ export class FX {
     }
   }
 }
+const fbColorTmp = new THREE.Color();
 let TMP_ = null; let TMPW = null; const ZERO = { x: 0, y: 0, z: 0 };
 function v3(x, y, z) { return new THREE.Vector3(x, y, z); }
 function rr(a) { return (Math.random() - 0.5) * 2 * a; }

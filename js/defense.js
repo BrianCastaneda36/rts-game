@@ -68,6 +68,7 @@ function aoContactShadow(radius, opacity = 0.70) {
 }
 const LM_TINT = { BlueAvian: 0x4f9dff, Reptilian: 0x4fbf5a, Nordic: 0xd9b26a, Mantis: 0xff8a2a };
 const UNIT_GLB = {
+  warlord: { key: 'warlord', yaw: 0, ring: 0.7 },
   rifle: { key: 'rifle', yaw: 0, ring: 0.52, tint: true },
   rocket: { key: 'rocket', yaw: 0, ring: 0.56, tint: true },
   demolition: { key: 'demolition', yaw: 0, ring: 0.58, tint: true },
@@ -103,6 +104,35 @@ export function raceMesh(type, team, race) {
     if (u.scale) m.scale.setScalar(u.scale);
     const root = new THREE.Group(); root.add(m);
     if (m.userData.animSrc) root.userData.animSrc = m.userData.animSrc; // skinned GLB: game.js attaches a UnitAnim
+    // v64: procedural motion for unrigged Meshy infantry. Only the body moves; selection rings stay on the ground.
+    if ((type === 'rifle' || type === 'rocket' || type === 'warlord') && !m.userData.animSrc && !m.userData.hasClips) {
+      const baseY = m.position.y, baseZ = m.position.z, baseScale = m.scale.clone();
+      const ph0 = Math.random() * Math.PI * 2;
+      let phase = ph0, move = 0, kick = 0, seenFire;
+      root.userData.animate = (dt, st) => {
+        if (root.userData.animSrc || m.userData.hasClips) {
+          m.position.y = baseY; m.position.z = baseZ; m.rotation.x = 0; m.rotation.z = 0; m.scale.copy(baseScale);
+          root.userData.animate = null; return;
+        }
+        if (!(dt > 0)) return;
+        const e = st.e, speed = st.speed || 0;
+        const target = e && e.dead ? 0 : Math.min(1, speed / 2.2);
+        move += (target - move) * Math.min(1, dt * 10);
+        // One full stride per ~1.9 m travelled: cadence follows actual ground speed.
+        phase += dt * speed * (Math.PI * 2 / 1.9);
+        const lf = e ? (e.lastFire ?? -1) + ':' + (e.dcShots || 0) : '';
+        if (seenFire === undefined) seenFire = lf;
+        else if (lf !== seenFire) { seenFire = lf; kick = 1; }
+        kick *= Math.exp(-dt * 11);
+        const breath = Math.sin(st.t * 2.0 + ph0), idle = 1 - move;
+        const step = Math.sin(phase);
+        m.position.y = baseY + move * Math.abs(step) * 0.075;
+        m.position.z = baseZ - kick * 0.08;
+        m.rotation.x = 0.10 * move + idle * 0.008 * breath - kick * 0.075;
+        m.rotation.z = move * 0.045 * step + idle * 0.018 * Math.sin(st.t * 1.25 + ph0);
+        m.scale.set(baseScale.x, baseScale.y * (1 + idle * 0.009 * breath), baseScale.z);
+      };
+    }
     if (m.userData.turret) root.userData.turret = m.userData.turret;
     const disc = new THREE.Mesh(new THREE.RingGeometry(u.ring, u.ring * 1.18, 24).rotateX(-Math.PI / 2), M(tc, { emissive: tc, emissiveIntensity: 0.8 })); disc.position.y = type === 'orb' ? -3.4 : 0.17; root.add(disc); // team marker (orb hovers 3.6 up)
     const uao = aoContactShadow(u.ring * (type === 'orb' ? 1.15 : 1.36), type === 'orb' ? 0.45 : 0.82); uao.position.y = type === 'orb' ? -3.45 : 0.04; root.add(uao);
