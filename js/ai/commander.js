@@ -76,7 +76,12 @@ export class Commander {
     else if (this.decisive && mine < 0.8 * theirs && mine < 400) { this.decisive = null; this.advT = 0; } // the push was broken: back to normal play
   }
   pushTick() {
-    const g = this.g, t = this.team; this.decisiveTick(); if (this.focus == null || !g.teams[this.focus]?.alive) this.pickFocus(); if (this.focus == null) return;
+    const g = this.g, t = this.team;
+    if (g.isAgesMode && !g.isSpaceMode && !this.waveCount && !this.agesFirstAttackReady(this.idleArmy())) {
+      this.gather = null;
+      return;
+    }
+    this.decisiveTick(); if (this.focus == null || !g.teams[this.focus]?.alive) this.pickFocus(); if (this.focus == null) return;
     if (this.decisive) { // all in: every unit not already in the push (raiders, assault waves, flyers, stragglers) joins it
       let push = this.waves.find(w => w.kind === 'push');
       for (const w of this.waves) if (w !== push && w.kind !== 'wonder') this.disband(w);
@@ -245,6 +250,16 @@ export class Commander {
   }
   launchWave(army, minWave) {
     if (!army.length) return;
+    if (this.g.isAgesMode && !this.g.isSpaceMode && !this.waveCount) {
+      const combat = army.filter(u => !u.dead && u.def && !u.def.worker && !u.def.tradeCart && u.type !== 'harvester' && u.type !== 'scout');
+      if (!this.agesFirstAttackReady(combat)) return;
+      const target = this.chooseTarget(this.diff === 'easy');
+      if (target) {
+        this.startWave(combat, target, false, 'assault');
+        this.nextWave = this.g.time + (60 + Math.random() * 70) * Math.max(0.45, 1 - this.g.time / 1500);
+      }
+      return;
+    }
     army.sort(() => Math.random() - 0.5);
     const easyEarly = this.diff === 'easy' && this.g.time < 480;
     const n = Math.min(army.length, easyEarly ? Math.min(4, 2 + this.waveCount) : minWave + Math.floor(Math.random() * 4));
@@ -252,8 +267,22 @@ export class Commander {
     this.startWave(army.slice(0, n), target, n >= 4 && Math.random() < 0.35, 'assault');
     this.nextWave = this.g.time + (60 + Math.random() * 70) * Math.max(0.45, 1 - this.g.time / 1500);
   }
+  agesFirstAttackReady(units) {
+    const g = this.g;
+    if (!g.isAgesMode || g.isSpaceMode) return true;
+    const size = agesAIDifficulty(g.difficulty || this.diff).firstAttack;
+    return units.filter(u => !u.dead && u.def && !u.def.worker && !u.def.tradeCart &&
+      u.type !== 'harvester' && u.type !== 'scout').length >= size;
+  }
   startWave(units, target, split, kind) {
     const g = this.g, base = g.basePos(this.team);
+    if (g.isAgesMode && !g.isSpaceMode && !this.waveCount) {
+      if (!this.agesFirstAttackReady(units)) return false;
+      const combat = units.filter(u => !u.dead && u.def && !u.def.worker && !u.def.tradeCart &&
+        u.type !== 'harvester' && u.type !== 'scout');
+      units = combat.slice(0, agesAIDifficulty(g.difficulty || this.diff).firstAttack);
+      split = false;
+    }
     const mid = new THREE.Vector3().lerpVectors(base, target.pos, 0.55);
     let px = -(target.pos.z - base.z), pz = target.pos.x - base.x; const L = Math.hypot(px, pz) || 1; px /= L; pz /= L;
     const wp = s => new THREE.Vector3(Math.max(-85, Math.min(85, mid.x + px * 30 * s)), 0, Math.max(-85, Math.min(85, mid.z + pz * 30 * s)));
@@ -281,7 +310,7 @@ export class Commander {
     if (g.time > (this.wonderT || 0)) {
       this.wonderT = g.time + 5;
       const w = g.entities.find(e => !e.dead && e.type === 'wonder' && e.team !== this.team && !e.constructing);
-      if (w) { for (const wv of this.waves) wv.target = w; const army = this.idleArmy(); if (army.length >= 2) this.startWave(army, w, false, 'wonder'); }
+      if (w) { for (const wv of this.waves) wv.target = w; const army = this.idleArmy(); if (army.length >= 2 && (this.waveCount || this.agesFirstAttackReady(army))) this.startWave(army, w, false, 'wonder'); }
     }
     this.pushTick(); // early skirmish waves only (below); later everything goes into pushes
     if (g.time >= this.nextWave && g.time >= this.attackFrom && !this.gather && !this.pushes && g.time < (this.diff === 'hard' ? (g.fast ? 120 : 240) : this.attackFrom + 120)) { const army = this.idleArmy(); if (army.length >= 3) this.launchWave(army, this.diff === 'easy' ? 3 : Math.min(14, 3 + Math.floor(g.time / 90))); else this.nextWave = g.time + 15; }
@@ -441,6 +470,11 @@ export class Commander {
       if (!g.has(t, building) || !ut[unit]) continue;
       const q = tm.queues[building] || [];
       if (q.length < 2) add(ut[unit].cost, saving ? 0.3 : 0.6);
+    }
+
+    if (g.isAgesMode !== false && !g.isSpaceMode && age === 0 && !have('hut_barracks')) {
+      // Gather the wood for the Hut Barracks alongside the Bronze landmark reserve.
+      if (have('lumber_camp') && have('mill')) demand.wood += g.costOf(t, 'hut_barracks').wood * 0.35;
     }
 
     // While the current landmark is being built, start preparing for the following age.
@@ -620,7 +654,7 @@ export class Commander {
     const tc = g.getCY(t); if (!tc) return;
     const age = tm.age || 0, res = tm.res;
     const workers = g.entities.filter(e => !e.dead && !e.isBuilding && e.team === t && e.def.worker);
-    const desiredWorkers = Math.min(20, age === 0 ? 10 : age === 1 ? 14 : 18);
+    const desiredWorkers = Math.min(20, age === 0 ? 10 : age === 1 ? (!g.isSpaceMode && g.isAgesMode !== false ? 16 : 14) : 18);
 
     // 1. Rebalance workers toward the next landmark and upcoming production every 10 s,
     // and immediately after an age-up. New idle workers also use the current allocation.
@@ -630,6 +664,7 @@ export class Commander {
     if (due) { this._agesBalanceAge = age; this._agesBalanceAt = g.time; }
 
     // Helper to place an Ages building near TC or near a resource
+    const militaryEnabled = g.isAgesMode !== false && !g.isSpaceMode;
     const tryBuild = (type, nearPos = null) => {
       if (g.reqWhy(t, type) || !g.canAfford(t, g.costOf(t, type))) return false;
       // Easy waits after it can first afford its first landmark; resources stay reserved meanwhile.
@@ -638,19 +673,153 @@ export class Commander {
         if (this._agesFirstReady == null) this._agesFirstReady = g.time;
         if (g.time - this._agesFirstReady < delay) return false;
       }
+      if (militaryEnabled && !AGES_LANDMARKS.includes(type)) {
+        const c = g.costOf(t, type);
+        if ((age > 0 || g.countType(t, 'lm_bronze') > 0) && !preservesLandmark(c)) return false;
+        if (type !== 'house' || g.popUsed(t) < g.popCap(t)) {
+          if (!leavesReplacement(c) && !(type === 'hut_barracks' && (age > 0 || g.countType(t, 'lm_bronze') > 0))) return false;
+        }
+      }
       const origin = nearPos || tc.pos;
       for (let i = 0; i < 24; i++) {
         const a = Math.random() * Math.PI * 2;
         const r = nearPos ? (4 + Math.random() * 6) : (8 + Math.random() * 14);
         const x = Math.max(-82, Math.min(82, origin.x + Math.cos(a) * r));
         const z = Math.max(-82, Math.min(82, origin.z + Math.sin(a) * r));
-        if (g.canPlace(t, type, x, z)) return !!g.placeBuilding(t, type, x, z);
+        if (g.canPlace(t, type, x, z)) {
+          const placed = !!g.placeBuilding(t, type, x, z);
+          // The landmark has been paid for and has its own builders; start the barracks now.
+          if (placed && militaryEnabled && type === 'lm_bronze' && !g.countType(t, 'hut_barracks')) tryBuild('hut_barracks');
+          return placed;
+        }
       }
       return false;
     };
 
     const constructing = type => g.entities.some(e => !e.dead && e.isBuilding && e.team === t && e.type === type && e.constructing);
     const haveOrBuilding = type => g.countType(t, type) > 0;
+
+    // Stand up and restore the minimum army before spending on the economy.
+    const military = agesAIDifficulty(g.difficulty || this.diff);
+    const minArmy = military.minArmy, attackSize = military.firstAttack;
+    const isCombat = type => {
+      const d = g.unitTable()[type];
+      return !!d && !d.worker && !d.tradeCart && type !== 'harvester' && type !== 'scout';
+    };
+    const unitCost = type => (g.tdefs && g.tdefs[t] && g.tdefs[t].unit && g.tdefs[t].unit[type]?.cost) || g.unitTable()[type]?.cost;
+    const standingArmy = () => g.entities.filter(e => !e.dead && !e.isBuilding && e.team === t && isCombat(e.type)).length;
+    const pendingArmy = () => Object.values(tm.queues || {}).reduce((n, q) => n + (q || []).filter(x => isCombat(x.type)).length, 0);
+    const preservesLandmark = cost => {
+      const lm = g.nextLandmark(t);
+      // A started landmark has already been paid for. Until then, an affordable one is fully reserved.
+      if (!lm || haveOrBuilding(lm) || !cost || typeof cost !== 'object') return true;
+      const lc = g.costOf(t, lm);
+      if (!g.canAfford(t, lc)) return true;
+      return Object.entries(lc).every(([k, v]) => !(cost[k] > 0) || (res[k] || 0) - cost[k] >= v);
+    };
+    const combatCandidates = () => {
+      const types = [
+        ...(age >= 2 ? ['rifle', 'legionary'] : []),
+        'archer', 'clubman', 'slinger', 'spearman',
+        ...(age >= 2 ? ['knight'] : []),
+      ];
+      const lm = g.nextLandmark(t);
+      const lc = lm && !haveOrBuilding(lm) ? g.costOf(t, lm) : {};
+      const score = type => {
+        const c = unitCost(type) || {};
+        let total = 0;
+        for (const [k, v] of Object.entries(c)) {
+          const need = lc[k] || 0;
+          // Prefer units paid for with resources the next landmark does not need.
+          const pressure = need > 0 ? ((res[k] || 0) - v >= need && (res[k] || 0) >= need ? 0.2 : 2.5) : 0.15;
+          total += v * pressure;
+        }
+        if (!militaryAffordable(type)) total += 10;
+        return total;
+      };
+      const militaryAffordable = type => preservesLandmark(unitCost(type)) && g.canAfford(t, unitCost(type));
+      return types.filter(type => {
+        const d = g.unitTable()[type];
+        if (!d || !g.has(t, d.from) || (d.age || 0) > age) return false;
+        if ((tm.queues[d.from] || []).length >= 2) return false;
+        if (g.unitWhy && g.unitWhy(t, type)) return false;
+        return true;
+      }).sort((a, b) => score(a) - score(b));
+    };
+
+    let replacementReserve = null;
+    const leavesReplacement = cost => {
+      if (!replacementReserve || !cost || typeof cost !== 'object') return true;
+      return Object.entries(replacementReserve).every(([k, v]) =>
+        !(cost[k] > 0) || (res[k] || 0) - cost[k] >= v);
+    };
+
+    if (militaryEnabled) {
+      const current = new Set(g.entities.filter(e => !e.dead && !e.isBuilding && e.team === t && isCombat(e.type)));
+      const standing = current.size;
+      if (this._agesArmyUnits) {
+        for (const u of this._agesArmyUnits) if (!current.has(u)) { this._agesRebuildingArmy = true; break; }
+      }
+      this._agesArmyUnits = current;
+      if (standing >= minArmy) this._agesRebuildingArmy = false;
+
+      const bronzeStarted = age > 0 || haveOrBuilding('lm_bronze');
+      if (bronzeStarted) {
+        // Secure an affordable landmark before training or rebuilding units.
+        const lm = g.nextLandmark(t);
+        if (lm && !haveOrBuilding(lm) && !g.reqWhy(t, lm) && g.canAfford(t, g.costOf(t, lm))) tryBuild(lm);
+
+        if (!haveOrBuilding('hut_barracks')) {
+          const bc = g.costOf(t, 'hut_barracks');
+          if (preservesLandmark(bc)) tryBuild('hut_barracks');
+        }
+
+        // Build the minimum army, plus the extra unit needed for the first attack.
+        const target = this.waveCount ? minArmy : Math.max(minArmy, attackSize);
+        // Queue one priority unit per decision to keep food flowing to workers and landmarks.
+        for (let n = 0; n < 1; n++) {
+          const total = standingArmy() + pendingArmy();
+          if (total >= target) break;
+          const rebuilding = !!this._agesRebuildingArmy && standingArmy() < minArmy;
+          // Pace the initial build-up so that workers and prerequisite farms keep coming.
+          if (!rebuilding && this._agesLastMilitary != null && g.time - this._agesLastMilitary < 8) break;
+          const choice = combatCandidates().find(type => {
+            const c = unitCost(type);
+            if (!preservesLandmark(c) || !g.canAfford(t, c)) return false;
+            if (!rebuilding) {
+              const ws = workers.length + (tm.queues.tc || []).length;
+              if (age >= 1 && ws < desiredWorkers && (c.food || 0) > 0 &&
+                  (res.food || 0) - c.food < (unitCost('worker').food || 0) && !(tm.queues.tc || []).length) return false;
+              if (age <= 1 && g.countType(t, 'farm') < 2) {
+                const farmWood = g.costOf(t, 'farm').wood;
+                // Preserve wood for the next prerequisite farm while building the initial army.
+                if ((c.wood || 0) > 0 && (res.wood || 0) - c.wood < farmWood) return false;
+              }
+            }
+            const next = g.nextLandmark(t);
+            if (next && !haveOrBuilding(next)) {
+              const lc = g.costOf(t, next);
+              // Don't drain food or minerals close to the next landmark.
+              for (const [k, v] of Object.entries(c)) {
+                if (!lc[k]) continue;
+                const have = res[k] || 0;
+                if (have >= lc[k] && have - v < lc[k] && this._agesLastMilitary != null &&
+                    g.time - this._agesLastMilitary < 12) return false;
+              }
+            }
+            return true;
+          });
+          if (choice && g.enqueue(t, choice)) this._agesLastMilitary = g.time;
+        }
+
+        if (this._agesRebuildingArmy && standingArmy() + pendingArmy() < minArmy) {
+          const candidates = combatCandidates();
+          const lm2 = g.nextLandmark(t);
+          const lc2 = lm2 && !haveOrBuilding(lm2) && g.canAfford(t, g.costOf(t, lm2)) ? g.costOf(t, lm2) : null;
+          if (candidates.length && !lc2) replacementReserve = unitCost(candidates[0]);
+        }
+      }
+    }
 
     // 2. Pop cap management: build House whenever pop is within 1 of cap (and no house already building)
     const pu = g.popUsed(t), pc = g.popCap(t);
@@ -678,13 +847,17 @@ export class Commander {
     // 3. Queue workers from TC up to desiredWorkers
     const tcQ = tm.queues.tc || [];
     if (workers.length + tcQ.filter(x => x.type === 'worker').length < desiredWorkers && tcQ.length < 2) {
-      g.enqueue(t, 'worker');
+      const wc = unitCost('worker');
+      const protect = militaryEnabled && (age > 0 || haveOrBuilding('lm_bronze'));
+      if (!protect || (preservesLandmark(wc) && leavesReplacement(wc))) g.enqueue(t, 'worker');
     }
 
     // Send extra workers to landmarks. Construction supports multiple builders.
     for (const b of g.entities) {
       if (b.dead || !b.isBuilding || b.team !== t || !b.constructing || !b.def.landmark) continue;
-      const wanted = Math.min(age === 0 ? 3 : 4, Math.max(1, Math.floor(workers.length / 3)));
+      const wanted = age === 0 || g.isSpaceMode || g.isAgesMode === false
+        ? Math.min(age === 0 ? 3 : 4, Math.max(1, Math.floor(workers.length / 3)))
+        : Math.min(6, Math.max(1, Math.floor(workers.length / 2)));
       let builders = workers.filter(w => w.buildTarget === b && (w.wstate === 'build' || w.wstate === 'toBuild')).length;
       if (builders >= wanted) continue;
       const free = workers.filter(w => w.wstate !== 'build' && w.wstate !== 'toBuild')
@@ -753,7 +926,14 @@ export class Commander {
       } else if (!haveOrBuilding('mill') && g.time >= 20) {
         optionalNear('mill');
       } else {
-        if (!haveOrBuilding('hut_barracks') && g.time >= 100 && !optionalBuild('hut_barracks')) {
+        if (militaryEnabled) {
+          // Keep enough wood aside to start the Hut Barracks together with the Bronze landmark.
+          // The Mining Camp is retried in later ages after the Bronze prerequisites are placed.
+          if (haveOrBuilding('lm_bronze') && haveOrBuilding('hut_barracks') &&
+              !haveOrBuilding('mining_camp') && (res.wood || 0) >= g.costOf(t, 'mining_camp').wood + g.costOf(t, 'farm').wood * 2) {
+            optionalNear('mining_camp');
+          }
+        } else if (!haveOrBuilding('hut_barracks') && g.time >= 100 && !optionalBuild('hut_barracks')) {
           if (!haveOrBuilding('mining_camp') && g.time >= 115) optionalNear('mining_camp');
         } else if (haveOrBuilding('hut_barracks') && !haveOrBuilding('mining_camp') && g.time >= 115) {
           optionalNear('mining_camp');
@@ -812,7 +992,22 @@ export class Commander {
     if (!savingLm || g.threatNear(t) > 0) {
       const threatened = g.threatNear(t) > 0;
       const train = unit => {
-        const cost = g.unitTable()[unit]?.cost;
+        const cost = militaryEnabled ? unitCost(unit) : g.unitTable()[unit]?.cost;
+        if (militaryEnabled) {
+          if (!preservesLandmark(cost)) return false;
+          // Keep additional production moderate while saving for the next landmark.
+          const target = this.waveCount ? minArmy : Math.max(minArmy, attackSize);
+          const total = standingArmy() + pendingArmy();
+          if (!threatened && (total >= Math.max(target, age === 0 ? attackSize : 12))) return false;
+          if (!threatened && (age > 0 || haveOrBuilding('lm_bronze'))) {
+            const deficit = total < target;
+            if (deficit) return false; // priority training above uses the least costly resources
+            const nextCost = nextLm && !haveOrBuilding(nextLm) ? g.costOf(t, nextLm) : null;
+            // Extra units must leave the next landmark's resources intact.
+            if (nextCost && cost && !Object.entries(cost).every(([k, v]) =>
+              !nextCost[k] || (res[k] || 0) - v >= nextCost[k])) return false;
+          }
+        }
         if (!threatened && cost) {
           if (!leavesPrereqs(cost)) return false;
           // Keep a small defense while advancing through Bronze and later ages.
@@ -841,10 +1036,12 @@ export class Commander {
     // 6. Launch raids (first raid ~5:00 with ~6 units on Normal; earlier on Hard)
     const firstRaidT = this.diff === 'hard' ? 210 : (this.diff === 'easy' ? 390 : 290);
     const army = g.units(t).filter(u => !u.def.worker && !u.def.tradeCart && u.type !== 'harvester' && u.type !== 'scout' && !u.wave);
-    if (g.time >= firstRaidT && army.length >= 6 && g.time >= (this._nextAgesWave || 0)) {
+    const waveSize = militaryEnabled ? (this.waveCount ? Math.min(attackSize, 6) : attackSize) : 6;
+    if (g.time >= firstRaidT && army.length >= waveSize && g.time >= (this._nextAgesWave || 0)) {
       const target = this.chooseTarget(false);
       if (target) {
-        this.startWave(army.slice(0, Math.min(army.length, 8)), target, false, 'assault');
+        const send = militaryEnabled && !this.waveCount ? attackSize : Math.min(army.length, 8);
+        this.startWave(army.slice(0, send), target, false, 'assault');
         this._nextAgesWave = g.time + 75;
       }
     }

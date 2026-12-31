@@ -1147,7 +1147,21 @@ export class Game {
       if (this._probeDone && this._probeSig && this._probeSig !== this.renderSig()) this.reprobe('render path changed');
       if (!this._probeDone && this._drawn >= this._probeAt) this.probeCanvas();
     }
-    this._pauseDrawn = !!(this.userPaused && paused);
+    if (this.isAgesMode && this.userPaused && paused) {
+      // Present one additional frame on the tick after the first paused frame or a resize.
+      if (!this._pauseDrawn) {
+        if (!this._agesPauseExtra) {
+          this._agesPauseExtra = true;
+          this._pauseDrawn = false;
+        } else {
+          this._agesPauseExtra = false;
+          this._pauseDrawn = true;
+        }
+      }
+    } else {
+      this._pauseDrawn = !!(this.userPaused && paused);
+      if (this.isAgesMode) this._agesPauseExtra = false;
+    }
     this.fps.tick(performance.now() - now, dt);
     { // selection rings: snap 1.25 -> 1.0 in 180 ms, then an idle breathe (opacity 0.85-1.0, scale +-1.5%, 2.4 s sine, random phase per unit; own material per selected ring)
       const now = performance.now(), reduce = window.HudMotion && HudMotion.reduced(), w = now / 1000 * Math.PI * 2 / 2.4;
@@ -1546,7 +1560,13 @@ export class Game {
     this.camera.lookAt(t.x, 1, t.z);
     if (this.shakeAmt > 0.001) { const a = this.shakeAmt * this.shakeAmt * 0.6; this.camera.position.x += (Math.random() - .5) * a; this.camera.position.y += (Math.random() - .5) * a; this.camera.position.z += (Math.random() - .5) * a; this.camera.rotation.z += (Math.random() - .5) * a * 0.01; this.shakeAmt *= Math.max(0, 1 - dt * 6); }
   }
-  resize() { this.renderer.setSize(innerWidth, innerHeight); if (this.pipe) this.pipe.resize(); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.ui.resize(); }
+  resize() {
+    this.renderer.setSize(innerWidth, innerHeight); if (this.pipe) this.pipe.resize(); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); this.ui.resize();
+    if (this.isAgesMode && this.userPaused) {
+      this._pauseDrawn = false;
+      this._agesPauseExtra = true; // the next tick draws once and then stops
+    }
+  }
   groundAt(sx, sy) { this.raycaster.setFromCamera(new THREE.Vector2(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1), this.camera); return rayGround(this.raycaster.ray); }
   project(v, yOff = 0) { tmp.set(v.x, v.y + yOff, v.z).project(this.camera); return { x: (tmp.x + 1) / 2 * innerWidth, y: (1 - tmp.y) / 2 * innerHeight, z: tmp.z }; }
   pick(sx, sy) {
