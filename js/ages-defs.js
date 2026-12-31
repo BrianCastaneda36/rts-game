@@ -14,8 +14,8 @@ export const AGES_MAX_POP = 200;
 
 // Ages-mode AI economy only. Hard keeps the previous Normal/standard gathering pace.
 export const AGES_AI_DIFFICULTY = {
-  easy:   { gather: 0.65, firstAgeUpDelay: 20 },
-  normal: { gather: 0.60, firstAgeUpDelay: 0 },
+  easy:   { gather: 0.65, firstAgeUpDelay: 65 },
+  normal: { gather: 0.82, firstAgeUpDelay: 45 },
   hard:   { gather: 1.00, firstAgeUpDelay: 0 },
 };
 export function agesAIDifficulty(difficulty) {
