@@ -2,6 +2,7 @@
 import { THREE } from '../T.js';
 import { Brain, STRATEGIES, PRODUCTS, FEATURES, sample } from './brain.js';
 import { BUILD, UNIT } from '../defs.js';
+import { assignWorkerToResource, nearestNode } from '../ages-sim.js';
 import { lineSegments, SEG } from '../defense.js';
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const BUILD_ORDER = ['power', 'refinery', 'barracks', 'power', 'refinery', 'factory', 'power', 'barracks', 'factory', 'power'];
@@ -91,6 +92,7 @@ export class Commander {
     return [clamp01(g.teams[t].credits / 3000), ratio / (ratio + 1), clamp01(g.threatNear(t) / 8), clamp01(g.countType(t, 'harvester') / 5), clamp01((pw.prod - pw.use + 100) / 200), clamp01(g.time / 900)];
   }
   update(dt) {
+    if (this.g.isAgesMode) { this.updateAges(dt); return; }
     if ((this.thinkT -= dt) <= 0) { this.think(); this.thinkT = (3 + Math.random() * 2.5) * (this.diff === 'easy' ? 1.4 : 1); }
     if ((this.buildT -= dt) <= 0) { this.buildTick(); this.buildT = (2 + Math.random()) * this.pace; }
     if ((this.waveT -= dt) <= 0) { this.waveTick(); this.waveT = 1; }
@@ -358,6 +360,136 @@ export class Commander {
     }
     return false;
   }
+  updateAges(dt) {
+    const g = this.g, t = this.team, tm = g.teams[t];
+    if (!tm || !tm.alive || !tm.res) return;
+    if ((this._agesT = (this._agesT || 0) - dt) > 0) return;
+    this._agesT = 1.5 * this.pace;
+    const tc = g.getCY(t); if (!tc) return;
+    const age = tm.age || 0, res = tm.res;
+    const workers = g.entities.filter(e => !e.dead && !e.isBuilding && e.team === t && e.def.worker);
+    const desiredWorkers = Math.min(20, age === 0 ? 10 : age === 1 ? 14 : 18);
+
+    // 1. Keep workers assigned across food, wood, stone, ore
+    const idleW = workers.filter(w => !w.wstate || w.wstate === 'idle');
+    const countRes = r => workers.filter(w => w.gatherRes === r && w.wstate !== 'idle').length;
+    for (const w of idleW) {
+      const f = countRes('food'), wd = countRes('wood'), st = countRes('stone'), or = countRes('ore');
+      let pick = 'food';
+      if (age === 0) {
+        if (wd < 2) pick = 'wood';
+        else if (f < 2) pick = 'food';
+        else if (f <= wd + 1) pick = 'food';
+        else if (wd < 4) pick = 'wood';
+        else if (st < 1) pick = 'stone';
+        else pick = f < 6 ? 'food' : 'wood';
+      } else {
+        const ratios = age === 1
+          ? [['food', 0.40], ['wood', 0.25], ['stone', 0.20], ['ore', 0.15]]
+          : [['food', 0.30], ['wood', 0.20], ['stone', 0.20], ['ore', 0.30]];
+        const total = Math.max(1, f + wd + st + or);
+        const cur = { food: f, wood: wd, stone: st, ore: or };
+        ratios.sort((a, b) => (cur[a[0]] / total - a[1]) - (cur[b[0]] / total - b[1]));
+        pick = ratios[0][0];
+      }
+      if (!assignWorkerToResource(g, w, pick)) assignWorkerToResource(g, w, 'wood') || assignWorkerToResource(g, w, 'food');
+    }
+
+    // Helper to place an Ages building near TC or near a resource
+    const tryBuild = (type, nearPos = null) => {
+      if (g.reqWhy(t, type) || !g.canAfford(t, g.costOf(t, type))) return false;
+      const origin = nearPos || tc.pos;
+      for (let i = 0; i < 24; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = nearPos ? (4 + Math.random() * 6) : (8 + Math.random() * 14);
+        const x = Math.max(-82, Math.min(82, origin.x + Math.cos(a) * r));
+        const z = Math.max(-82, Math.min(82, origin.z + Math.sin(a) * r));
+        if (g.canPlace(t, type, x, z)) return !!g.placeBuilding(t, type, x, z);
+      }
+      return false;
+    };
+
+    const constructing = type => g.entities.some(e => !e.dead && e.isBuilding && e.team === t && e.type === type && e.constructing);
+    const haveOrBuilding = type => g.countType(t, type) > 0;
+
+    // 2. Pop cap management: build House whenever pop is within 1 of cap (and no house already building)
+    const pu = g.popUsed(t), pc = g.popCap(t);
+    if (pu >= pc - 1 && pc < 200 && !constructing('house')) {
+      tryBuild('house');
+    }
+
+    // 3. Queue workers from TC up to desiredWorkers
+    const tcQ = tm.queues.tc || [];
+    if (workers.length + tcQ.filter(x => x.type === 'worker').length < desiredWorkers && tcQ.length < 2) {
+      g.enqueue(t, 'worker');
+    }
+
+    // 4. Era build order + landmark age-ups
+    if (age === 0) {
+      if (!haveOrBuilding('lumber_camp') && g.time >= 25) {
+        const tr = nearestNode(g, tc.pos, 'wood', t);
+        tryBuild('lumber_camp', tr ? tr.pos : null);
+      } else if (!haveOrBuilding('mill') && g.time >= 50) {
+        const fd = nearestNode(g, tc.pos, 'food', t);
+        tryBuild('mill', fd ? fd.pos : null);
+      } else if (!haveOrBuilding('hut_barracks') && g.time >= 100) {
+        tryBuild('hut_barracks');
+      } else if (!haveOrBuilding('mining_camp') && g.time >= 115) {
+        const st = nearestNode(g, tc.pos, 'stone', t);
+        tryBuild('mining_camp', st ? st.pos : null);
+      }
+      if (!haveOrBuilding('lm_bronze') && !g.reqWhy(t, 'lm_bronze') && g.canAfford(t, g.costOf(t, 'lm_bronze'))) {
+        tryBuild('lm_bronze');
+      }
+    } else if (age === 1) {
+      if (g.countType(t, 'farm') < 2) tryBuild('farm');
+      if (!haveOrBuilding('archery')) tryBuild('archery');
+      if (!haveOrBuilding('market')) tryBuild('market');
+      if (!haveOrBuilding('lm_iron') && !g.reqWhy(t, 'lm_iron') && g.canAfford(t, g.costOf(t, 'lm_iron'))) {
+        tryBuild('lm_iron');
+      }
+    } else if (age === 2) {
+      if (!haveOrBuilding('forge')) tryBuild('forge');
+      if (!haveOrBuilding('stable')) tryBuild('stable');
+      if (!haveOrBuilding('lm_industrial') && !g.reqWhy(t, 'lm_industrial') && g.canAfford(t, g.costOf(t, 'lm_industrial'))) {
+        tryBuild('lm_industrial');
+      }
+    } else if (age === 3) {
+      if (!haveOrBuilding('power')) tryBuild('power');
+      else if (!haveOrBuilding('refinery')) tryBuild('refinery');
+      else if (!haveOrBuilding('barracks')) tryBuild('barracks');
+      else if (!haveOrBuilding('factory')) tryBuild('factory');
+      if (!haveOrBuilding('lm_space') && !g.reqWhy(t, 'lm_space') && g.canAfford(t, g.costOf(t, 'lm_space'))) {
+        tryBuild('lm_space');
+      }
+    }
+
+    // 5. Train combat units (respecting landmark saving when close)
+    const nextLm = g.nextLandmark(t);
+    const savingLm = nextLm && !haveOrBuilding(nextLm) && !g.reqWhy(t, nextLm);
+    if (!savingLm || g.threatNear(t) > 0) {
+      if (g.has(t, 'factory') && (tm.queues.factory || []).length < 2) g.enqueue(t, 'tank');
+      if (g.has(t, 'barracks') && (tm.queues.barracks || []).length < 2) g.enqueue(t, 'rifle');
+      if (g.has(t, 'stable') && (tm.queues.stable || []).length < 2) g.enqueue(t, 'knight');
+      if (g.has(t, 'archery') && (tm.queues.archery || []).length < 2) g.enqueue(t, 'archer');
+      if (g.has(t, 'hut_barracks') && (tm.queues.hut_barracks || []).length < 2) {
+        g.enqueue(t, age >= 2 ? 'legionary' : (Math.random() < 0.65 ? 'spearman' : 'slinger'));
+      }
+    }
+
+    // 6. Launch raids (first raid ~5:00 with ~6 units on Normal; earlier on Hard)
+    const firstRaidT = this.diff === 'hard' ? 210 : (this.diff === 'easy' ? 390 : 290);
+    const army = g.units(t).filter(u => !u.def.worker && !u.def.tradeCart && u.type !== 'harvester' && u.type !== 'scout' && !u.wave);
+    if (g.time >= firstRaidT && army.length >= 6 && g.time >= (this._nextAgesWave || 0)) {
+      const target = this.chooseTarget(false);
+      if (target) {
+        this.startWave(army.slice(0, Math.min(army.length, 8)), target, false, 'assault');
+        this._nextAgesWave = g.time + 75;
+      }
+    }
+    this.waveTick();
+  }
+
 }
 function d2(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 function prio(e) { return !e || e.dead ? 9 : e.type === 'factory' || e.type === 'barracks' ? 0 : e.type === 'cy' ? 1 : e.isBuilding && !e.def.seg ? 2 : !e.isBuilding ? 3 : 4; }

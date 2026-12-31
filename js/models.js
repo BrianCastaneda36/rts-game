@@ -69,6 +69,15 @@ export function pbr(key) {
     red: { color: 0xff2a10, emissive: 0xff2010, emissiveIntensity: 2, roughness: 0.4 },
     greenL: { color: 0x30ff60, emissive: 0x30ff60, emissiveIntensity: 2, roughness: 0.4 },
     sand: { color: 0xa89466, roughness: 1 },
+    wood: { color: 0x8b6239, roughness: 0.9, metalness: 0.02 },
+    woodDark: { color: 0x52371e, roughness: 0.94, metalness: 0.02 },
+    thatch: { color: 0xc29e52, roughness: 0.96, metalness: 0.0 },
+    stone: { color: 0x7b7f82, roughness: 0.92, metalness: 0.04 },
+    crop: { color: 0xcfa938, roughness: 0.92, metalness: 0.0 },
+    soil: { color: 0x4e3b26, roughness: 0.98, metalness: 0.0 },
+    foliage: { color: 0x3b6e35, roughness: 0.9, metalness: 0.0 },
+    berry: { color: 0xd93848, emissive: 0x4a0c12, emissiveIntensity: 0.25, roughness: 0.5, metalness: 0.05 },
+    iron: { color: 0x6f7782, roughness: 0.45, metalness: 0.82 },
     ore: { color: 0xffc23a, emissive: 0xff9a10, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.3, flatShading: true },
   };
   if (key === 'glow') return (P[key] = new THREE.MeshBasicMaterial({ map: flareTex(), color: 0xffb030, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
@@ -386,7 +395,114 @@ function building(type, g, root, T) {
       const star = grp(root, 0, 12.6, 0); part(g.oct, glowMat(0xfff2b0), 1.4, 1.8, 1.4, 0, 0, 0, star); ud.spin.push({ o: star, ax: 'y', s: 1.5 });
       ud.blink.push(part(g.sph, pbr('red'), 0.16, 0.16, 0.16, 0, 11.8, 0.8, root));
       break; }
-    case 'biofarm': { // v47 Bio-Farm hydroponic dome
+    case 'tc': { // Ages Town Center: timber & stone hall with pitched roof and team banner
+      const W = pbr('wood'), WD = pbr('woodDark'), ST = pbr('stone'), TH = pbr('thatch');
+      pad(g, root, 6.8, 6.8);
+      part(g.box, ST, 5.4, 0.9, 5.0, 0, 0.65, 0, root);
+      part(g.box, W, 4.6, 1.8, 4.2, 0, 1.9, 0, root);
+      part(g.cone, TH, 4.4, 2.0, 4.4, 0, 3.8, 0, root, 0, Math.PI / 4);
+      part(g.box, WD, 1.2, 1.4, 0.3, 0, 1.1, 2.15, root);
+      part(g.cyl8, WD, 0.14, 3.6, 0.14, 2.2, 2.2, 2.0, root);
+      part(g.box, T, 1.1, 0.7, 0.08, 2.75, 3.6, 2.0, root);
+      break; }
+    case 'house': { // Stone/Bronze timber hut with pitched thatch roof
+      const W = pbr('wood'), WD = pbr('woodDark'), TH = pbr('thatch');
+      part(g.box, W, 2.4, 1.35, 2.2, 0, 0.68, 0, root);
+      part(g.cone, TH, 2.35, 1.3, 2.35, 0, 1.95, 0, root, 0, Math.PI / 4);
+      part(g.box, WD, 0.55, 0.85, 0.14, 0, 0.45, 1.12, root);
+      part(g.box, T, 2.48, 0.16, 2.28, 0, 1.32, 0, root);
+      break; }
+    case 'lumber_camp': { // Timber shed + stacked logs
+      const W = pbr('wood'), WD = pbr('woodDark'), TH = pbr('thatch');
+      part(g.box, W, 2.8, 1.2, 2.0, -0.2, 0.6, -0.3, root);
+      part(g.box, TH, 3.1, 0.25, 2.4, -0.2, 1.32, -0.3, root, 0.14);
+      for (let i = 0; i < 3; i++) part(g.cyl8, WD, 0.32, 1.8, 0.32, -0.4 + i * 0.38, 0.24, 1.1, root, 0, 0, Math.PI / 2);
+      part(g.box, T, 0.9, 0.45, 0.08, 1.1, 1.5, -0.8, root);
+      break; }
+    case 'mining_camp': { // Stone shelter + ore cart
+      const W = pbr('wood'), ST = pbr('stone'), WD = pbr('woodDark');
+      part(g.box, ST, 2.8, 1.2, 2.2, 0, 0.6, -0.2, root);
+      part(g.box, W, 3.0, 0.24, 2.4, 0, 1.3, -0.2, root, -0.1);
+      part(g.box, WD, 1.0, 0.55, 0.8, 0.6, 0.35, 1.2, root);
+      part(g.oct, pbr('ore'), 0.45, 0.4, 0.45, 0.6, 0.7, 1.2, root);
+      part(g.box, T, 2.86, 0.18, 2.26, 0, 1.12, -0.2, root);
+      break; }
+    case 'mill': { // Wooden mill with spinning sails
+      const W = pbr('wood'), WD = pbr('woodDark'), TH = pbr('thatch');
+      part(g.cyl8, W, 2.2, 2.4, 2.2, 0, 1.2, 0, root);
+      part(g.cone, TH, 2.0, 1.3, 2.0, 0, 2.95, 0, root);
+      const sails = grp(root, 0, 1.85, 1.15);
+      for (let i = 0; i < 4; i++) part(g.box, i % 2 ? T : WD, 0.28, 1.5, 0.06, 0, 0, 0, sails, 0, 0, i * Math.PI / 2);
+      ud.spin.push({ o: sails, ax: 'z', s: 0.9 });
+      break; }
+    case 'farm': { // Plowed earth patch with golden wheat rows
+      const SO = pbr('soil'), CR = pbr('crop'), W = pbr('wood');
+      part(g.box, SO, 3.8, 0.14, 3.8, 0, 0.07, 0, root);
+      for (let i = -1.2; i <= 1.25; i += 0.6) part(g.box, CR, 3.2, 0.38, 0.32, 0, 0.3, i, root);
+      part(g.box, W, 3.9, 0.18, 0.12, 0, 0.2, 1.9, root);
+      part(g.box, W, 3.9, 0.18, 0.12, 0, 0.2, -1.9, root);
+      break; }
+    case 'market': { // Trade Post canopy & cargo
+      const W = pbr('wood'), ST = pbr('stone'), WD = pbr('woodDark');
+      pad(g, root, 4.4, 4.4);
+      part(g.box, ST, 3.8, 0.5, 3.6, 0, 0.35, 0, root);
+      for (const [x, z] of [[-1.5, -1.4], [1.5, -1.4], [-1.5, 1.4], [1.5, 1.4]]) part(g.cyl8, WD, 0.18, 2.0, 0.18, x, 1.4, z, root);
+      part(g.box, T, 3.8, 0.22, 3.4, 0, 2.45, 0, root);
+      part(g.box, W, 0.8, 0.7, 0.8, -0.7, 0.95, 0.3, root);
+      part(g.box, pbr('gold'), 0.6, 0.5, 0.6, 0.7, 0.85, -0.2, root);
+      break; }
+    case 'forge': { // Iron Forge with stone hearth & glowing chimney
+      const ST = pbr('stone'), I = pbr('iron'), W = pbr('woodDark');
+      pad(g, root, 4.6, 4.6);
+      part(g.box, ST, 3.6, 1.7, 3.2, -0.2, 1.0, 0, root);
+      part(g.box, ST, 1.1, 3.2, 1.1, 1.3, 1.8, -0.9, root);
+      part(g.box, I, 1.0, 0.55, 0.6, 0.9, 0.5, 1.1, root); // anvil
+      part(g.sph, glowMat(0xff6a1a, 0.9), 0.75, 0.55, 0.75, -0.2, 1.1, 1.55, root);
+      part(g.box, T, 3.7, 0.2, 3.3, -0.2, 1.92, 0, root);
+      part(g.box, W, 3.4, 0.25, 3.0, -0.2, 2.1, 0, root);
+      break; }
+        case 'hut_barracks': case 'archery': case 'stable': case 'siege_workshop': case 'dock': {
+      const W = pbr('wood'), WD = pbr('woodDark'), ST = pbr('stone'), TH = pbr('thatch');
+      pad(g, root, 4.8, 4.8);
+      part(g.box, type === 'siege_workshop' ? ST : W, 3.8, 1.5, 3.2, 0, 0.9, 0, root);
+      part(g.cone, type === 'archery' ? T : TH, 3.4, 1.4, 3.4, 0, 2.35, 0, root, 0, Math.PI / 4);
+      part(g.box, T, 3.9, 0.22, 3.3, 0, 1.65, 0, root);
+      part(g.box, WD, 0.9, 1.1, 0.2, 0, 0.7, 1.65, root);
+      break; }
+    case 'palisade': {
+      const W = pbr('wood'), WD = pbr('woodDark');
+      for (let i = -2.4; i <= 2.41; i += 0.6) part(g.cyl8, i % 1.2 === 0 ? W : WD, 0.42, 2.1, 0.42, i, 1.05, 0, root);
+      part(g.box, T, 5.6, 0.16, 0.5, 0, 1.4, 0, root);
+      break; }
+    case 'watch_tower': {
+      const W = pbr('wood'), ST = pbr('stone'), TH = pbr('thatch');
+      part(g.box, ST, 2.0, 2.4, 2.0, 0, 1.2, 0, root);
+      part(g.box, W, 2.4, 0.9, 2.4, 0, 2.8, 0, root);
+      part(g.cone, TH, 2.1, 1.2, 2.1, 0, 3.8, 0, root, 0, Math.PI / 4);
+      part(g.box, T, 2.45, 0.18, 2.45, 0, 2.4, 0, root);
+      break; }
+    case 'castle': {
+      const ST = pbr('stone'), WD = pbr('woodDark');
+      pad(g, root, 6.8, 6.8);
+      part(g.box, ST, 5.2, 2.8, 5.2, 0, 1.6, 0, root);
+      for (const [x, z] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) {
+        part(g.cyl8, ST, 1.3, 4.0, 1.3, x, 2.2, z, root);
+        part(g.cone, T, 1.1, 1.2, 1.1, x, 4.8, z, root);
+      }
+      part(g.box, WD, 1.4, 1.6, 0.3, 0, 1.0, 2.65, root);
+      break; }
+    case 'lm_bronze': case 'lm_iron': case 'lm_industrial': case 'lm_space': {
+      const ST = pbr('stone'), Gd = pbr('gold'), I = pbr('iron');
+      const mainMat = type === 'lm_bronze' ? pbr('copper') : type === 'lm_iron' ? I : type === 'lm_industrial' ? ST : Gd;
+      pad(g, root, 6.0, 6.0);
+      part(g.cyl8, ST, 4.6, 1.0, 4.6, 0, 0.7, 0, root);
+      part(g.cyl8, mainMat, 3.2, 2.6, 3.2, 0, 2.4, 0, root);
+      part(g.cone, T, 2.8, 2.2, 2.8, 0, 4.8, 0, root);
+      const crown = grp(root, 0, 6.2, 0);
+      part(g.torus, Gd, 2.0, 2.0, 1.6, 0, 0, 0, crown, Math.PI / 2);
+      ud.spin.push({ o: crown, ax: 'y', s: 0.8 });
+      break; }
+        case 'biofarm': { // v47 Bio-Farm hydroponic dome
       pad(g, root, 4.4, 4.4);
       part(g.cyl8, C, 3.8, 0.7, 3.8, 0, 0.7, 0, root);
       part(g.sph, glowMat(0x34d399, 0.65), 2.9, 1.9, 2.9, 0, 1.45, 0, root);
@@ -484,6 +600,45 @@ function makeContactShadow(r) {
   m.userData.isContactShadow = true;
   return m;
 }
+
+function agesUnit(type, g, root, T) {
+  const S = pbr('skin'), B = pbr('boot'), W = pbr('wood'), WD = pbr('woodDark'), I = pbr('iron'), F = pbr('fatigue');
+  const body = grp(root); root.userData.body = body;
+  const legL = part(g.box, B, 0.14, 0.38, 0.16, -0.11, 0.2, 0, body);
+  const legR = part(g.box, B, 0.14, 0.38, 0.16,  0.11, 0.2, 0, body);
+  const torsoMat = type === 'armored' ? I : (type === 'worker' ? F : T);
+  part(g.box, torsoMat, type === 'armored' ? 0.52 : 0.4, 0.48, type === 'armored' ? 0.34 : 0.26, 0, 0.62, 0, body);
+  part(g.sph, S, 0.26, 0.26, 0.26, 0, 1.0, 0, body);
+  if (type === 'worker') {
+    part(g.cyl8, pbr('thatch'), 0.36, 0.1, 0.36, 0, 1.13, 0, body); // straw/work cap
+    part(g.box, T, 0.42, 0.16, 0.28, 0, 0.78, 0, body); // team shoulder sash
+    part(g.cyl8, W, 0.05, 0.72, 0.05, 0.28, 0.66, 0.18, body, 0.4); // tool handle
+    part(g.box, I, 0.18, 0.12, 0.08, 0.28, 0.96, 0.32, body); // axe/pick head
+  } else if (type === 'scout') {
+    part(g.cone, T, 0.34, 0.26, 0.34, 0, 1.12, 0, body); // scout hood
+    part(g.box, T, 0.34, 0.44, 0.08, 0, 0.64, -0.18, body, 0.15); // cloak
+  } else if (type === 'spearman') {
+    part(g.cyl8, WD, 0.28, 0.14, 0.28, 0, 1.12, 0, body); // helm
+    part(g.cyl8, W, 0.045, 1.55, 0.045, 0.28, 0.85, 0.24, body, 0.35); // spear shaft
+    part(g.cone, I, 0.09, 0.24, 0.09, 0.28, 1.52, 0.50, body, 0.35); // spear tip
+    part(g.cyl8, T, 0.42, 0.08, 0.42, -0.26, 0.65, 0.16, body, Math.PI / 2); // round shield
+  } else if (type === 'archer') {
+    part(g.cone, T, 0.3, 0.2, 0.3, 0, 1.13, 0, body); // archer cap
+    part(g.torus, W, 0.46, 0.46, 0.46, 0.24, 0.72, 0.26, body, 0, Math.PI / 2); // bow
+    part(g.cyl8, WD, 0.12, 0.42, 0.12, -0.12, 0.72, -0.18, body, 0.2); // quiver
+  } else if (type === 'armored') {
+    part(g.box, I, 0.32, 0.28, 0.32, 0, 1.04, 0, body); // iron helmet
+    part(g.box, T, 0.16, 0.18, 0.36, 0, 1.2, -0.02, body); // plume
+    part(g.box, T, 0.12, 0.56, 0.42, -0.32, 0.64, 0.14, body); // kite shield
+    part(g.box, I, 0.07, 0.82, 0.1, 0.34, 0.78, 0.26, body, 0.45); // broadsword
+  }
+  root.userData.animate = (t, moving) => {
+    const a = moving ? Math.sin(t * 10) * 0.45 : 0;
+    legL.rotation.x = a; legR.rotation.x = -a;
+    body.position.y = moving ? Math.abs(Math.sin(t * 10)) * 0.05 : 0;
+  };
+}
+
 export function makeMesh(type, team, r = 1, tier = 0) {
   const g = geo(); let root = HOOK && HOOK(type, team);
   if (root) { const ring = makeRing(team, r); root.add(ring); root.userData.ring = ring; root.userData.glb = true; const cs = makeContactShadow(r); root.add(cs); root.userData.contactShadow = cs; return root; }
@@ -498,6 +653,7 @@ export function makeMesh(type, team, r = 1, tier = 0) {
     case 'swarmling': swarmling(g, root, pbr('team' + team)); break;
     case 'queen': queen(g, root, pbr('team' + team)); break;
     case 'orb': orb(g, root, pbr('team' + team)); break;
+    case 'worker': case 'scout': case 'clubman': case 'spearman': case 'slinger': case 'archer': case 'swordsman': case 'chariot': case 'trade_cart': case 'legionary': case 'armored': case 'horse_archer': case 'knight': case 'catapult': agesUnit(type, g, root, pbr('team' + team)); break;
     default: building(type, g, root, T);
   }
   const ring = makeRing(team, r); // team-coloured selection ring + race emblem marker
@@ -521,3 +677,49 @@ export function makeGhost(type, team = 0) {
   return o;
 }
 export function setGhostValid(o, ok) { const m = mat(ok ? 0x33ff33 : 0xff3333, true, 0.45); o.traverse(c => { if (c.isMesh) c.material = m; }); }
+
+export function makeStump() {
+  const g = geo(), o = new THREE.Group();
+  const s = new THREE.Mesh(g.cyl8, pbr('woodDark')); s.scale.set(0.65, 0.42, 0.65); s.position.y = 0.21; s.castShadow = true; s.receiveShadow = true; o.add(s);
+  const top = new THREE.Mesh(g.cyl8, pbr('wood')); top.scale.set(0.56, 0.05, 0.56); top.position.y = 0.43; o.add(top);
+  return o;
+}
+export function makeBerryBush(i = 0) {
+  const g = geo(), o = new THREE.Group();
+  const F = pbr('foliage'), B = pbr('berry');
+  const main = new THREE.Mesh(g.sph, F); main.scale.set(1.5, 1.0, 1.45); main.position.y = 0.45; main.castShadow = true; main.receiveShadow = true; o.add(main);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 + i * 0.7;
+    const b = new THREE.Mesh(g.sph, B); b.scale.setScalar(0.18);
+    b.position.set(Math.cos(a) * 0.58, 0.58 + (k % 2) * 0.16, Math.sin(a) * 0.58);
+    o.add(b);
+  }
+  return o;
+}
+export function makeStoneOutcrop(i = 0) {
+  const g = geo(), o = new THREE.Group();
+  const ST = pbr('stone');
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2 + i;
+    const m = new THREE.Mesh(g.oct, ST);
+    const sc = k === 0 ? 1.55 : 1.05;
+    m.scale.set(sc * 1.15, sc * 0.72, sc);
+    m.position.set(k ? Math.cos(a) * 0.85 : 0, sc * 0.35, k ? Math.sin(a) * 0.85 : 0);
+    m.rotation.set(0.2 * k, a, 0.15 * k);
+    m.castShadow = true; m.receiveShadow = true;
+    o.add(m);
+  }
+  return o;
+}
+
+export function makeDeer(i = 0) {
+  const g = geo(), o = new THREE.Group();
+  const W = pbr('wood'), WD = pbr('woodDark');
+  const body = new THREE.Mesh(g.box, W); body.scale.set(0.55, 0.48, 1.05); body.position.set(0, 0.78, 0); body.castShadow = true; o.add(body);
+  const head = new THREE.Mesh(g.box, W); head.scale.set(0.28, 0.3, 0.42); head.position.set(0, 1.18, 0.56); o.add(head);
+  for (const [lx, lz] of [[-0.18, 0.35], [0.18, 0.35], [-0.18, -0.35], [0.18, -0.35]]) {
+    const leg = new THREE.Mesh(g.cyl8, WD); leg.scale.set(0.1, 0.56, 0.1); leg.position.set(lx, 0.28, lz); o.add(leg);
+  }
+  o.rotation.y = (i * 1.7) % (Math.PI * 2);
+  return o;
+}

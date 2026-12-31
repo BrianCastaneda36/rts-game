@@ -338,3 +338,18 @@ html:not(.debug):not(.fps) #dbgline { display: none !important; }
   width: 18px; height: 18px; margin-right: 9px; border-radius: 50%;
   background: #ffcf3f; color: #1c1202; font: 900 12px/1 Orbitron, sans-serif; vertical-align: 1px;
 }
+
+/* Ages Mode multi-resource HUD bar */
+#hud[data-mode="ages"] .sf-qb-only { display: none !important; }
+#hud[data-mode="ages"] #resAges { display: flex !important; align-items: center; gap: calc(14 * var(--u)); font-size: var(--fs-md); white-space: nowrap; }
+#hud[data-mode="ages"] #res { gap: 0; padding: 0 calc(14 * var(--u)); }
+#resAges .ares { display: inline-flex; align-items: center; gap: 4px; color: var(--text); font-weight: 700; }
+#resAges .ares .sf-ico { width: 13px; height: 13px; margin-right: 0; }
+#resAges .ares-wood .sf-ico { color: #7cd672; }
+#resAges .ares-food .sf-ico { color: #f5b942; }
+#resAges .ares-stone .sf-ico { color: #b8c2cc; }
+#resAges .ares-ore .sf-ico { color: #ffd054; }
+#resAges .ares-pop .sf-ico { color: #6bc4ff; }
+#resAges .ares-pop.is-capped { color: #ff6b6b; }
+#resAges .ares-pop.is-capped .sf-ico { color: #ff6b6b; }
+#sidebar .pbtn .cost.multi { font-size: 9.5px; letter-spacing: -0.02em; }

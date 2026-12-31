@@ -4,6 +4,9 @@ import { Nav, N as NAV_N } from './path.js';
 import { Terrain, heightAt, rayGround, BASES, ORE_FIELDS, fordSlow } from './terrain.js';
 import { FordArt } from './fordArt.js';
 import { BUILD, UNIT, MULT, AGES, LANDMARKS, WONDER_HOLD } from './defs.js';
+import { EventBus } from './events.js';
+import { AGES_ERAS, AGES_BUILD, AGES_UNIT, AGES_START, AGES_LANDMARKS, AGES_MAX_POP, hasResources, spendResources, refundResources, missingResourceMsg } from './ages-defs.js';
+import { spawnAgesNodes, nearestNode, assignWorkerToResource, assignWorkerToBuild, updateWorker, updateTradeCarts } from './ages-sim.js';
 import { playCutscene, cutscenePlaying, CLIPS } from './cutscene.js';
 import { toast, sfNotify } from './menu.js';
 import { RACES, VAULT_CUT, randomRace } from './races.js';
@@ -158,6 +161,10 @@ export class Game {
     for (const sl of this.slots) if (!RACES[sl.race]) sl.race = randomRace(); // 'random' / missing -> concrete race (host decides, clients receive it)
     setRaceOf(team => KIT[this.slots[team] && this.slots[team].race] || 'avian');
     setMeshHook((type, team) => raceMesh(type, team, (this.slots[team] && this.slots[team].race) || 'BlueAvian')); // GLB models (procedural fallback)
+    this.events = new EventBus();
+    // isSpaceMode / isAgesMode already initialized above
+    this.gameMode = (!this.isSpaceMode && (opts.gameMode === 'ages' || /[?&]mode=ages\b/.test(location.search))) ? 'ages' : 'quick';
+    this.isAgesMode = this.gameMode === 'ages';
     this.mods = this.slots.map(sl => modsFrom(sl.human ? sl.ups : {}));
     this.tdefs = this.mods.map((m, i) => this.makeDefs(m, 0, i));
     const scene = this.scene = new THREE.Scene();
@@ -232,11 +239,17 @@ export class Game {
       m.position.set(x, heightAt(x, z) - 0.1, z); m.rotation.y = Math.atan2(b.x, b.z); m.scale.setScalar(0.8); this.scene.add(m);
     });
     this.entities = []; this.ore = []; this.projectiles = []; this.effects = [];
-    this.teams = this.slots.map((sl, i) => ({ credits: 2500 + this.mods[i].credits, alive: true, dealt: 0, taken: 0, earned: 0, queues: { barracks: [], factory: [] }, age: 0 }));
+    this.teams = this.slots.map((sl, i) => ({
+      credits: this.isAgesMode ? 0 : (2500 + this.mods[i].credits),
+      res: this.isAgesMode ? { ...AGES_START } : null,
+      alive: true, dealt: 0, taken: 0, earned: 0,
+      queues: this.isAgesMode ? { tc: [], hut_barracks: [], archery: [], market: [], stable: [], siege_workshop: [], barracks: [], factory: [] } : { barracks: [], factory: [] },
+      age: 0,
+    }));
     this.time = 0; this.selected = new Set(); this.placing = null; this.ghost = null; this.over = false;
     this.groups = {}; this.amove = false; this.keys = {}; this.mouse = { x: 0, y: 0, inside: false }; this.drag = null;
     this.raycaster = new THREE.Raycaster(); this.last = performance.now(); this.winT = 0;
-    if (this.isClient) this.initOre(opts.oreInit || []); else { if (!this.isSpaceMode) this.spawnOre(); else this.oreFields = []; this.setupBases(); }
+    if (this.isClient) this.initOre(opts.oreInit || []); else { if (!this.isSpaceMode) { this.spawnOre(); if (this.isAgesMode) spawnAgesNodes(this); } else this.oreFields = []; this.setupBases(); }
     if (this.isSpaceMode) { this.spaceArena = new SpaceArena(this); this.spaceArena.convertEntitiesToSpace(); }
     audio.startGameMusic();
     audio.startAmbient(BASES.slice(0, this.slots.length).map(b => ({ x: b.x, z: b.z })));
@@ -250,7 +263,7 @@ export class Game {
     import('./glb.js').then(({ onGLBModel }) => onGLBModel(k => { if (/^(turret|aa|wall|gate)_/.test(k)) this.swapDefenseModels([k]); else if (!k.startsWith('lm_')) this.swapUnitModels(); })); // models that stream in after the match started
     this.ui = new UI(this);
     this.bindInput(); this.pause = initPause(this); this.dc = new DirectControl(this); setTimeout(() => { if (this.dc && !this.dc.active) this.dc.precompile(); }, 600); this.destruction = new PhysicsDestruction(this);
-    this.sandbox = new SandboxSystems(this); this.sandboxUI = new SandboxUI(this, this.sandbox);
+    if (!this.isAgesMode) { this.sandbox = new SandboxSystems(this); this.sandboxUI = new SandboxUI(this, this.sandbox); }
     window.addEventListener('sf:camera-shake', ev => { if ((!this.dc || !this.dc.active) && ev.detail && ev.detail.trauma > 0) this.shakeAmt = Math.min(1.6, (this.shakeAmt || 0) + ev.detail.trauma * 1.15); });
     window.addEventListener('resize', () => this.resize()); this.resize();
   }
@@ -294,17 +307,56 @@ export class Game {
   }
   oreList() { return this.ore.map(o => [+o.pos.x.toFixed(2), +o.pos.z.toFixed(2), Math.round(o.amount)]); }
   raceOf(t) { return RACES[this.slots[t] && this.slots[t].race] || RACES.BlueAvian; }
+  agesTable() { return this.isAgesMode ? AGES_ERAS : AGES; }
+  buildTable() { return this.isAgesMode ? AGES_BUILD : BUILD; }
+  unitTable() { return this.isAgesMode ? AGES_UNIT : UNIT; }
+  landmarksTable() { return this.isAgesMode ? AGES_LANDMARKS : LANDMARKS; }
+  canAfford(team, cost) {
+    const tm = this.teams[team]; if (!tm) return false;
+    return this.isAgesMode ? hasResources(tm.res, cost) : tm.credits >= (cost || 0);
+  }
+  pay(team, cost) {
+    const tm = this.teams[team]; if (!tm) return;
+    if (this.isAgesMode) { spendResources(tm.res, cost); tm.credits = tm.res.ore || 0; }
+    else tm.credits -= (cost || 0);
+  }
+  refundCost(team, cost, frac = 1) {
+    const tm = this.teams[team]; if (!tm) return;
+    if (this.isAgesMode) { refundResources(tm.res, cost, frac); tm.credits = tm.res.ore || 0; }
+    else tm.credits += Math.round((cost || 0) * frac);
+  }
+  costWhy(team, cost) {
+    const tm = this.teams[team];
+    return this.isAgesMode ? missingResourceMsg(tm.res, cost) : `Not enough credits: need ${cost}`;
+  }
+  popUsed(team) {
+    let n = 0;
+    for (const e of this.entities) if (!e.dead && !e.isBuilding && e.team === team) n += (e.def.pop || 1);
+    const qs = this.teams[team] && this.teams[team].queues;
+    if (qs) {
+      const ut = this.unitTable();
+      for (const q of Object.values(qs)) for (const item of q) n += ((ut[item.type] && ut[item.type].pop) || 1);
+    }
+    return n;
+  }
+  popCap(team) {
+    let cap = 0;
+    for (const e of this.entities) if (!e.dead && e.isBuilding && e.team === team && !e.constructing && e.def.popCap) cap += e.def.popCap;
+    return Math.min(AGES_MAX_POP, cap);
+  }
   makeDefs(m, age = 0, t = 0) {
-    const unit = {}, A = AGES[age], R = this.raceOf(t);
-    const tier = Math.min(m.tankTier, A.tankTierCap); // Tank Evolution upgrades unlock with ages (Mk II: Interstellar, Mk III: Dominion)
+    const eras = this.agesTable(), ut = this.unitTable();
+    const unit = {}, A = eras[age] || eras[0], R = this.raceOf(t);
+    const tier = Math.min(m.tankTier || 0, A.tankTierCap || 0);
     const tHp = [1, 1.25, 1.5][tier], tDmg = [1, 1.15, 1.3][tier], tSpd = tier >= 2 ? 1.1 : 1;
-    for (const [k, d] of Object.entries(UNIT)) {
-      const u = unit[k] = { ...d };
+    for (const [k, d] of Object.entries(ut)) {
+      const u = unit[k] = { ...d, cost: (d.cost && typeof d.cost === 'object') ? { ...d.cost } : d.cost };
       u.dmg *= m.dmg * A.dmg; u.rof *= m.rof; u.hp = Math.round(u.hp * A.hp); u.range = +(u.range * A.range).toFixed(1);
       if (k === 'tank') { u.hp = Math.round(u.hp * tHp); u.dmg *= tDmg; u.speed *= tSpd; u.name = ['Tank', 'Tank Mk II', 'Tank Mk III'][tier]; u.tier = tier; }
-      if (k === 'rocket' && age < 1) u.cost = Math.round(u.cost * 1.25); // v61 P1: Barracks can train Rocketeers at Age 0 for 1.25x cost
+      if (!this.isAgesMode && k === 'rocket' && age < 1) u.cost = Math.round(u.cost * 1.25);
       if (u.armor === 'inf') { u.hp = Math.round(u.hp * m.infHp * (R.infHp || 1)); u.dmg *= m.infDmg; }
-      u.hp = Math.round(u.hp * R.hp); u.dmg *= R.dmg; if (!(k === 'harvester' && R.speed > 1.1)) u.speed *= R.speed; /* Blue Avian swiftness skips harvesters */ u.range = +(u.range * R.range).toFixed(1); u.sight = R.sight || 0; u.time /= R.prod || 1;
+      u.hp = Math.round(u.hp * R.hp); u.dmg *= R.dmg; if (!(k === 'harvester' && R.speed > 1.1) && !u.worker) u.speed *= R.speed;
+      u.range = +(u.range * R.range).toFixed(1); u.sight = Math.max(u.sight || 0, R.sight || 0); u.time /= R.prod || 1;
     }
     return { unit };
   }
@@ -313,21 +365,45 @@ export class Game {
   commanderOf(t) { return this.commanders[t] || this.commander; }
   setupBases() {
     BASES.slice(0, this.slots.length).forEach((b, t) => {
-      this.createBuilding(t, 'cy', b.x, b.z, false);
       const dx = -Math.sign(b.x), dz = -Math.sign(b.z);
+      if (this.isAgesMode) {
+        this.createBuilding(t, 'tc', b.x, b.z, false);
+        for (let i = 0; i < 4; i++) {
+          const w = this.createUnit(t, 'worker', b.x + dx * 7 + (i - 1.5) * 1.6, b.z + dz * 6.5);
+          w.wstate = 'idle';
+        }
+        this.createUnit(t, 'scout', b.x + dx * 10.5, b.z + dz * 9.5);
+        return;
+      }
+      this.createBuilding(t, 'cy', b.x, b.z, false);
       for (let i = 0; i < 3; i++) this.createUnit(t, 'rifle', b.x + dx * 9 + i * 1.5, b.z + dz * 7);
       for (let i = 0; i < 2; i++) this.createUnit(t, 'tank', b.x + dx * 12 + i * 3, b.z + dz * 11);
       if (this.isHuman(t) && !this.isSpaceMode) { this.createUnit(t, 'demolition', b.x + dx * 10.5, b.z + dz * 9.5); this.createUnit(t, 'harvester', b.x + dx * 7.5, b.z + dz * 11.5); }
     });
   }
-  bdef(team, type) { const d = BUILD[type], n = d.defense && this.raceOf(team).defNames; return n && n[type] ? { ...d, name: n[type] } : d; }
+  bdef(team, type) {
+    const d = this.buildTable()[type] || BUILD[type];
+    const n = d && d.defense && this.raceOf(team).defNames;
+    return n && n[type] ? { ...d, name: n[type] } : d;
+  }
   createBuilding(team, type, x, z, constructing, id, yaw = 0) {
     const def = this.bdef(team, type), mesh = makeMesh(type, team, def.seg ? SEG / 2.6 : def.r);
     if (id) NEXT_ID = Math.max(NEXT_ID, id + 1);
     mesh.position.set(x, heightAt(x, z), z); mesh.rotation.y = yaw; this.scene.add(mesh);
-    const e = { id: id || NEXT_ID++, team, type, def, isBuilding: true, pos: mesh.position, hp: constructing ? def.hp * 0.2 : def.hp, maxHp: def.hp, r: def.r, mesh, constructing, progress: constructing ? 0 : 1, dead: false, yaw, cd: 0 };
+    const e = { id: id || NEXT_ID++, team, type, def, isBuilding: true, pos: mesh.position, hp: constructing ? def.hp * 0.2 : def.hp, maxHp: def.hp, r: def.r, mesh, constructing, progress: constructing ? 0 : 1, _progBucket: 0, dead: false, yaw, cd: 0 };
     if (constructing) mesh.scale.y = 0.1;
-    this.entities.push(e); return e;
+    this.entities.push(e);
+    if (constructing && this.events) {
+      const age = (this.teams[team] && this.teams[team].age) || 0;
+      const pos = { x: +x.toFixed(2), y: +mesh.position.y.toFixed(2), z: +z.toFixed(2) };
+      this.events.emit('construction:start', { entity: e, type, position: pos, team, age, duration: def.time });
+      if (def.landmark) {
+        const eras = this.agesTable();
+        const toAge = def.landmark;
+        this.events.emit('ageup:start', { entity: e, position: pos, team, age, fromAge: age, toAge, eraName: (eras[toAge] && eras[toAge].name) || '', duration: def.time });
+      }
+    }
+    return e;
   }
   createUnit(team, type, x, z, id) {
     const def = this.tdefs[team].unit[type], mesh = makeMesh(type, team, def.r, def.tier || 0);
@@ -351,7 +427,7 @@ export class Game {
 
   // ---------- queries ----------
   edist(u, t) { return t.def && t.def.seg ? distToSeg(u.pos.x, u.pos.z, t.pos.x, t.pos.z, t.yaw || 0) - 0.8 : d2(u.pos, t.pos) - (t.r || 0); }
-  getCY(t) { return this.entities.find(e => !e.dead && e.team === t && e.type === 'cy'); }
+  getCY(t) { return this.entities.find(e => !e.dead && e.team === t && (e.type === 'cy' || e.type === 'tc')); }
   basePos(t) { const c = this.getCY(t); return c ? c.pos : new THREE.Vector3(BASES[t].x, 0, BASES[t].z); }
   has(t, type) { return this.entities.some(e => !e.dead && e.team === t && e.type === type && !e.constructing); }
   producer(t, kind) { return this.entities.find(e => !e.dead && e.team === t && e.type === kind && !e.constructing); }
@@ -360,7 +436,7 @@ export class Game {
   buildings(t) { return this.entities.filter(e => !e.dead && e.isBuilding && e.team === t); }
   countType(t, type) { return this.entities.filter(e => !e.dead && e.team === t && e.type === type).length; }
   power(t) { let prod = 0, use = 0; for (const e of this.entities) if (!e.dead && e.isBuilding && e.team === t && !e.constructing) { if (e.def.power > 0) prod += e.def.power; else use -= e.def.power; } return { prod, use }; }
-  armyValue(t) { let v = 0; for (const e of this.entities) if (!e.dead && !e.isBuilding && this.match(e.team, t) && e.type !== 'harvester') v += e.def.cost * e.hp / e.maxHp; return v; }
+  armyValue(t) { let v = 0; for (const e of this.entities) if (!e.dead && !e.isBuilding && this.match(e.team, t) && e.type !== 'harvester' && !e.def.worker) { const c = typeof e.def.cost === 'number' ? e.def.cost : Object.values(e.def.cost || {}).reduce((a, b) => a + b, 0); v += c * e.hp / e.maxHp; } return v; }
   countNear(p, rad, team, bld = false) { let n = 0; for (const e of this.entities) if (!e.dead && this.match(e.team, team) && (bld || !e.isBuilding) && e.type !== 'harvester' && d2(e.pos, p) < rad) n++; return n; }
   threatNear(t) { return this.countNear(this.basePos(t), 35, ~t); }
   nearestEnemy(u, range) {
@@ -384,38 +460,61 @@ export class Game {
   // ---------- economy / production ----------
   reqMet(t, type) { return !this.reqWhy(t, type); }
   reqWhy(t, type) { // '' if buildable (ignoring cost), else the reason
-    const d = BUILD[type], age = this.teams[t].age || 0;
-    if (d.age && age < d.age) return `Requires ${AGES[d.age].name} Age`;
+    const bt = this.buildTable(), eras = this.agesTable();
+    const d = bt[type]; if (!d) return 'Unavailable';
+    const age = this.teams[t].age || 0;
+    if (d.age && age < d.age) return `Requires ${eras[d.age].name}`;
     if (d.landmark) {
       if (age >= d.landmark) return 'Already reached';
-      if (age < d.landmark - 1) return `Requires ${AGES[d.landmark - 1].name} Age`;
+      if (age < d.landmark - 1) return `Requires ${eras[d.landmark - 1].name}`;
       if (this.entities.some(e => !e.dead && e.team === t && e.type === type)) return 'Under construction';
+      if (d.reqEraBuildings) {
+        const { era, count } = d.reqEraBuildings;
+        const have = this.entities.filter(e => !e.dead && e.isBuilding && e.team === t && !e.constructing && e.def.countsForAge === era).length;
+        if (have < count) return `Requires ${count} ${eras[era].short} buildings (${have}/${count})`;
+      }
     }
-    if (d.req && !this.has(t, d.req)) return `Requires ${BUILD[d.req].name}`;
+    if (d.req && !this.has(t, d.req)) return `Requires ${(bt[d.req] && bt[d.req].name) || d.req}`;
     if (d.max && this.countType(t, type) >= d.max) return `Max ${d.max}`;
     return '';
   }
-  unitWhy(t, type) { const d = UNIT[type]; if (d.race && d.race !== (this.slots[t] && this.slots[t].race)) return `${RACES[d.race].name} only`;
-    if (d.limit && this.countType(t, type) + this.teams[t].queues[d.from].filter(q => q.type === type).length >= d.limit) return `Limit ${d.limit}`;
-    if (d.age && (this.teams[t].age || 0) < d.age) return `Requires ${AGES[d.age].name} Age`; if (type === 'harvester' ? !this.harvSrc(t) : !this.producer(t, d.from)) return `Requires ${type === 'harvester' ? 'Construction Yard or Refinery' : BUILD[d.from].name}`; return ''; }
-  nextLandmark(t) { return LANDMARKS[this.teams[t].age || 0] || null; }
-  // advance a team one age: re-derive unit stats, update live units, notify
+  unitWhy(t, type) {
+    const ut = this.unitTable(), bt = this.buildTable(), eras = this.agesTable();
+    const d = ut[type]; if (!d) return 'Unavailable';
+    if (d.race && d.race !== (this.slots[t] && this.slots[t].race)) return `${RACES[d.race].name} only`;
+    const q = (this.teams[t].queues[d.from] || []);
+    if (d.limit && this.countType(t, type) + q.filter(x => x.type === type).length >= d.limit) return `Limit ${d.limit}`;
+    if (d.age && (this.teams[t].age || 0) < d.age) return `Requires ${eras[d.age].name}`;
+    if (type === 'harvester' ? (this.isAgesMode ? !this.producer(t, 'factory') && !this.producer(t, 'refinery') : !this.harvSrc(t)) : !this.producer(t, d.from)) {
+      return `Requires ${type === 'harvester' ? (this.isAgesMode ? 'War Factory or Refinery' : 'Construction Yard or Refinery') : ((bt[d.from] && bt[d.from].name) || d.from)}`;
+    }
+    return '';
+  }
+  nextLandmark(t) { return this.landmarksTable()[this.teams[t].age || 0] || null; }
   ageUp(t, fromNet = false, target) {
-    const tm = this.teams[t]; if (!tm) return; const to = target ?? (tm.age || 0) + 1; if (to > 3 || to <= (tm.age || 0)) return;
+    const tm = this.teams[t]; if (!tm) return;
+    const eras = this.agesTable(), maxAge = eras.length - 1;
+    const fromAge = tm.age || 0, to = target ?? fromAge + 1;
+    if (to > maxAge || to <= fromAge) return;
+    const A = eras[to], cy = this.getCY(t), pos = cy ? { x: +cy.pos.x.toFixed(2), y: +cy.pos.y.toFixed(2), z: +cy.pos.z.toFixed(2) } : { x: 0, y: 0, z: 0 };
+    if (this.events) this.events.emit('ageup:swap', { entity: cy || null, position: pos, team: t, age: to, fromAge, toAge: to, eraName: A.name });
     tm.age = to; this.tdefs[t] = this.makeDefs(this.mods[t], to, t);
-    for (const e of this.entities) if (!e.dead && !e.isBuilding && e.team === t) { const nd = this.tdefs[t].unit[e.type], f = e.hp / e.maxHp; e.def = nd; e.maxHp = nd.hp; if (!this.isClient) e.hp = nd.hp * f; }
-    const A = AGES[to], name = this.slots[t] ? this.slots[t].name : 'Team ' + t;
+    for (const e of this.entities) if (!e.dead && !e.isBuilding && e.team === t) { const nd = this.tdefs[t].unit[e.type]; if (!nd) continue; const f = e.hp / e.maxHp; e.def = nd; e.maxHp = nd.hp; if (!this.isClient) e.hp = nd.hp * f; }
+    const name = this.slots[t] ? this.slots[t].name : 'Team ' + t;
     if (t === this.me) {
-      toast(`🚀 ${A.name} Age reached!`);
-      const clip = CLIPS.find(c => c.file === A.clip);
-      if (clip && this.mode === 'sp') playCutscene(clip).then(r => { if (r !== 'ended') audio.play('ageup', null, { force: true }); }); // multiplayer: no cutscene mid-fight
+      toast(`🚀 ${A.name}${this.isAgesMode ? '' : ' Age'} reached!`);
+      const clip = !this.isAgesMode && A.clip ? CLIPS.find(c => c.file === A.clip) : null;
+      if (clip && this.mode === 'sp') playCutscene(clip).then(r => { if (r !== 'ended') audio.play('ageup', null, { force: true }); });
       else audio.play('ageup', null, { force: true });
       if (this.ui) this.ui.onAge && this.ui.onAge();
-    } else { toast(`${name} has advanced to the ${A.name} Age`); audio.play('enemyage'); }
+    } else { toast(`${name} has advanced to ${A.name}`); audio.play('enemyage'); }
+    if (this.events) this.events.emit('ageup:end', { entity: cy || null, position: pos, team: t, age: to, fromAge, toAge: to, eraName: A.name });
   }
   canPlace(team, type, x, z, yaw = 0) {
-    if (BUILD[type].seg) return this.canPlaceSeg(team, x, z, yaw);
-    const r = BUILD[type].r;
+    const bd = this.bdef(team, type);
+    if (!bd) return false;
+    if (bd.seg) return this.canPlaceSeg(team, x, z, yaw);
+    const r = bd.r;
     if (Math.abs(x) > 84 || Math.abs(z) > 84 || !this.getCY(team)) return false;
     let near = false;
     for (const e of this.entities) {
@@ -451,9 +550,9 @@ export class Game {
   placeSegs(team, type, segs) { // a dragged wall/gate line: place every valid, affordable segment
     let n = 0; const done = [];
     for (const s of (segs || []).slice(0, 12)) {
-      const def = BUILD[type]; if (!def || !def.seg || this.teams[team].credits < def.cost || !this.reqMet(team, type)) break;
+      const def = this.bdef(team, type); if (!def || !def.seg || !this.canAfford(team, def.cost) || !this.reqMet(team, type)) break;
       if (!this.canPlaceSeg(team, s.x, s.z, s.yaw, done)) continue;
-      this.teams[team].credits -= def.cost; this.createBuilding(team, type, s.x, s.z, true, null, s.yaw); done.push(s); n++;
+      this.pay(team, def.cost); this.createBuilding(team, type, s.x, s.z, true, null, s.yaw); done.push(s); n++;
     }
     if (n) audio.play('dustring', { x: done[0].x, y: heightAt(done[0].x, done[0].z), z: done[0].z });
     return n;
@@ -490,28 +589,57 @@ export class Game {
       if (b.cd <= 0 && b.powered) { this.fire(b, b.target); b.cd = b.def.rof * (0.9 + Math.random() * 0.2); }
     }
   }
-  costOf(team, type) { const d = BUILD[type]; return d.landmark && !this.isHuman(team) && this.difficulty !== 'easy' ? Math.round(d.cost * (d.landmark >= 2 ? 0.5 : 0.8)) : d.cost; } // AI landmark discount (Colony 80%, Interstellar/Dominion 50%) so it reaches Interstellar at ~4-5 min
+  costOf(team, type) {
+    const d = this.bdef(team, type);
+    if (!d) return 0;
+    if (this.isAgesMode) return d.cost;
+    return d.landmark && !this.isHuman(team) && this.difficulty !== 'easy' ? Math.round(d.cost * (d.landmark >= 2 ? 0.5 : 0.8)) : d.cost;
+  }
   placeBuilding(team, type, x, z) {
-    const def = BUILD[type], tm = this.teams[team], cost = this.costOf(team, type);
-    if (tm.credits < cost || !this.reqMet(team, type) || !this.canPlace(team, type, x, z)) return null;
-    tm.credits -= cost; const nb = this.createBuilding(team, type, x, z, true);
+    const def = this.bdef(team, type), tm = this.teams[team], cost = this.costOf(team, type);
+    if (!def || !this.canAfford(team, cost) || !this.reqMet(team, type) || !this.canPlace(team, type, x, z)) return null;
+    this.pay(team, cost); const nb = this.createBuilding(team, type, x, z, true);
+    if (this.isAgesMode) {
+      let bestW = null, bestD = 1e9;
+      for (const u of this.entities) {
+        if (u.dead || u.isBuilding || u.team !== team || !u.def.worker) continue;
+        if (u.wstate === 'build' || u.wstate === 'toBuild') continue;
+        const d = d2(u.pos, nb.pos) + (u.wstate === 'idle' ? 0 : 12);
+        if (d < bestD) { bestD = d; bestW = u; }
+      }
+      if (bestW) assignWorkerToBuild(this, bestW, nb);
+    }
     if (def.landmark) audio.play('landmark', team === this.me ? null : nb.pos);
-    audio.play('dustring', nb.pos); // dust ring at the building's spot
+    audio.play('dustring', nb.pos);
     if (team === this.me) { this.buildingsBuilt++; window.dispatchEvent(new CustomEvent('sf:build-queued', { detail: { type, kind: 'building' } })); }
     return nb;
   }
   enqueue(team, type) {
-    const def = UNIT[type], tm = this.teams[team], cost = (this.tdefs[team] && this.tdefs[team].unit[type] ? this.tdefs[team].unit[type].cost : def.cost);
-    if (tm.credits < cost || this.unitWhy(team, type) || tm.queues[def.from].length >= 8) return false;
-    tm.credits -= cost; tm.queues[def.from].push({ type, t: 0, cost });
+    const ut = this.unitTable(), def = ut[type], tm = this.teams[team];
+    if (!def || !tm) return false;
+    const cost = (this.tdefs[team] && this.tdefs[team].unit[type] ? this.tdefs[team].unit[type].cost : def.cost);
+    const q = tm.queues[def.from] || (tm.queues[def.from] = []);
+    if (!this.canAfford(team, cost) || this.unitWhy(team, type) || q.length >= 8) return false;
+    if (this.isAgesMode && this.popUsed(team) + (def.pop || 1) > this.popCap(team)) return false;
+    this.pay(team, cost); q.push({ type, t: 0, cost });
     if (team === this.me) window.dispatchEvent(new CustomEvent('sf:build-queued', { detail: { type, kind: 'unit' } }));
     return true;
   }
-  queueWhy(team, type) { const def = UNIT[type], tm = this.teams[team]; return this.unitWhy(team, type) || (tm.queues[def.from].length >= 8 ? 'Queue full (8)' : '') || (tm.credits < this.tdefs[team].unit[type].cost ? `Not enough credits: need $${this.tdefs[team].unit[type].cost}` : ''); }
-  queueUnit(type) { const why = this.queueWhy(this.me, type); if (why) { sfNotify(why, { variant: 'error' }); return false; } return this.command({ c: 'queue', type }); } // player's unit buttons: failed queue -> one short message
+  queueWhy(team, type) {
+    const ut = this.unitTable(), def = ut[type], tm = this.teams[team];
+    if (!def || !tm) return 'Unavailable';
+    const cost = (this.tdefs[team] && this.tdefs[team].unit[type] ? this.tdefs[team].unit[type].cost : def.cost);
+    const q = tm.queues[def.from] || [];
+    return this.unitWhy(team, type)
+      || (this.isAgesMode && this.popUsed(team) + (def.pop || 1) > this.popCap(team) ? 'Need more houses (pop cap reached)' : '')
+      || (q.length >= 8 ? 'Queue full (8)' : '')
+      || (!this.canAfford(team, cost) ? this.costWhy(team, cost) : '');
+  }
+  queueUnit(type) { const why = this.queueWhy(this.me, type); if (why) { sfNotify(why, { variant: 'error' }); return false; } return this.command({ c: 'queue', type }); }
   cancel(team, type) {
-    const q = this.teams[team].queues[UNIT[type].from];
-    for (let i = q.length - 1; i >= 0; i--) if (q[i].type === type) { const refund = q[i].cost ?? (this.tdefs[team]?.unit[type]?.cost ?? UNIT[type].cost); q.splice(i, 1); this.teams[team].credits += refund; return; }
+    const def = this.unitTable()[type]; if (!def) return;
+    const q = this.teams[team].queues[def.from]; if (!q) return;
+    for (let i = q.length - 1; i >= 0; i--) if (q[i].type === type) { const refund = q[i].cost ?? (this.tdefs[team]?.unit[type]?.cost ?? def.cost); q.splice(i, 1); this.refundCost(team, refund, 1); return; }
   }
   spawnFrom(b, type) {
     let dx = -b.pos.x, dz = -b.pos.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
@@ -534,7 +662,7 @@ export class Game {
           if ((busy || hasProd) && now - (this._lowPowHintT ?? -1e9) > 30000 && window.sfNotify) { this._lowPowHintT = now; window.sfNotify('Low power: build more Power Plants', { variant: 'warn' }); }
         } catch (e) {}
       }
-      for (const k of ['barracks', 'factory']) {
+      for (const k of Object.keys(this.teams[t].queues)) {
         const q = this.teams[t].queues[k]; if (!q.length) continue;
         const bs = this.entities.filter(e => !e.dead && e.team === t && e.type === k && !e.constructing); // every finished Barracks / War Factory works the shared queue in parallel
         if (!bs.length && k === 'factory') { // no War Factory: the CY / a Refinery still builds the first queued Harvester, even behind tanks waiting for a new factory
@@ -553,9 +681,28 @@ export class Game {
   // ---------- simulation ----------
   updateBuilding(b, dt) {
     if (!b.constructing) { if (b.def.defense && this.authority) this.updateDefense(b, dt); return; }
-    b.progress += dt / b.def.time; b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.8 * dt / b.def.time);
+    let speedMult = 1;
+    if (this.isAgesMode) {
+      let builders = 0;
+      for (const u of this.entities) if (!u.dead && !u.isBuilding && u.team === b.team && u.def.worker && u.wstate === 'build' && u.buildTarget === b) builders++;
+      speedMult = builders >= 1 ? 1 / Math.pow(0.75, Math.min(builders, 6) - 1) : 0.25;
+    }
+    const step = (dt * speedMult) / Math.max(0.5, b.def.time);
+    b.progress += step; b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.8 * step);
     b.mesh.scale.y = 0.1 + 0.9 * Math.min(1, b.progress);
-    if (b.progress >= 1) { b.constructing = false; b.mesh.scale.y = 1; if (b.team === this.me) audio.play('built'); if (b.type === 'refinery') this.spawnFrom(b, 'harvester'); if (b.def.landmark && this.authority) this.ageUp(b.team, false, b.def.landmark); if (b.def.wonder) b.doneT = this.time; }
+    const bucket = Math.floor(Math.min(1, b.progress) * 10);
+    if (this.events && bucket > (b._progBucket || 0) && b.progress < 1) {
+      b._progBucket = bucket;
+      this.events.emit('construction:progress', { entity: b, type: b.type, position: { x: +b.pos.x.toFixed(2), y: +b.pos.y.toFixed(2), z: +b.pos.z.toFixed(2) }, team: b.team, age: (this.teams[b.team] && this.teams[b.team].age) || 0, progress: +Math.min(1, b.progress).toFixed(2) });
+    }
+    if (b.progress >= 1) {
+      b.constructing = false; b.progress = 1; b.mesh.scale.y = 1;
+      if (b.team === this.me) audio.play('built');
+      if (this.events) this.events.emit('construction:finish', { entity: b, type: b.type, position: { x: +b.pos.x.toFixed(2), y: +b.pos.y.toFixed(2), z: +b.pos.z.toFixed(2) }, team: b.team, age: (this.teams[b.team] && this.teams[b.team].age) || 0 });
+      if (b.type === 'refinery') this.spawnFrom(b, 'harvester');
+      if (b.def.landmark && this.authority) this.ageUp(b.team, false, b.def.landmark);
+      if (b.def.wonder) b.doneT = this.time;
+    }
   }
   moveToward(u, p, dt) {
     const w = u.def.fly ? p : this.nav.steer(u, p, this.time); // ground units follow A* paths around water, cliffs and structures
@@ -602,6 +749,8 @@ export class Game {
   }
   updateUnit(u, dt) {
     if (u.dcControlled) return;
+    if (u.def.worker) return updateWorker(this, u, dt);
+    if (u.def.tradeCart) return;
     if (u.type === 'harvester') return this.updateHarvester(u, dt);
     const d = u.def; u.cd -= dt; if (u.suppressedT > 0) u.suppressedT = Math.max(0, u.suppressedT - dt);
     if (u.target && (u.target.dead || (u.target.def.fly && !(d.air > 0)))) u.target = null;
@@ -669,7 +818,7 @@ export class Game {
       }
       case 'unload': {
         u.mood = 'unloading'; if (u.team === this.me) audio.play('credits', u.pos);
-        const a = Math.min(u.cargo, 150 * dt); u.cargo -= a; tm.credits += a; tm.earned += a;
+        const a = Math.min(u.cargo, 150 * dt); u.cargo -= a; if (this.isAgesMode && tm.res) { tm.res.ore = (tm.res.ore || 0) + a; tm.credits = tm.res.ore; } else tm.credits += a; tm.earned += a;
         if (u.cargo <= 0.01) { u.cargo = 0; u.hstate = 'toOre'; }
         break;
       }
@@ -743,7 +892,7 @@ export class Game {
     audio.play(u.def.weapon === 'bullet' ? 'rifle' : u.def.weapon === 'rocket' ? 'rocket' : 'cannon', u.pos);
     const an = u.mesh.userData.anim; if (an && this.isClient) an.attack(u.pos); // clients only learn of the shot now
     if (an && SND_UNIT[u.type] && audio.has('uattack_' + SND_UNIT[u.type])) audio.play('uattack_' + SND_UNIT[u.type], u.pos); // hit sound at the damage tick (anim-event dispatch is LOD-gated)
-    if (!(an && audio.has('uattack_' + SND_UNIT[u.type])) && Math.random() < (UNIT[u.type].race ? 0.9 : 0.5)) audio.play(raceSnd, u.pos); // race attack layer (signature units almost always)
+    if (!(an && audio.has('uattack_' + SND_UNIT[u.type])) && Math.random() < ((u.def && u.def.race) ? 0.9 : 0.5)) audio.play(raceSnd, u.pos); // race attack layer (signature units almost always)
     if (u.type === 'rifle') this.fx.casing(new THREE.Vector3(u.pos.x, u.pos.y + 0.9, u.pos.z), dir.x, dir.z);
     if (u.type === 'tank') { this.fx.casing(new THREE.Vector3(u.pos.x, u.pos.y + 1.4, u.pos.z), -dir.x, -dir.z); this.fx.onBoom(u.pos, 0.35); }
   }
@@ -815,6 +964,12 @@ export class Game {
   }
   damage(t, amt, attacker, team) {
     if (t.dead || !this.authority) return;
+    if (this.isAgesMode && attacker && attacker.def) {
+      if (attacker.def.vsCav && t.def && t.def.cav) amt *= attacker.def.vsCav;
+      if (attacker.def.vsBld && t.isBuilding) amt *= attacker.def.vsBld;
+      if ((attacker.def.age || 0) < 3 && t.def && t.def.armor === 'veh' && (t.def.age || 0) >= 3) amt *= 0.5;
+      if (t.def && t.def.flatArmor) amt = Math.max(1, amt - t.def.flatArmor);
+    }
     if (t.isBuilding) amt *= this.mods[t.team].bldArmor;
     if (this.net) this.netEvents.push(['h', t.id, Math.round(amt)]);
     if (t.shield > 0) { const s = Math.min(t.shield, amt); t.shield -= s; audio.play('shield_hit', t.pos); this.teams[team].dealt += s; amt -= s; t.lastHit = this.time; if (amt <= 0) { this.fx.hitFlash(t.mesh); return; } } // Orb Glider shield soaks first
@@ -957,6 +1112,7 @@ export class Game {
     this.nav.sync(this.entities); this.nav.budget = 6;
     for (const e of this.entities) if (!e.dead) { if (e.hp <= 0) { this.kill(e, e.team === 0 ? 1 : 0, null); continue; } if (e.isBuilding) this.updateBuilding(e, dt); else this.updateUnit(e, dt); }
     this.separate();
+    if (this.isAgesMode) updateTradeCarts(this, dt);
     this.updateProduction(dt); this.updateProjectiles(dt); this.updateEffects(dt);
     for (const e of this.entities) if (!e.dead && !e.isBuilding && this.time >= e.nextThink) { decideUnit(this, e); e.nextThink = this.time + 1.5 + Math.random() * 1.5; }
     for (const c of Object.values(this.commanders)) c.update(dt);
@@ -1411,11 +1567,11 @@ export class Game {
     if (list.length) audio.play('select');
   }
   startPlacing(type) {
-    const me = this.me;
-    const why = !this.getCY(me) ? 'Requires Construction Yard' : this.reqWhy(me, type) || (this.teams[me].credits < this.bdef(me, type).cost ? `Not enough credits: need $${this.bdef(me, type).cost}` : '');
+    const me = this.me, bd = this.bdef(me, type);
+    const why = !this.getCY(me) ? (this.isAgesMode ? 'Requires Town Center' : 'Requires Construction Yard') : this.reqWhy(me, type) || (!this.canAfford(me, bd.cost) ? this.costWhy(me, bd.cost) : '');
     if (why) { sfNotify(why, { variant: 'error' }); return; }
     this.cancelPlacing(); this.placing = type; this.lineStart = null;
-    if (BUILD[type].seg) { this.ghost = new THREE.Group(); this.ghost.userData.pieces = []; } else this.ghost = makeGhost(type, me);
+    if (bd.seg) { this.ghost = new THREE.Group(); this.ghost.userData.pieces = []; } else this.ghost = makeGhost(type, me);
     this.scene.add(this.ghost);
   }
   cancelPlacing() { if (this.ghost) this.scene.remove(this.ghost); this.ghost = null; this.placing = null; this.lineStart = null; this.segPlan = null; }
@@ -1427,15 +1583,16 @@ export class Game {
   updateGhost() {
     if (!this.ghost) { this.pgrid.update(false); return; }
     const g = this.groundAt(this.mouse.x, this.mouse.y); if (!g) return;
-    if (BUILD[this.placing].seg) { this.updateSegGhost(g); this.pgrid.update(true, g.x, g.z, this.ghostOk); return; }
+    const bd = this.bdef(this.me, this.placing);
+    if (bd.seg) { this.updateSegGhost(g); this.pgrid.update(true, g.x, g.z, this.ghostOk); return; }
     g.x = Math.round(g.x * 2) / 2; g.z = Math.round(g.z * 2) / 2;
     this.ghost.position.set(g.x, heightAt(g.x, g.z), g.z);
-    this.ghostOk = this.canPlace(this.me, this.placing, g.x, g.z) && this.teams[this.me].credits >= BUILD[this.placing].cost;
+    this.ghostOk = this.canPlace(this.me, this.placing, g.x, g.z) && this.canAfford(this.me, bd.cost);
     setGhostValid(this.ghost, this.ghostOk); this.pgrid.update(true, g.x, g.z, this.ghostOk);
     const cell = g.x + ',' + g.z; if (this.ghostOk && cell !== this.ghostCell) audio.play('place_valid'); this.ghostCell = cell; // valid-placement tick (silent slot until the file lands)
   }
   updateSegGhost(g) { // drag-to-line preview: whole 6-unit segments from the (snapped) start point
-    const type = this.placing, def = BUILD[type], me = this.me; let plan;
+    const type = this.placing, def = this.bdef(this.me, type), me = this.me; let plan;
     const wall = type === 'gate' && !this.lineStart && this.entities.find(e => !e.dead && e.type === 'wall' && e.team === me && distToSeg(g.x, g.z, e.pos.x, e.pos.z, e.yaw) < 1.6);
     if (wall) plan = [{ x: wall.pos.x, z: wall.pos.z, yaw: wall.yaw, gatefy: wall.id }]; // a gate dropped on a wall replaces that segment
     else {
@@ -1449,30 +1606,32 @@ export class Game {
     }
     const pcs = this.ghost.userData.pieces;
     while (pcs.length < plan.length) { const m = makeGhost(type, me); pcs.push(m); this.ghost.add(m); }
-    let credits = this.teams[me].credits, ok = 0; const done = [];
+    let credits = this.teams[me].credits, remRes = this.isAgesMode ? { ...this.teams[me].res } : null, ok = 0; const done = [];
     pcs.forEach((m, i) => {
       const s = plan[i]; m.visible = !!s; if (!s) return;
       m.position.set(s.x, heightAt(s.x, s.z), s.z); m.rotation.y = s.yaw;
-      const cost = s.gatefy ? def.cost - BUILD.wall.cost / 2 : def.cost;
-      const v = credits >= cost && (s.gatefy || this.canPlaceSeg(me, s.x, s.z, s.yaw, done));
-      if (v) { credits -= cost; ok++; done.push(s); } setGhostValid(m, v);
+      const canPay = this.isAgesMode ? hasResources(remRes, def.cost) : (credits >= (s.gatefy ? def.cost - BUILD.wall.cost / 2 : def.cost));
+      const v = canPay && (s.gatefy || this.canPlaceSeg(me, s.x, s.z, s.yaw, done));
+      if (v) { if (this.isAgesMode) spendResources(remRes, def.cost); else credits -= (s.gatefy ? def.cost - BUILD.wall.cost / 2 : def.cost); ok++; done.push(s); }
+      setGhostValid(m, v);
     });
     this.segPlan = plan; this.ghostOk = ok > 0;
   }
   tryPlace() {
-    if (BUILD[this.placing].seg) { // mouse: press = start, release = commit. touch: first tap = start, second tap = commit
+    const bd = this.bdef(this.me, this.placing);
+    if (bd.seg) {
       if (this.segPlan && this.segPlan[0] && this.segPlan[0].gatefy) { this.command({ c: 'gatefy', id: this.segPlan[0].gatefy }); audio.play('place', this.ghost.children[0].position); this.cancelPlacing(); return; }
       if (!this.lineStart) { const g = this.groundAt(this.mouse.x, this.mouse.y); if (g) { this.lineStart = this.snapEnd(g); this.updateGhost(); } return; }
       return this.commitLine();
     }
     const p = this.ghost.position;
-    if (!this.canPlace(this.me, this.placing, p.x, p.z) || this.teams[this.me].credits < BUILD[this.placing].cost) { sfNotify(this.teams[this.me].credits < BUILD[this.placing].cost ? `Not enough credits: need $${BUILD[this.placing].cost}` : "Can't build there", { variant: 'error' }); this.ui.denyPlace(); return; } // kit deny shake + place_deny
+    if (!this.canPlace(this.me, this.placing, p.x, p.z) || !this.canAfford(this.me, bd.cost)) { sfNotify(!this.canAfford(this.me, bd.cost) ? this.costWhy(this.me, bd.cost) : "Can't build there", { variant: 'error' }); this.ui.denyPlace(); return; }
     this.command({ c: 'place', type: this.placing, x: p.x, z: p.z }); audio.play('place', p); this.cancelPlacing();
   }
   commitLine() {
-    this.updateGhost(); const plan = this.segPlan, type = this.placing;
+    this.updateGhost(); const plan = this.segPlan, type = this.placing, bd = this.bdef(this.me, type);
     if (plan && this.ghostOk) { this.command({ c: 'segs', type, segs: plan.map(s => ({ x: s.x, z: s.z, yaw: s.yaw })) }); audio.play('place', plan[0]); }
-    else if (plan) sfNotify(this.teams[this.me].credits < BUILD[type].cost ? `Not enough credits: need $${BUILD[type].cost}` : "Can't build there", { variant: 'error' });
+    else if (plan) sfNotify(!this.canAfford(this.me, bd.cost) ? this.costWhy(this.me, bd.cost) : "Can't build there", { variant: 'error' });
     const keep = type; this.cancelPlacing(); if (this.keys.ShiftLeft || this.keys.ShiftRight) this.startPlacing(keep); // Shift: keep building walls
   }
   // All local player actions go through command(): executed locally, or sent to the host in multiplayer.
@@ -1497,8 +1656,25 @@ export class Game {
           return true;
         }
         const g = { x: c.x, z: c.z };
-        const ore = this.nearestOre(g, 4); let movers = sel;
-        if (ore) { movers = sel.filter(u => u.type !== 'harvester'); for (const u of sel) if (u.type === 'harvester') { u.oreTarget = ore; u.hstate = 'toOre'; u.moveTo = null; } }
+        let movers = sel;
+        if (this.isAgesMode) {
+          const workers = sel.filter(u => u.def.worker);
+          if (workers.length) {
+            const friendlyBld = this.entities.find(e => !e.dead && e.isBuilding && e.team === team && (e.constructing || e.hp < e.maxHp - 0.5) && d2(e.pos, g) < e.r + 2.5);
+            const node = friendlyBld ? null : nearestNode(this, g, null, team, 4.5);
+            if (friendlyBld) {
+              for (const w of workers) assignWorkerToBuild(this, w, friendlyBld);
+              movers = sel.filter(u => !u.def.worker);
+            } else if (node) {
+              for (const w of workers) assignWorkerToResource(this, w, node.resource, node);
+              movers = sel.filter(u => !u.def.worker);
+            } else {
+              for (const w of workers) { w.wstate = 'idle'; w.nodeTarget = null; w.buildTarget = null; }
+            }
+          }
+        }
+        const ore = this.nearestOre(g, 4);
+        if (ore) { movers = movers.filter(u => u.type !== 'harvester'); for (const u of sel) if (u.type === 'harvester') { u.oreTarget = ore; u.hstate = 'toOre'; u.moveTo = null; } }
         const n = movers.length, cols = Math.ceil(Math.sqrt(n));
         movers.forEach((u, i) => {
           const ox = (i % cols - (cols - 1) / 2) * 2.4, oz = (Math.floor(i / cols) - (cols - 1) / 2) * 2.4;

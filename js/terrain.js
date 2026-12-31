@@ -359,6 +359,9 @@ export class Terrain {
             allMats.push(new THREE.Matrix4().compose(hp, hq, hs));
           }
         }
+        this._pineGlbMeshes = [];
+        const hiddenPines = (this._hiddenTrees && this._hiddenTrees.pine) || new Set();
+        const zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
         if (parts.length && allMats.length) {
           const n = allMats.length;
           const vis = this._pineFallback ? this._pineFallback.every(im => im.visible) : true;
@@ -366,7 +369,7 @@ export class Terrain {
             const im = new THREE.InstancedMesh(part.geo, part.mat, n);
             const cTmp = new THREE.Color();
             for (let i = 0; i < n; i++) {
-              im.setMatrixAt(i, allMats[i]);
+              im.setMatrixAt(i, hiddenPines.has(i) ? zeroMat : allMats[i]);
               if (part.isFoliage) {
                 cTmp.setHSL(0.33 + hash2(i, 6, 3) * 0.04, 0.34 + hash2(i, 7, 3) * 0.10, 0.26 + hash2(i, 8, 3) * 0.10);
                 im.setColorAt(i, cTmp);
@@ -376,6 +379,7 @@ export class Terrain {
             if (im.instanceColor) im.instanceColor.needsUpdate = true;
             im.castShadow = true; im.receiveShadow = true; im.visible = vis;
             scene.add(im);
+            this._pineGlbMeshes.push(im);
             (this.instanced = this.instanced || []).push(im);
           }
           if (this._pineFallback) {
@@ -507,6 +511,11 @@ export class Terrain {
     const broadFoIm = inst(broad, fol, broadPts, treeFn(broadPts, 0.7, 0.5), true, 'broad');
     this._broadFallback = [broadTrIm, broadFoIm];
     this._broadMatrices = broadPts.map(([x, z], i) => { const mat = new THREE.Matrix4(); broadFoIm.getMatrixAt(i, mat); return mat; });
+    this._hiddenTrees = { pine: new Set(), broad: new Set() };
+    this._treePoints = {
+      pine: pinePts.map(([x, z], idx) => ({ x, z, idx, kind: 'pine' })).filter(t => !inKeep(t.x, t.z)),
+      broad: broadPts.map(([x, z], idx) => ({ x, z, idx, kind: 'broad' })).filter(t => !inKeep(t.x, t.z)),
+    };
     // rocks / boulders (dark volcanic basalt fallback + replaced by merged alien_crystal_rock.glb)
     const rockG = new THREE.DodecahedronGeometry(1, 1); jitter(rockG, 0.25, 77); rockG.scale(1, 0.62, 1);
     const rockM = new THREE.MeshStandardMaterial({ color: 0x3b4047, roughness: 0.92, metalness: 0.08, flatShading: true, normalMap: groundNormal(), normalScale: new THREE.Vector2(1.5, 1.5) });
@@ -568,6 +577,21 @@ export class Terrain {
       else {
         this.grass.visible = true;
         this.grass.position.y = cam.position.y < 24 ? 0 : -400;
+      }
+    }
+  }
+  hideTree(kind, idx) {
+    if (!this._hiddenTrees) this._hiddenTrees = { pine: new Set(), broad: new Set() };
+    const set = this._hiddenTrees[kind];
+    if (set) set.add(idx);
+    const z = new THREE.Matrix4().makeScale(0, 0, 0);
+    const list = kind === 'pine'
+      ? [...(this._pineFallback || []), ...(this._pineGlbMeshes || [])]
+      : [...(this._broadFallback || [])];
+    for (const im of list) {
+      if (im && idx >= 0 && idx < im.count) {
+        im.setMatrixAt(idx, z);
+        im.instanceMatrix.needsUpdate = true;
       }
     }
   }

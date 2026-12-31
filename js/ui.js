@@ -1,4 +1,5 @@
 import { BUILD, UNIT, TEAM_CSS, TEAM_NAMES, AGES, LANDMARKS } from './defs.js';
+import { AGES_ERAS, AGES_BUILD, AGES_UNIT, AGES_LANDMARKS, formatCost } from './ages-defs.js';
 import { audio } from './audio.js';
 import { profile } from './profile.js';
 import { portraitQueue, BIO } from './portraits.js';
@@ -41,7 +42,8 @@ export class UI {
     this.race = (g.slots[g.me] && g.slots[g.me].race) || 'BlueAvian'; this.kit = KIT[this.race] || 'avian';
     const hud = $('hud');
     document.body.dataset.race = this.race; document.documentElement.dataset.race = this.kit;
-    if (hud) { hud.dataset.race = this.race; hud.dataset.age = '0'; hud.dataset.lowPower = 'false'; }
+    if (hud) { hud.dataset.race = this.race; hud.dataset.age = '0'; hud.dataset.lowPower = 'false'; hud.dataset.mode = this.g.gameMode || 'quick'; }
+    const ra = $('resAges'); if (ra) ra.hidden = !this.g.isAgesMode;
     document.body.dataset.age = '0'; document.body.dataset.lowPower = 'false';
     this._lastAge = 0; this._lastLowPow = null;
     window.dispatchEvent(new CustomEvent('sf:race-changed', { detail: { race: this.race, kit: this.kit } }));
@@ -89,7 +91,7 @@ export class UI {
   }
   denyPlace() { const K = HMK(), b = this.btns[this.g.placing]; if (K && b) K.denyShake(b.querySelector('.cost') || b); audio.play('place_deny'); }
   tipHTML(type) {
-    const g = this.g, me = g.me, isU = !!UNIT[type], d = isU ? g.tdefs[me].unit[type] : g.bdef(me, type), bio = BIO[type] || {};
+    const g = this.g, me = g.me, ut = g.unitTable(), isU = !!ut[type], d = isU ? g.tdefs[me].unit[type] : g.bdef(me, type), bio = BIO[type] || {};
     const why = isU ? g.unitWhy(me, type) : g.reqWhy(me, type), short = g.teams[me].credits < d.cost;
     const st = isU ? [d.hp && `HP ${d.hp}`, d.dmg && `DMG ${Math.round(d.dmg)}`, d.range && `RNG ${d.range}`, d.speed && `SPD ${d.speed.toFixed(1)}`] : [d.hp && `HP ${d.hp}`, d.power && `Power ${d.power > 0 ? '+' : ''}${d.power}`, d.dmg && `DMG ${d.dmg}`];
     return `<h3><span>${d.name}</span><span class="c">$${d.cost}</span></h3><div class="r">${bio.role || (isU ? 'Unit' : 'Structure')}${d.time ? ` · ${(+d.time).toFixed(d.time < 10 ? 1 : 0)}s` : ''}</div><p>${st.filter(Boolean).join(' · ')}</p>${bio.text ? `<p>${bio.text}</p>` : ''}${why ? `<div class="why">${why}</div>` : short ? `<div class="why">Needs $${d.cost}</div>` : ''}${isU ? '<div class="sf-hotkeys"><b>Click</b> queue · <b>Right-click</b> cancel · <b>Right-click</b> ground with the building selected: rally</div>' : ''}`;
@@ -117,27 +119,34 @@ export class UI {
   }
   makeButtons() {
     this.btns = {};
-    const R = this.g.raceOf(this.g.me); this.unitTypes = ['rifle', 'rocket', 'demolition', 'tank', 'harvester', ...R.units]; this.bldTypes = ['power', 'refinery', 'biofarm', 'barracks', 'factory', 'vault', 'turret', 'aaturret', 'wall', 'gate'];
+    const g = this.g, R = g.raceOf(g.me), ut = g.unitTable(), bt = g.buildTable(), lms = g.landmarksTable();
+    if (g.isAgesMode) {
+      this.bldTypes = ['house', 'lumber_camp', 'mill', 'mining_camp', 'hut_barracks', 'palisade', 'farm', 'market', 'archery', 'wall', 'gate', 'watch_tower', 'dock', 'forge', 'stable', 'siege_workshop', 'castle', 'power', 'refinery', 'barracks', 'factory', 'turret', 'aaturret', 'biofarm', 'vault', 'tc'];
+      this.unitTypes = ['worker', 'scout', 'clubman', 'spearman', 'slinger', 'archer', 'swordsman', 'chariot', 'trade_cart', 'legionary', 'horse_archer', 'knight', 'catapult', 'rifle', 'rocket', 'demolition', 'tank', 'harvester', ...R.units.filter(u => ut[u])];
+    } else {
+      this.unitTypes = ['rifle', 'rocket', 'demolition', 'tank', 'harvester', ...R.units];
+      this.bldTypes = ['power', 'refinery', 'biofarm', 'barracks', 'factory', 'vault', 'turret', 'aaturret', 'wall', 'gate'];
+    }
     const mk = (parent, type, def, onClick, onRight) => {
       const b = document.createElement('div'); b.className = 'btn pbtn order';
       const ki = KIT_ICON[type] && KIT_ICON[type](this.kit), src = type === 'demolition' ? DEMO_SVG_ICON : (ki ? `assets/ui/icons/${ki}.png` : this.portraits[type]);
-      // v42: while a portrait is still pending (deferred draw), show the player's race emblem dimmed, next to the text label
       const img = src ? sfPT(src, ' draggable="false"') : (ki ? '' : `<img class="sf-emb-ph" src="assets/ui/emblems/${this.kit}_64.png" alt="" draggable="false" style="opacity:.35;object-fit:contain">`); b.dataset.type = type; b.classList.add('hm-btn');
-      b.innerHTML = `${img}<div class="clock"></div><div class="hm-cooldown"></div><span class="name${def.name.length > 10 ? ' long' : ''}">${def.name.replace(/^Shapeshifter$/, 'Shape\u00ADshifter')}</span><span class="cost">$${def.cost}</span><span class="q"></span><div class="prog"></div>`;
-      b.onclick = () => { const cost = (UNIT[type] ? this.g.tdefs[this.g.me].unit[type] : this.g.bdef(this.g.me, type)).cost; if (this.g.teams[this.g.me].credits < cost) { const K = HMK(); if (K) K.denyShake(b.querySelector('.cost')); audio.play('place_deny'); } onClick(); }; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
-      if (UNIT[type] && UNIT[type].race) b.classList.add('race');
+      const costStr = g.isAgesMode ? formatCost(def.cost) : ('$' + def.cost);
+      b.innerHTML = `${img}<div class="clock"></div><div class="hm-cooldown"></div><span class="name${def.name.length > 10 ? ' long' : ''}">${def.name.replace(/^Shapeshifter$/, 'Shape\u00ADshifter')}</span><span class="cost${g.isAgesMode ? ' multi' : ''}">${costStr}</span><span class="q"></span><div class="prog"></div>`;
+      b.onclick = () => { const cost = (ut[type] ? g.tdefs[g.me].unit[type] : g.bdef(g.me, type)).cost; if (!g.canAfford(g.me, cost)) { const K = HMK(); if (K) K.denyShake(b.querySelector('.cost')); audio.play('place_deny'); } onClick(); }; if (onRight) b.oncontextmenu = e => { e.preventDefault(); onRight(); };
+      if (ut[type] && ut[type].race) b.classList.add('race');
       $(parent).appendChild(b); sfPTpaint(b, t => this.portraits[t]); this.btns[type] = b;
     };
-    for (const t of [...LANDMARKS, 'wonder']) mk('ageBtns', t, BUILD[t], () => this.g.startPlacing(t));
-    for (const t of this.bldTypes) mk('buildBtns', t, this.g.bdef(this.g.me, t), () => this.g.startPlacing(t));
-    for (const t of this.unitTypes) mk('unitBtns', t, { ...UNIT[t], name: this.g.tdefs[this.g.me].unit[t].name, cost: this.g.tdefs[this.g.me].unit[t].cost }, () => this.g.queueUnit(t), () => this.g.command({ c: 'cancel', type: t }));
-    if (this.g.isSpaceMode) { const sb = $('sidebar'); if (sb) sb.style.display = 'none'; }
+    for (const t of [...lms, 'wonder']) mk('ageBtns', t, bt[t], () => g.startPlacing(t));
+    for (const t of this.bldTypes) mk('buildBtns', t, g.bdef(g.me, t), () => g.startPlacing(t));
+    for (const t of this.unitTypes) mk('unitBtns', t, { ...ut[t], name: g.tdefs[g.me].unit[t].name, cost: g.tdefs[g.me].unit[t].cost }, () => g.queueUnit(t), () => g.command({ c: 'cancel', type: t }));
+    if (g.isSpaceMode) { const sb = $('sidebar'); if (sb) sb.style.display = 'none'; }
   }
-  onAge() { const a = AGES[this.g.teams[this.g.me].age || 0], K = HMK();
-    if (K) { K.ageBanner(`${a.name.toUpperCase()} AGE`, this.kit, { sub: 'New units and structures unlocked' }); K.slideUpCommandCard($('sidebar'), { buttons: '.pbtn', cols: 6 }); }
-    audio.play('age_slam'); setTimeout(() => audio.play('age_wipe'), 80 + 600 + 1800); // kit banner: track-in 80+600 ms, hold 1.8 s, then the wipe
-    this.alert(`${a.name} Age reached`, 'good'); const n = this.btns.tank && this.btns.tank.querySelector('.name'); if (n) n.textContent = this.g.tdefs[this.g.me].unit.tank.name;
-    for (const t of this.unitTypes) { const c = this.btns[t] && this.btns[t].querySelector('.cost'); if (c && this.g.tdefs[this.g.me].unit[t]) c.textContent = '$' + this.g.tdefs[this.g.me].unit[t].cost; } }
+  onAge() { const eras = this.g.agesTable(), a = eras[this.g.teams[this.g.me].age || 0], K = HMK();
+    if (K) { K.ageBanner(this.g.isAgesMode ? a.name.toUpperCase() : `${a.name.toUpperCase()} AGE`, this.kit, { sub: 'New units and structures unlocked' }); K.slideUpCommandCard($('sidebar'), { buttons: '.pbtn', cols: 6 }); }
+    audio.play('age_slam'); setTimeout(() => audio.play('age_wipe'), 80 + 600 + 1800);
+    this.alert(`${a.name}${this.g.isAgesMode ? '' : ' Age'} reached`, 'good'); const n = this.btns.tank && this.btns.tank.querySelector('.name'); if (n && this.g.tdefs[this.g.me].unit.tank) n.textContent = this.g.tdefs[this.g.me].unit.tank.name;
+    for (const t of this.unitTypes) { const c = this.btns[t] && this.btns[t].querySelector('.cost'); if (c && this.g.tdefs[this.g.me].unit[t]) c.textContent = this.g.isAgesMode ? formatCost(this.g.tdefs[this.g.me].unit[t].cost) : ('$' + this.g.tdefs[this.g.me].unit[t].cost); } }
   bindMinimap() {
     const toWorld = e => { const r = this.mm.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * MAP - MAP / 2, z: (e.clientY - r.top) / r.height * MAP - MAP / 2 }; };
     let down = false;
@@ -169,35 +178,46 @@ export class UI {
       window.dispatchEvent(new CustomEvent('sf:power-changed', { detail: { prod: pw.prod, use: pw.use, surplus: pw.prod - pw.use, lowPower: lowPow } }));
     }
     const s = Math.floor(g.time); $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    const cy = !!g.getCY(me);
-    for (const t of [...this.bldTypes, ...LANDMARKS, 'wonder']) {
-      const b = this.btns[t], why = g.reqWhy(me, t), ok = cy && tm.credits >= BUILD[t].cost && !why;
-      b.classList.toggle('dis', !ok); b.classList.toggle('active', g.placing === t);
-
-      b.classList.toggle('locked', why.startsWith('Requires') && why.endsWith('Age'));
+    if (g.isAgesMode && tm.res) {
+      const rw = $('resWood'), rf = $('resFood'), rs = $('resStone'), ro = $('resOre'), rp = $('resPop'), rpw = $('resPopWrap');
+      if (rw) rw.textContent = String(Math.floor(tm.res.wood || 0));
+      if (rf) rf.textContent = String(Math.floor(tm.res.food || 0));
+      if (rs) rs.textContent = String(Math.floor(tm.res.stone || 0));
+      if (ro) ro.textContent = String(Math.floor(tm.res.ore || 0));
+      const pu = g.popUsed(me), pc = g.popCap(me);
+      if (rp) rp.textContent = `${pu}/${pc}`;
+      if (rpw) rpw.classList.toggle('is-capped', pu >= pc);
     }
-    // age HUD: current age, next landmark button, construction progress
-    const age = tm.age || 0, next = LANDMARKS[age], lm = next && g.entities.find(e => !e.dead && e.team === me && e.type === next);
-    $('ageName').textContent = g.isSpaceMode ? 'ORBITAL SECTOR' : AGES[age].name;
+    const cy = !!g.getCY(me), eras = g.agesTable(), bt = g.buildTable(), lms = g.landmarksTable(), age = tm.age || 0;
+    for (const t of [...this.bldTypes, ...lms, 'wonder']) {
+      const b = this.btns[t], bd = bt[t]; if (!b || !bd) continue;
+      if (g.isAgesMode && !bd.landmark && t !== 'wonder') b.style.display = (bd.age || 0) <= age ? '' : 'none';
+      const why = g.reqWhy(me, t), ok = cy && g.canAfford(me, bd.cost) && !why;
+      b.classList.toggle('dis', !ok); b.classList.toggle('active', g.placing === t);
+      b.classList.toggle('locked', why.startsWith('Requires') && why.includes('Age'));
+    }
+    const next = lms[age], lm = next && g.entities.find(e => !e.dead && e.team === me && e.type === next);
+    $('ageName').textContent = g.isSpaceMode ? 'ORBITAL SECTOR' : eras[age].name;
     if (age !== this._lastAge) {
       this._lastAge = age;
       const hud = $('hud'); if (hud) hud.dataset.age = String(age);
       document.body.dataset.age = String(age);
-      window.dispatchEvent(new CustomEvent('sf:age-changed', { detail: { age, name: AGES[age].name } }));
+      window.dispatchEvent(new CustomEvent('sf:age-changed', { detail: { age, name: eras[age].name } }));
     }
-    for (const t of LANDMARKS) this.btns[t].style.display = t === next ? '' : 'none';
-    this.btns.wonder.style.display = age >= 3 ? '' : 'none';
+    for (const t of lms) if (this.btns[t]) this.btns[t].style.display = t === next ? '' : 'none';
+    if (this.btns.wonder) this.btns.wonder.style.display = age >= (eras.length - 1) ? '' : 'none';
     let prog = '';
     if (lm) { const f = Math.min(1, lm.progress); prog = `→ ${Math.floor(f * 100)}%`; this.btns[next].querySelector('.prog').style.width = f * 100 + '%'; this.btns[next].classList.toggle('building', true); }
-    else if (next) { this.btns[next].querySelector('.prog').style.width = '0'; this.btns[next].classList.toggle('building', false); }
+    else if (next && this.btns[next]) { this.btns[next].querySelector('.prog').style.width = '0'; this.btns[next].classList.toggle('building', false); }
     $('ageProg').textContent = prog;
-    $('ageHint').textContent = next ? `${age + 1}/4 · build ${BUILD[next].name} to reach ${AGES[age + 1].name}` : '4/4 · build the Wonder and hold it 7:00 to win';
+    $('ageHint').textContent = next ? `${age + 1}/${eras.length} · build ${bt[next].name} to reach ${eras[age + 1].name}` : `${eras.length}/${eras.length} · build the Wonder and hold it 7:00 to win`;
     for (const t of this.unitTypes) {
-      const def = g.tdefs[me].unit[t], b = this.btns[t], q = tm.queues[def.from];
-      const why = g.unitWhy(me, t); b.classList.toggle('dis', !!why || tm.credits < def.cost); b.classList.toggle('locked', why.endsWith('Age'));
+      const def = g.tdefs[me].unit[t], b = this.btns[t], q = tm.queues[def.from] || [];
+      if (g.isAgesMode) b.style.display = (def.age || 0) <= age ? '' : 'none';
+      const why = g.queueWhy(me, t); b.classList.toggle('dis', !!why); b.classList.toggle('locked', why.includes('Age'));
       const n = q.filter(i => i.type === t).length; b.querySelector('.q').textContent = n ? n : '';
       const f = q.length && q[0].type === t ? Math.min(1, q[0].t / def.time) : 0; b.querySelector('.prog').style.width = f * 100 + '%'; b.querySelector('.hm-cooldown').style.setProperty('--cd-angle', (f * 360) + 'deg');
-      if (b._f > 0.8 && (f < b._f - 0.5 || !f)) { b.querySelector('.hm-cooldown').animate([{ boxShadow: 'inset 0 0 0 40px var(--acc)', opacity: .9 }, { opacity: 0 }], { duration: 34 }); audio.play('cooldown_ready'); } // kit cooldown-ready 1-frame flash (progress is game-time driven, so the sweep is set here rather than by HudMotion.cooldown's timer)
+      if (b._f > 0.8 && (f < b._f - 0.5 || !f)) { b.querySelector('.hm-cooldown').animate([{ boxShadow: 'inset 0 0 0 40px var(--acc)', opacity: .9 }, { opacity: 0 }], { duration: 34 }); audio.play('cooldown_ready'); }
       b._f = f; b.classList.toggle('building', !!f);
     }
     // base under attack: any of my buildings lost HP (works on guests too: HP arrives in snapshots)
@@ -315,7 +335,7 @@ export class UI {
       title: neutral ? (winner >= 0 ? (R ? R.name : g.teamName(winner)) + ' wins' : 'Draw') : undefined,
       accent: neutral && winner >= 0 ? TEAM_CSS[winner] : undefined,
       sub: neutral ? (winner >= 0 ? g.teamName(winner) : 'No team left standing') : (win ? 'Enemy command neutralized' : 'Command nexus lost'),
-      badge: neutral ? undefined : `${g.raceOf(g.me).name} · ${String(g.difficulty || "normal").toUpperCase()} · ${AGES[tm.age || 0].name} Age`,
+      badge: neutral ? undefined : `${g.raceOf(g.me).name} · ${String(g.difficulty || "normal").toUpperCase()} · ${g.agesTable()[tm.age || 0].name}${g.isAgesMode ? '' : ' Age'}`,
       stats,
       logoHtml: SF_LOGO,
       actions: [{ id: 'restart', label: 'Play Again', primary: true }, { id: 'menu', label: 'Main Menu' }].filter(a => a.id !== 'restart' || canRestart),
