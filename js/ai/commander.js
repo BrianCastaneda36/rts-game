@@ -3,7 +3,32 @@ import { THREE } from '../T.js';
 import { Brain, STRATEGIES, PRODUCTS, FEATURES, sample } from './brain.js';
 import { BUILD, UNIT } from '../defs.js';
 import { assignWorkerToResource, nearestNode } from '../ages-sim.js';
+import { AGES_NODES, AGES_ERAS, AGES_GATHER_SCALE } from '../ages-defs.js';
 import { lineSegments, SEG } from '../defense.js';
+// Save for the next landmark once its prerequisites are met. Optional buildings are
+// allowed only when the reserve remains intact or the landmark would be delayed <= 15 s.
+export const AGES_LANDMARK_DELAY_LIMIT = 15;
+export function agesLandmarkPurchaseAllowed(stock, cost, landmarkCost, rates) {
+  if (!cost || !landmarkCost) return true;
+  const wait = after => {
+    let longest = 0;
+    for (const [k, need] of Object.entries(landmarkCost)) {
+      const have = (stock[k] || 0) - (after ? (cost[k] || 0) : 0);
+      if (have >= need) continue;
+      const rate = rates[k] || 0;
+      longest = Math.max(longest, rate > 0 ? (need - have) / rate : Infinity);
+    }
+    return longest;
+  };
+  for (const [k, need] of Object.entries(landmarkCost)) {
+    const spent = cost[k] || 0;
+    if (spent > 0 && (stock[k] || 0) - spent < need && !(rates[k] > 0)) return false;
+  }
+  const before = wait(false), after = wait(true);
+  if (before === after) return true;
+  return after - before <= AGES_LANDMARK_DELAY_LIMIT;
+}
+
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const BUILD_ORDER = ['power', 'refinery', 'barracks', 'power', 'refinery', 'factory', 'power', 'barracks', 'factory', 'power'];
 
@@ -425,42 +450,104 @@ export class Commander {
     }
 
     // 4. Era build order + landmark age-ups
+    const landmark = g.nextLandmark(t);
+    const savingForLandmark = !!landmark && !haveOrBuilding(landmark) && !g.reqWhy(t, landmark);
+    if (savingForLandmark && g.canAfford(t, g.costOf(t, landmark))) tryBuild(landmark);
+
+    let gatherRates = null;
+    const currentGatherRates = () => {
+      if (gatherRates) return gatherRates;
+      gatherRates = { food: 0, wood: 0, stone: 0, ore: 0 };
+      const econ = g.difficulty === 'easy' ? 0.7 : g.difficulty === 'hard' ? 1.25 : 1.0;
+      const mult = ((AGES_ERAS[age] || AGES_ERAS[0]).harvest || 1) * econ * AGES_GATHER_SCALE;
+      for (const w of workers) {
+        if (!w.wstate || w.wstate === 'idle' || w.wstate === 'build' || w.wstate === 'toBuild') continue;
+        const r = w.gatherRes;
+        if (!(r in gatherRates)) continue;
+        const n = w.nodeTarget;
+        const base = n && n.kind && AGES_NODES[n.kind] && AGES_NODES[n.kind].resource === r
+          ? AGES_NODES[n.kind].rate
+          : (AGES_NODES[r === 'wood' ? 'tree' : r === 'food' ? 'berry' : r].rate);
+        const camp = (r === 'wood' ? ['lumber_camp'] : r === 'food' ? ['mill'] : ['mining_camp']).some(c => g.has(t, c));
+        gatherRates[r] += base * mult * (camp ? 0.88 : 0.72);
+      }
+      if (g.has(t, 'refinery')) {
+        gatherRates.ore += 18 * g.entities.filter(e => !e.dead && e.team === t && e.type === 'harvester').length;
+      }
+      return gatherRates;
+    };
+    const optionalBuild = (type, nearPos = null) => {
+      if (g.reqWhy(t, type) || !g.canAfford(t, g.costOf(t, type))) return false;
+      if (savingForLandmark && !haveOrBuilding(landmark)) {
+        if (!agesLandmarkPurchaseAllowed(res, g.costOf(t, type), g.costOf(t, landmark), currentGatherRates())) return false;
+      }
+      return tryBuild(type, nearPos);
+    };
+    const nearResource = r => {
+      const n = nearestNode(g, tc.pos, r, t);
+      return n ? n.pos : null;
+    };
+    const optionalNear = type => optionalBuild(type,
+      type === 'lumber_camp' ? nearResource('wood') :
+      type === 'mill' ? nearResource('food') :
+      type === 'mining_camp' ? nearResource('stone') : null);
+
     if (age === 0) {
       if (!haveOrBuilding('lumber_camp') && g.time >= 25) {
-        const tr = nearestNode(g, tc.pos, 'wood', t);
-        tryBuild('lumber_camp', tr ? tr.pos : null);
+        optionalNear('lumber_camp');
       } else if (!haveOrBuilding('mill') && g.time >= 50) {
-        const fd = nearestNode(g, tc.pos, 'food', t);
-        tryBuild('mill', fd ? fd.pos : null);
-      } else if (!haveOrBuilding('hut_barracks') && g.time >= 100) {
-        tryBuild('hut_barracks');
-      } else if (!haveOrBuilding('mining_camp') && g.time >= 115) {
-        const st = nearestNode(g, tc.pos, 'stone', t);
-        tryBuild('mining_camp', st ? st.pos : null);
-      }
-      if (!haveOrBuilding('lm_bronze') && !g.reqWhy(t, 'lm_bronze') && g.canAfford(t, g.costOf(t, 'lm_bronze'))) {
-        tryBuild('lm_bronze');
+        optionalNear('mill');
+      } else {
+        if (!haveOrBuilding('hut_barracks') && g.time >= 100 && !optionalBuild('hut_barracks')) {
+          if (!haveOrBuilding('mining_camp') && g.time >= 115) optionalNear('mining_camp');
+        } else if (haveOrBuilding('hut_barracks') && !haveOrBuilding('mining_camp') && g.time >= 115) {
+          optionalNear('mining_camp');
+        }
       }
     } else if (age === 1) {
-      if (g.countType(t, 'farm') < 2) tryBuild('farm');
-      if (!haveOrBuilding('archery')) tryBuild('archery');
-      if (!haveOrBuilding('market')) tryBuild('market');
-      if (!haveOrBuilding('lm_iron') && !g.reqWhy(t, 'lm_iron') && g.canAfford(t, g.costOf(t, 'lm_iron'))) {
-        tryBuild('lm_iron');
-      }
+      if (g.countType(t, 'farm') < 2) optionalBuild('farm');
+      if (!haveOrBuilding('archery')) optionalBuild('archery');
+      if (!haveOrBuilding('market')) optionalBuild('market');
     } else if (age === 2) {
-      if (!haveOrBuilding('forge')) tryBuild('forge');
-      if (!haveOrBuilding('stable')) tryBuild('stable');
-      if (!haveOrBuilding('lm_industrial') && !g.reqWhy(t, 'lm_industrial') && g.canAfford(t, g.costOf(t, 'lm_industrial'))) {
-        tryBuild('lm_industrial');
-      }
+      if (!haveOrBuilding('forge')) optionalBuild('forge');
+      if (!haveOrBuilding('stable')) optionalBuild('stable');
     } else if (age === 3) {
-      if (!haveOrBuilding('power')) tryBuild('power');
-      else if (!haveOrBuilding('refinery')) tryBuild('refinery');
-      else if (!haveOrBuilding('barracks')) tryBuild('barracks');
-      else if (!haveOrBuilding('factory')) tryBuild('factory');
-      if (!haveOrBuilding('lm_space') && !g.reqWhy(t, 'lm_space') && g.canAfford(t, g.costOf(t, 'lm_space'))) {
-        tryBuild('lm_space');
+      if (!haveOrBuilding('power')) optionalBuild('power');
+      else if (!haveOrBuilding('refinery')) optionalBuild('refinery');
+      else {
+        if (!haveOrBuilding('barracks')) optionalBuild('barracks');
+        if (!haveOrBuilding('factory')) optionalBuild('factory');
+      }
+    }
+
+    if (landmark && !haveOrBuilding(landmark) && !g.reqWhy(t, landmark)) tryBuild(landmark);
+
+    // Retry earlier-age buildings that were deferred or destroyed, without starving the next landmark.
+    // Wait until the current age has its prerequisite buildings placed, unless there is no next landmark.
+    if (age > 0) {
+      const ld = landmark ? g.bdef(t, landmark) : null;
+      let currentPlaced = !landmark || haveOrBuilding(landmark) || !g.reqWhy(t, landmark);
+      if (!currentPlaced && ld) {
+        if (ld.reqEraBuildings) {
+          const { era, count } = ld.reqEraBuildings;
+          currentPlaced = g.entities.filter(e => !e.dead && e.isBuilding && e.team === t && e.def.countsForAge === era).length >= count;
+        } else if (ld.req) currentPlaced = haveOrBuilding(ld.req);
+      }
+      if (currentPlaced) {
+        const earlier = [
+          ['mining_camp', 0], ['hut_barracks', 0], ['lumber_camp', 0], ['mill', 0],
+          ['farm', 1], ['archery', 1], ['market', 1],
+          ['forge', 2], ['stable', 2],
+          ['power', 3], ['refinery', 3], ['barracks', 3], ['factory', 3],
+        ];
+        for (const [type, era] of earlier) {
+          if (era >= age) continue;
+          const target = type === 'farm' ? 2 : 1;
+          if (g.countType(t, type) < target) {
+            // One retry per decision, to avoid pulling many workers off gathering at once.
+            if (optionalNear(type)) break;
+          }
+        }
       }
     }
 
