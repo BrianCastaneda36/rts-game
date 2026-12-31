@@ -18,7 +18,7 @@ export const AGES_GATHER_SCALE = 2.35;
 // Gather rates (units/s per worker before age harvest multiplier) and node amounts
 export const AGES_NODES = {
   tree:  { resource: 'wood',  action: 'chop',   amount: 100,      rate: 0.40, dropoff: ['tc', 'lumber_camp'] },
-  berry: { resource: 'food',  action: 'farm',   amount: 125,      rate: 0.32, dropoff: ['tc', 'mill'] },
+  berry: { resource: 'food',  action: 'farm',   amount: 125,      rate: 0.38, dropoff: ['tc', 'mill'] },
   deer:  { resource: 'food',  action: 'farm',   amount: 100,      rate: 0.50, dropoff: ['tc', 'mill'] },
   farm:  { resource: 'food',  action: 'farm',   amount: Infinity, rate: 0.34, dropoff: ['tc', 'mill'] },
   stone: { resource: 'stone', action: 'quarry', amount: 350,      rate: 0.30, dropoff: ['tc', 'mining_camp'] },
@@ -76,10 +76,10 @@ export const AGES_BUILD = {
   wonder:         { name: 'Galactic Wonder', cost: { stone: 3000, ore: 5000 },           hp: 6000, r: 4.6, power: -60, time: 60,  age: 4, max: 1, wonder: true, model: 'wonder' },
 
   // Age-up Landmarks (AoE4 style)
-  lm_bronze:      { name: 'Bronze Foundry',  cost: { food: 400, wood: 200 },             hp: 1200, r: 3.0, power: 0,   time: 40,  landmark: 1, reqEraBuildings: { era: 0, count: 2 }, model: 'lm_bronze' },
-  lm_iron:        { name: 'Iron Keep',       cost: { food: 800, stone: 300, ore: 200 },  hp: 1600, r: 3.2, power: 0,   time: 55,  landmark: 2, reqEraBuildings: { era: 1, count: 2 }, model: 'lm_iron' },
-  lm_industrial:  { name: 'Industrial Spire',cost: { food: 1000, stone: 400, ore: 600 }, hp: 2000, r: 3.4, power: 0,   time: 70,  landmark: 3, reqEraBuildings: { era: 2, count: 2 }, model: 'lm_industrial' },
-  lm_space:       { name: 'Starfall Gate',   cost: { food: 1200, stone: 600, ore: 1000 },hp: 2600, r: 4.0, power: 0,   time: 80,  landmark: 4, req: 'factory', model: 'lm_space' },
+  lm_bronze:      { name: 'Bronze Foundry',  cost: { food: 300, wood: 150 },             hp: 1200, r: 3.0, power: 0,   time: 30,  landmark: 1, reqEraBuildings: { era: 0, count: 2 }, model: 'lm_bronze' },
+  lm_iron:        { name: 'Iron Keep',       cost: { food: 900, stone: 350, ore: 250 },  hp: 1600, r: 3.2, power: 0,   time: 65,  landmark: 2, reqEraBuildings: { era: 1, count: 2 }, model: 'lm_iron' },
+  lm_industrial:  { name: 'Industrial Spire',cost: { food: 1250, stone: 500, ore: 750 }, hp: 2000, r: 3.4, power: 0,   time: 85,  landmark: 3, reqEraBuildings: { era: 2, count: 2 }, model: 'lm_industrial' },
+  lm_space:       { name: 'Starfall Gate',   cost: { food: 1300, stone: 650, ore: 1100 },hp: 2600, r: 4.0, power: 0,   time: 80,  landmark: 4, req: 'factory', model: 'lm_space' },
 };
 
 // Units in Ages mode (exact spec values)
